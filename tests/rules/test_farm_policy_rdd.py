@@ -245,7 +245,10 @@ def test_lending_base_mutation_stays_held(farm, tmp_path, monkeypatch):
     assert baseline.details["portfolio_reconciliation"] == "review_required"
     assert baseline.details["portfolio_reconciliation_missing"] == f"application:{APP}:portfolio_reconciliation"
     _mutate(
-        farm, tmp_path, monkeypatch, "policy.native.lending_limit_base",
+        farm,
+        tmp_path,
+        monkeypatch,
+        "policy.native.lending_limit_base",
         lambda x: x["rows"][1].update(value="210000000.00"),
     )
     changed, _ = run(farm, "AR-15", APP, day)
@@ -369,3 +372,30 @@ def test_lending_authorities_disagreement_holds(farm, monkeypatch, key, change):
     result, _ = run(farm, "AR-15", APP, day)
     assert result.outcome == "indeterminate"
     assert "setting:llim.authorities:verified_agreement" in result.missing_facts
+
+
+def test_ybs_sole_undated_income_is_only_local_proxy(farm, monkeypatch):
+    original = DatabaseSource.fact
+
+    def undated(source, entity, key, attribute):
+        if entity == "financial_statement" and key == "FS1" and attribute == "period_end":
+            return None
+        return original(source, entity, key, attribute)
+
+    monkeypatch.setattr(DatabaseSource, "fact", undated)
+    day = date(2027, 3, 3)
+    result, _ = run(farm, "AR-14", CR, day)
+    assert result.outcome == "ybs"
+    assert result.details["income_basis"] == "sole_undated_statement_unverified_proxy"
+    assert "ybs:completed_year_period:verified" in result.details["joined_evidence_missing"]
+    _row(farm, "financial_statement", "FS2", party_id=PARTY)
+    _fact(farm, "financial_statement", "FS2", "period_end", date(2028, 1, 1))
+    _fact(farm, "financial_statement", "FS2", "gross_cash_farm_income", Decimal("1"), source="system_derived")
+    result, _ = run(farm, "AR-14", CR, day)
+    assert result.outcome == "indeterminate"
+    assert f"party:{PARTY}:financial_statement" in result.missing_facts
+    _fact(farm, "financial_statement", "FS2", "period_end", date(2026, 12, 30))
+    _fact(farm, "financial_statement", "FS2", "gross_cash_farm_income", Decimal("400000"), source="system_derived")
+    result, _ = run(farm, "AR-14", CR, day)
+    assert result.details["candidate_income"] == "400000.00"
+    assert result.details["income_completed_year_evidence"] == "selected_dated_statement"

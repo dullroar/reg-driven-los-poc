@@ -369,7 +369,9 @@ def _other_live_flood_exposure(rt: Runtime, request_id: str, designated: dict[st
 
 
 @implements("AR-16")
-def _flood_coverage_blockers(rt: Runtime, request_id: str, day: date, gate_id: str) -> list[Blocker]:
+def _flood_coverage_blockers(
+    rt: Runtime, request_id: str, day: date, gate_id: str, *, building_only: bool = False
+) -> list[Blocker]:
     """Check the loan-wide minimum and the coverage evidence of every designated building."""
     code = f"{gate_id.replace('-', '')}_FLOOD_COVERAGE_SHORT"
 
@@ -449,12 +451,14 @@ def _flood_coverage_blockers(rt: Runtime, request_id: str, day: date, gate_id: s
         {"building_id": key, "status": value["status"], "nfip_limit_key": value["nfip_limit_key"]}
         for key, value in buildings.items()
     ]
-    try:
-        contents = contents_scope(ctx, request_id, scope_buildings)
-    except MissingFact:
-        return blocked("the pledged contents and their coverage limit need review.")
-    if any(item != contents for item in recorded_contents):
-        return blocked("the pledged contents changed after the flood determination.")
+    contents = None
+    if not building_only:
+        try:
+            contents = contents_scope(ctx, request_id, scope_buildings)
+        except MissingFact:
+            return blocked("the pledged contents and their coverage limit need review.")
+        if any(item != contents for item in recorded_contents):
+            return blocked("the pledged contents changed after the flood determination.")
     contents_coverage = Decimal("0")
     if _other_live_flood_exposure(rt, request_id, designated):
         return blocked("another live loan or commitment shares a covered building; review the combined exposure.")
@@ -610,16 +614,39 @@ def _indeterminate_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
 
 def _hpml_subordinate_without_principal(rt: Runtime, request_id: str, actual: Any, cutoff: datetime) -> bool:
     """Recognize a genuine subordinate result that did not read any principal."""
-    if "hpml_spread_subordinate" not in actual.params_read or actual.details.get("appraisal_exemption") == "small_loan":
+    if actual.details.get("appraisal_exemption") == "small_loan":
         return False
-    found = rt.params.get("hpml_spread_subordinate", cutoff.date())
-    if found is None or str(found[1]) != str(actual.params_read["hpml_spread_subordinate"]):
-        return False
-    try:
-        if Decimal(str(found[0])) != Decimal(str(actual.details.get("threshold"))):
+    receipt = actual.details.get("threshold_receipt")
+    if receipt is not None:
+        from los.rules.base import RuleContext, evaluate
+        from los.rules.sources import DatabaseSource
+
+        if not isinstance(receipt, dict):
             return False
-    except (InvalidOperation, TypeError, ValueError):
-        return False
+        ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), cutoff.date())
+        fresh = evaluate("AR-05", ctx, request_id)
+        if (
+            fresh.outcome != actual.outcome
+            or fresh.details.get("threshold_receipt") != receipt
+            or fresh.details.get("threshold") != actual.details.get("threshold")
+            or ctx.facts_read != actual.facts_read
+        ):
+            return False
+    else:
+        from los.rules.sources import DatabaseSource
+
+        if DatabaseSource(rt.conn, rt.catalog, rt.params).binding_status() != "legacy":
+            return False
+        if "hpml_spread_subordinate" not in actual.params_read:
+            return False
+        found = rt.params.get("hpml_spread_subordinate", cutoff.date())
+        if found is None or str(found[1]) != str(actual.params_read["hpml_spread_subordinate"]):
+            return False
+        try:
+            if Decimal(str(found[0])) != Decimal(str(actual.details.get("threshold"))):
+                return False
+        except (InvalidOperation, TypeError, ValueError):
+            return False
     collateral = actual.details.get("principal_dwelling_collateral_id")
     for key, version in actual.facts_read.items():
         parts = key.split(":")

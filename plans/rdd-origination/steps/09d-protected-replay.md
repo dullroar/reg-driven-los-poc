@@ -1,6 +1,6 @@
 ---
 id: 09d-protected-replay
-status: pending
+status: done
 depends_on: [08-farm-values, 09a-mortgage-policy, 09b-notice-policy]
 touches:
   - src/los/rules/ar05_hpml.py
@@ -16,9 +16,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/acceptance/test_at_15.py tests/workflow/test_closing.py tests/workflow/test_gates_g05_g07.py tests/workflow/test_hpml_closing_evidence.py tests/rules/test_farm_policy_rdd.py tests/rules/test_collateral_policy_rdd.py tests/rules/test_mortgage_policy_rdd.py && python3 scripts/check_rule_reads.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-15T18:09:12Z"
+evidence: gate passed 2026-12-15 (driver-verified)
 ---
 
 # Verify the existing workflow with dated policy readers
@@ -59,3 +59,14 @@ The separate G05 actual-consummation small-loan exemption reader stays in
 step 10. Replay unchanged API booking and the broad offline suite before
 merge. Record source rows, limits and verification without changing the
 Foundation payload or protected tests.
+
+## Verification · 2026-12-15
+
+The complete offline rule, workflow and acceptance replay with targeted
+flood, HPML and headless booking API cases passed 1,575 tests at
+`2b5cfa33`. The five original failing cases passed without test changes.
+The rule reader checker found no problems in 24 rule files. The flood
+policy fallback checks both recorded and occurred time before adoption.
+
+The local YBS proxy and HVCRE candidate preserve separate evidence gaps.
+The updated farm fragment keeps each predecessor reader and test entry.

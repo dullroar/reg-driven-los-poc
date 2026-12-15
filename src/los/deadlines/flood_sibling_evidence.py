@@ -7,7 +7,9 @@ import json
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
+from zoneinfo import ZoneInfo
 
+from los.clock import INSTITUTION_ZONE
 from los.errors import LosError
 from los.runtime import Runtime
 from los.workflow.events import events_of
@@ -244,8 +246,7 @@ def _policy(rt: Runtime, app: str, request: str, building: str, aliases: set[str
     from los.workflow.gates.g05_g07 import _flood_coverage_blockers
 
     fingerprint = _coverage_fingerprint(rt, request)
-    if _flood_coverage_blockers(rt, request, rt.clock.today(), "G-05"):
-        return Evidence("open", fingerprint=fingerprint)
+    full_blockers = _flood_coverage_blockers(rt, request, rt.clock.today(), "G-05")
     for event in reversed(events_of(rt, app, "flood_insurance_in_force")):
         if not _new_enough(event, epoch):
             continue
@@ -255,7 +256,37 @@ def _policy(rt: Runtime, app: str, request: str, building: str, aliases: set[str
             and event.payload.get("coverage_fingerprint") == fingerprint
             and (trigger_event_id is None or event.payload.get("trigger_event_id") == trigger_event_id)
         ):
-            return Evidence("met", event.event_id, fingerprint)
+            if not full_blockers:
+                return Evidence("met", event.event_id, fingerprint)
+            from los.rules import determinations
+            from los.suite_data import read_los_policy_adoption
+
+            links = rt.conn.execute("SELECT id FROM collateral_link WHERE credit_request_id=?", (request,)).fetchall()
+            current = [determinations.current(rt.conn, "AR-16", link[0]) for link in links]
+            if event.occurred_at.utcoffset() is None or event.recorded_at.utcoffset() is None:
+                continue
+            adoption = read_los_policy_adoption(
+                rt.conn,
+                "lender.d12.fresh_determination",
+                max(event.occurred_at, event.recorded_at).astimezone(ZoneInfo(INSTITUTION_ZONE)).date(),
+                unit="none",
+                selector="event_date",
+                value_type="text",
+            )
+            if (
+                trigger_event_id is not None
+                and event.payload.get("deadline_rule_id") == "DL-28"
+                and type(event.payload.get("deadline_id")) is int
+                and event.occurred_at <= rt.clock.now()
+                and event.recorded_at <= rt.clock.now()
+                and adoption.status == "before_adoption"
+                and current
+                and all(
+                    item is not None and item.details.get("origination_proof") == "before_adoption" for item in current
+                )
+                and not _flood_coverage_blockers(rt, request, rt.clock.today(), "G-05", building_only=True)
+            ):
+                return Evidence("met", event.event_id, fingerprint)
     return Evidence("open", fingerprint=fingerprint)
 
 

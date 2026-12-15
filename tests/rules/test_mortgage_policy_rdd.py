@@ -417,3 +417,14 @@ def test_missing_closing_uses_checked_threshold_only_for_large_loan(rt):
     small._source._facts[("credit_request", "CR1")]["requested_amount"] = Decimal("1")
     with pytest.raises(MissingFact):
         _appraisal_exemption(small, "CR1", "C1", day)
+
+
+def test_matched_hpml_records_rate_source_receipt(rt):
+    day = date(2027, 3, 3)
+    ctx = matched(hpml_context(day), rt)
+    result = run(ctx)
+    receipt = result.details["threshold_receipt"]
+    selected = next(row for row in ctx.setting_reads if row.key == "hpml.rate_spread_thresholds")
+    assert receipt["row_id"] == selected.row_id and receipt["bundle_id"] == selected.bundle_id
+    assert receipt["as_of"] == day.isoformat() and receipt["threshold"] == result.details["threshold"]
+    assert receipt["pricing_id"] and receipt["link_id"]
