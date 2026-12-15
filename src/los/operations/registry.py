@@ -342,6 +342,7 @@ def call_operation(
             native_read_only = {
                 row["role"] for row in session.conn.execute("SELECT role FROM app_role WHERE read_only=1")
             }
+            granting_roles = [role for role in user["roles"] if not op.roles or role in op.roles]
             if (
                 op.method == "POST"
                 and not op.read_only_allowed
