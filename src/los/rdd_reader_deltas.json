@@ -53,13 +53,13 @@
     },
     {
       "focused_test": "tests/test_rdd_controls.py",
-      "occurrences": 111,
+      "occurrences": 128,
       "path": "src/los/deadlines/notice_clocks.py",
-      "reason": "D19 dated calendar reads and distinct receipt clocks preserve notice scope.",
-      "sha256": "6aa9cdf6fc648f7ad71fdd55e2afe90f86b2f0a2c35d944d7a5e71073067c9e0",
+      "reason": "D01 and D19 dated rights and notice clocks preserve actual evidence and event scope; focused control and deadline suites pass.",
+      "sha256": "529bd20c20689f57ad9e56ab504dabfe78b571f97bba565105da324e55c1b459",
       "source_step": "10-controls",
       "status": "verified",
-      "tuples": 64
+      "tuples": 72
     },
     {
       "focused_test": "tests/deadlines/test_rdd_rights.py",
