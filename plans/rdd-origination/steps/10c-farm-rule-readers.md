@@ -74,9 +74,10 @@ path. The separate Compliance evaluator passed its synthetic elapsed-day 179,
 elapsed-day 180 and actual-sale test at `5494e73a`. That test uses the separate
 reviewer's loan facts. Continue the other Farm Credit readers while BRR waits.
 
-Terra saved the other reader work at `af44de94` on the 10c step branch.
-The exact gate passed 238 tests. The booked owner test checks the voting
-candidate with dated evidence and holds a changed owner source. The matched
+Terra saved the reader work at `e3fcb63e` on the 10c step branch. The exact
+gate passed 239 tests. The BRR test confirms that missing designation and
+sale facts do not create an exclusion. The booked owner test checks the
+voting candidate with dated evidence and holds a changed owner source. The matched
 lending-limit test retains a proved lower bound when the two receipts proofs
 are missing. The D07 synthetic rows can be selected for an active date.
 The policy adoption reader cannot establish a pre-adoption date for those
