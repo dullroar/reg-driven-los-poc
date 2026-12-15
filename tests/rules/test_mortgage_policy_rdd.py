@@ -191,3 +191,73 @@ def test_overlay_hpml_and_annual_sources(rt):
     )
     assert grace.value["application_before"] == "2027-04-01"
     assert grace.value["assets_as_of"] == "2025-12-31"
+
+
+def test_joined_qm_demo_apor_and_grace(rt):
+    from los.calc.apor import lookup_apor
+
+    day = date(2027, 3, 3)
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    schedule = source.setting(
+        "hpml.apor.synthetic_schedule", day, unit="none", selector="rate_set_date", value_type="object"
+    )
+    assert schedule and schedule.value["synthetic_extrapolated"] is True
+    rate = schedule.value["rates"]["ref-apor-fixed-30-year"]
+    # Explicit test-only injection; production reads still require an independent table row.
+    rt.conn.execute("DELETE FROM apor WHERE table_date = '2027-03-01' AND rate_type = 'fixed' AND term_years = 30")
+    rt.conn.execute(
+        "INSERT INTO apor (table_date, rate_type, term_years, apor) VALUES (?, 'fixed', 30, ?)", ("2027-03-01", rate)
+    )
+    assert lookup_apor(rt.conn, "fixed", 30, day) == (Decimal(rate), date(2027, 3, 1))
+    facts = {
+        ("credit_request", "R"): {"term_months": 360},
+        ("pricing_terms", "P"): {
+            "rate_set_date": day,
+            "apr": Decimal("9.99"),
+            "apor": Decimal(rate),
+            "rate_type": "fixed",
+            "apor_comparable_term_months": 360,
+            "apor_term_used": 30,
+            "apor_table_date": date(2027, 3, 1),
+        },
+    }
+    ctx = RuleContext.for_test(as_of=day, facts=facts, children={("credit_request", "R", "pricing_terms"): ["P"]})
+    ctx._source.setting = source.setting
+    ctx._source.binding_status = source.binding_status
+    ctx._source.hpml_apor_matches = source.hpml_apor_matches
+    dti = {
+        "loan": {"principal": "200000", "term_months": 360, "source": "terms", "verification": "verified"},
+        "income": [
+            {"description": "income", "amount": "6000", "months": 1, "source": "payroll", "verification": "verified"}
+        ],
+        "debts": [],
+        "income_complete": True,
+        "debt_complete": True,
+    }
+    qm = {
+        "application_date": "2027-03-01",
+        "consummation_date": "2027-03-03",
+        "term_months": 360,
+        "negative_amortization": False,
+        "interest_only": False,
+        "balloon": False,
+        "substantially_equal": True,
+        "forward_commitment": False,
+        "note_amount": "200000",
+        "total_loan_amount": "200000",
+        "points_and_fees": "5000",
+        "assets_by_year": {"2025": "2784999999", "2026": "3000000000"},
+        "transferred_counts_by_year": {"2025": 2000, "2026": 2000},
+        "five_year_max_rate": "0.09",
+        "apr": "9.99",
+        "apor": rate,
+    }
+    assert _qm(ctx, qm, dti, "R")[0] == "qualified"
+    assert any(r.key.endswith(".grace") for r in ctx.setting_reads)
+    assert _qm(ctx, {**qm, "assets_by_year": {"2025": "2785000000", "2026": "3000000000"}}, dti, "R")[0] == "non_qm"
+    assert _qm(ctx, {**qm, "assets_by_year": {"2026": "2884999999"}}, dti, "R")[0] == "qualified"
+    assert (
+        _qm(ctx, {**qm, "consummation_date": "2027-04-01", "application_date": "2027-04-01"}, dti, "R")[0] == "non_qm"
+    )
+    facts[("pricing_terms", "P")]["apor_table_date"] = date(2027, 2, 1)
+    assert _qm(ctx, qm, dti, "R")[0] == "unresolved"
