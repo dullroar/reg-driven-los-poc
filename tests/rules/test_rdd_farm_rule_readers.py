@@ -350,3 +350,32 @@ def test_d16_policy_and_base_date_require_independent_evidence():
     assert any("lending_limit_base_as_of" in item for item in _d16_review(ctx, "app")["missing_facts"])
     ctx.state = "before_adoption"
     assert _d16_review(ctx, "app")["status"] == "before_adoption"
+
+
+def test_matched_receipts_threshold_requires_both_independent_proofs():
+    from los.rules.ar15_lending_limit import ReceiptsEvidenceMissing, _attributes
+
+    class Context:
+        binding = "matched"
+        share = Decimal("0.50")
+
+        def binding_status(self):
+            return self.binding
+
+        def fact(self, entity, identity, name):
+            return "supplies_receipts_to" if name == "relationship_type" else self.share
+
+        def param(self, name):
+            return Decimal("50")
+
+    ctx = Context()
+    with pytest.raises(ReceiptsEvidenceMissing) as error:
+        _attributes(ctx, "relation", True)
+    assert len(error.value.references) == 2
+    assert "receipts_supply_obligation_evidence" in error.value.references[0]
+    assert "debt_service_dependency_evidence" in error.value.references[1]
+    ctx.share = Decimal("0.49")
+    assert not _attributes(ctx, "relation", True)
+    ctx.binding = "legacy"
+    ctx.share = Decimal("0.50")
+    assert _attributes(ctx, "relation", True)

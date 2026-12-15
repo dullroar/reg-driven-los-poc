@@ -52,6 +52,16 @@ class IncludedExposureConflict(Exception):
         self.exposure = exposure
 
 
+class ReceiptsEvidenceMissing(Exception):
+    """The receipts percentage does not establish both legal conditions."""
+
+    def __init__(self, relationship_id: str):
+        self.references = (
+            f"party_relationship:{relationship_id}:receipts_supply_obligation_evidence",
+            f"party_relationship:{relationship_id}:debt_service_dependency_evidence",
+        )
+
+
 @rule("AR-15", subject="application", depends_on=(), version="2", outcomes=OUTCOMES)
 @implements("AR-15", "044", "045")
 def lending_limit(ctx: RuleContext, application_id: str) -> Result:
@@ -190,6 +200,16 @@ def lending_limit(ctx: RuleContext, application_id: str) -> Result:
             for related_id in sorted(related_ids):
                 total += ctx.fact("party", related_id, "existing_exposure")
             guarantee_total, guarantee_parties = _guarantee_liability(ctx, party_id, related_ids)
+        except ReceiptsEvidenceMissing as missing:
+            if strongest is not None:
+                return lower_bound("Receipts attribution evidence needs review.", missing=missing.references)
+            return Result(
+                INDETERMINATE,
+                details={**review_details, "receipts_attribution": "review_required"},
+                rationale="The receipts share alone does not establish the separate attribution conditions.",
+                cites=CITES,
+                missing_facts=missing.references,
+            )
         except MissingFact as missing:
             if strongest is not None:
                 return lower_bound("The remaining exposure needs review.", missing=(missing.reference,))
@@ -555,7 +575,10 @@ def _attributes(ctx: RuleContext, relationship_id: str, outgoing: bool) -> bool:
         return False
     if kind == "supplies_receipts_to":
         share = ctx.fact("party_relationship", relationship_id, "receipts_share_pct")
-        return share >= _fraction(ctx.param("attribution_interdependence_pct"))
+        meets = share >= _fraction(ctx.param("attribution_interdependence_pct"))
+        if meets and ctx.binding_status() == "matched":
+            raise ReceiptsEvidenceMissing(relationship_id)
+        return meets
     if kind == "owns":
         # Either share can show control. Read the voting share only when the ownership share does not decide.
         ownership = ctx.fact("party_relationship", relationship_id, "ownership_pct", default=None)
