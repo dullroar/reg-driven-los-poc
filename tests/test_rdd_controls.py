@@ -1587,3 +1587,28 @@ def test_d11_receipt_preserves_authenticated_pre_adoption_send(rt, monkeypatch):
 
     monkeypatch.setattr(flood_sibling_evidence, "events_of", backdated)
     assert flood_notice_timing_blocked(rt, app, date(2027, 3, 3))
+
+
+def test_bureau_screen_range_opt_in_uses_checked_current_bounds(rt, monkeypatch):
+    from tests.services.test_credit_bureau import applicant
+
+    rt.clock.set(at(2027, 3, 3))
+    _, party = applicant(rt)
+    rt.conn.execute(
+        "INSERT INTO app_user (user_id, display_name, roles) VALUES (?, ?, ?)",
+        ("bureau-screen", "Officer", json.dumps(["loan_officer"])),
+    )
+
+    def call(query=None):
+        return call_operation(rt, "bureau-screen", "credit_reports.list", path={"party_id": party}, query=query)
+
+    plain = call()
+    assert plain.ok and plain.data == {"items": []}
+    _mutate(monkeypatch, "policy.native.credit_bureau_score_min", lambda row: replace(row, value=400))
+    changed = call({"simulator_range": "true"})
+    assert changed.ok and changed.data == {"items": [], "simulator_range": {"low": 400, "high": 850}}
+    assert call().data == plain.data
+    _mutate(monkeypatch, "policy.native.credit_bureau_score_min", lambda row: None)
+    missing = call({"simulator_range": "true"})
+    assert missing.ok and missing.data == {"items": [], "simulator_range": None}
+    assert call().data == plain.data
