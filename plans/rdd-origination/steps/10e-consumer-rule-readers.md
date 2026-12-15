@@ -1,8 +1,10 @@
 ---
 id: 10e-consumer-rule-readers
 status: pending
-depends_on: [09-consumer-values]
+depends_on: [09-consumer-values, 10d-collateral-rule-readers]
 touches:
+  - scripts/check_rdd_coverage.py
+  - src/los/rdd_reader_deltas.json
   - src/los/rules/ar06_reg_b_notice_regime.py
   - src/los/rules/ar07_reg_b_appraisal_and_monitoring.py
   - src/los/rules/ar08_hmda.py
@@ -24,7 +26,7 @@ evidence: ""
 
 ## Inputs and boundaries
 
-Read [shared decisions](../reference/contract.md), [lender decisions](../reference/lender-decisions.md), [regulatory-decisions.md](../reference/regulatory-decisions.md) (especially Sections 1, 2, 3, 4.4–4.6, and 5), and [09-consumer-values](09-consumer-values.md). Preserve every existing test assertion, historical replay, and legacy-binding fallback. Do NOT edit `docs/rdd-mapping.csv`, `src/los/rdd_reader_deltas.json`, `scripts/check_rdd_coverage.py`, or any file outside `touches` — [10-controls](10-controls.md) reconciles the mapping ledger and reader delta receipt hashes after this step merges.
+Read [shared decisions](../reference/contract.md), [lender decisions](../reference/lender-decisions.md), [regulatory-decisions.md](../reference/regulatory-decisions.md) (especially Sections 1, 2, 3, 4.4–4.6, and 5), and [09-consumer-values](09-consumer-values.md). Preserve every existing test assertion, historical replay, and legacy-binding fallback. Update the exact reader receipt for the groups this step changes, keep them held, and update only the receipt hash in `scripts/check_rdd_coverage.py`. Keep the mapping ledger for [10-controls](10-controls.md).
 
 ## Work
 
