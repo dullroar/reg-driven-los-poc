@@ -2241,3 +2241,69 @@ def test_dl31_register_clock_selects_final_action_date_and_holds_missing(dl31_rt
         assert item.due_at == date(2027, 5, 15)
     else:
         assert item.due_at is None and item.status == "open" and "needs review" in item.note
+
+
+def test_hvcre_definition_checked_percentages_change_actual_rule(rt):
+    from los.rules.base import evaluate
+    from tests.rules import test_ar19
+
+    day = date(2027, 3, 3)
+    bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+
+    def run(field=None, value=None, **kwargs):
+        ctx = test_ar19.context(as_of=day, **kwargs)
+        ctx._source.binding_status = lambda: "matched"
+        ctx._source.matched_release = lambda: bundle
+
+        def setting(key, when, **params):
+            row = suite_data.read_los_setting(rt.conn, key, when, **params)
+            if row and key == "hvcre.definition.conditions" and field:
+                return None if value is None else replace(row, value={**row.value, field: value})
+            return row
+
+        ctx._source.setting = setting
+        return evaluate("AR-19", ctx, "CR1")
+
+    residential = {**test_ar19.ONE_TO_FOUR_FAMILY}
+    initial = run(**residential)
+    assert initial.outcome == "not_hvcre" and initial.details["exclusion"] == "one_to_four_family"
+    assert run("dwelling_share_percent", "51", **residential).outcome == "hvcre"
+    assert run().outcome == "hvcre"
+    revised = run("contributed_capital_percent", "10")
+    assert revised.outcome == "not_hvcre" and revised.details["exclusion"] == "contributed_capital"
+    assert run("contributed_capital_percent", None).outcome == "indeterminate"
+    assert run("dwelling_share_percent", None, **residential).outcome == "indeterminate"
+
+
+def test_hvcre_2025_source_dates_are_informational_and_stay_held(rt, monkeypatch):
+    from los.rules.base import evaluate
+    from tests.rules import test_ar19
+
+    day = date(2025, 1, 1)
+    bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+    original = suite_data.read_los_setting
+
+    def run(missing=None):
+        ctx = test_ar19.context(as_of=day, credit_request={"expected_closing_date": day})
+        ctx._source.binding_status = lambda: "matched"
+        ctx._source.matched_release = lambda: bundle
+        ctx._source.setting = lambda key, when, **kwargs: (
+            None if key == missing else original(rt.conn, key, when, **kwargs)
+        )
+        return evaluate("AR-19", ctx, "CR1")
+
+    result = run()
+    assert result.outcome == "indeterminate" and result.details["applicability"] == "review_required"
+    assert result.details["rule_effective_date"] == "2025-01-01"
+    assert result.details["fca_implementation_date"] == "2026-01-01"
+    rows = {row["key"]: row["row_id"] for row in result.details["setting_evidence"]}
+    assert rows["hvcre.definition.conditions"] == "continuity-hvcre-definition-snapshot"
+    assert rows["hvcre.fca.implementation_guidance"] == "hvcre-fca-guidance-2026"
+    assert rows["lender.d25.guidance_adoption_date"] == "d25-guidance-adoption-date"
+    for key in (
+        "hvcre.definition.conditions",
+        "hvcre.fca.implementation_guidance",
+        "lender.d25.guidance_adoption_date",
+    ):
+        missing = run(key)
+        assert missing.outcome == "indeterminate" and "rule_effective_date" not in missing.details
