@@ -269,8 +269,16 @@ def test_snapshot_wire_accepts_flood_evidence(seeded_rt, monkeypatch):
     )
 
 
-def test_released_nfip_maximum_requires_marked_march_projection(seeded_rt):
+def test_released_nfip_maximum_requires_marked_march_projection(seeded_rt, monkeypatch):
     from los.review.hpml import MARCH_FIXTURE_REQUEST
+
+    lookup = fzd.read_los_setting
+
+    def without_continuity(*args, **kwargs):
+        row = lookup(*args, **kwargs)
+        return None if row is not None and row.row_id == "continuity-nfip-maxima-snapshot" else row
+
+    monkeypatch.setattr(fzd, "read_los_setting", without_continuity)
 
     assert fzd._released_nfip_cap(seeded_rt, "s01-cr-1", date(2027, 3, 11), 1) is None
     dated = fzd._released_nfip_cap(seeded_rt, "s01-cr-1", date(2026, 12, 10), 1)
@@ -280,3 +288,15 @@ def test_released_nfip_maximum_requires_marked_march_projection(seeded_rt):
     assert synthetic is not None and synthetic[0] == Decimal("250000") and synthetic[2] is True
     assert fzd._released_nfip_cap(seeded_rt, "another", date(2027, 3, 11), 1) is None
     assert fzd._released_nfip_cap(seeded_rt, "s01-cr-1", date(2027, 4, 1), 1) is None
+
+
+def test_released_nfip_maximum_uses_ordinary_march_continuity(seeded_rt):
+    result = fzd._released_nfip_cap(seeded_rt, "s01-cr-1", date(2027, 3, 11), 1)
+    assert result is not None
+    amount, source, synthetic = result
+    assert amount == Decimal("250000") and synthetic is False
+    assert source.row_id == "continuity-nfip-maxima-snapshot"
+    assert (
+        source.bundle_id == seeded_rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+    )
+    assert source.source and source.extrapolation_method
