@@ -36,3 +36,12 @@ def test_catalog_validation_and_half_open_selection(tmp_path):
     path.write_text(json.dumps([dict(row, source_url="https://example.com")]))
     with pytest.raises(ValueError, match="source"):
         load_continuity_overlay(tmp_path)
+
+
+def test_catalog_covers_pinned_law_and_unknown_settings():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    settings = json.loads((root / "suite_data/config/lending.json").read_text())["settings"]
+    required = {s["key"] for s in settings if s["kind"] == "law" or any(r["status"] == "unknown" for r in s["rows"])}
+    assert required <= {row["key"] for row in load_continuity_overlay(root)}

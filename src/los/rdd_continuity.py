@@ -6,6 +6,7 @@ The caller must verify the pinned release and its consumer boundary separately.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import date
 from pathlib import Path
@@ -47,7 +48,7 @@ def _date(value: object) -> date:
     return parsed
 
 
-def load_continuity_overlay(root: Path) -> tuple[dict, ...]:
+def load_continuity_overlay(root: Path, *, expected_digest: str | None = None) -> tuple[dict, ...]:
     """Load the catalog, rejecting malformed or overlapping decisions."""
 
     def unique(pairs: list[tuple[str, object]]) -> dict:
@@ -58,9 +59,10 @@ def load_continuity_overlay(root: Path) -> tuple[dict, ...]:
             result[key] = value
         return result
 
-    data = json.loads(
-        (Path(root) / "docs/rdd-continuity-decisions.json").read_text(encoding="utf-8"), object_pairs_hook=unique
-    )
+    raw = (Path(root) / "docs/rdd-continuity-decisions.json").read_bytes()
+    if expected_digest is not None and hashlib.sha256(raw).hexdigest() != expected_digest:
+        raise ValueError("continuity digest mismatch")
+    data = json.loads(raw, object_pairs_hook=unique)
     if not isinstance(data, list):
         raise ValueError("invalid continuity catalog")
     identifiers = set()

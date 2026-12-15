@@ -782,14 +782,18 @@ def _read_los_setting(
             return None
 
         def continuity() -> SelectedSetting | None:
-            if policy_schedule or lock["foundation_revision"] != _CONTINUITY_REVISION:
+            if (
+                policy_schedule
+                or lock["foundation_revision"] != _CONTINUITY_REVISION
+                or bound[0] != "656d8deccb9890f80864420ed8385ad3e949b64575066018edac330c0fe849c5"
+            ):
                 return None
             path = root / "docs/rdd-continuity-decisions.json"
             _regular(path)
-            if _sha(path.read_bytes()) != _CONTINUITY_DIGEST:
-                return None
-            row = select_continuity_overlay(load_continuity_overlay(root), key, as_of)
-            if row is None:
+            row = select_continuity_overlay(
+                load_continuity_overlay(root, expected_digest=_CONTINUITY_DIGEST), key, as_of
+            )
+            if row is None or row["value"] == "Unknown":
                 return None
             current = conn.execute(
                 "SELECT r.bundle_id, r.lock_json FROM rdd_binding b JOIN rdd_release r ON r.bundle_id=b.bundle_id "
@@ -880,11 +884,30 @@ def _read_los_setting(
                     source=authority["reference"],
                 )
         value = select_setting([item], key, as_of, unit=unit)
-        if value is None:
+        if value is None or (source_only and not projected):
             # Invalid window markers are not evidence of a missing applicable row.
             if any(
                 r.get("start") in (None, "", "unknown") or r.get("end") in (None, "", "unknown") for r in item["rows"]
             ):
+                return None
+            identifiers = set()
+            windows = []
+            for candidate in item["rows"]:
+                identifier = candidate["id"]
+                if not isinstance(identifier, str) or not identifier or identifier in identifiers:
+                    return None
+                identifiers.add(identifier)
+                start = date.fromisoformat(candidate["start"])
+                end = None if candidate["end"] == "ongoing" else date.fromisoformat(candidate["end"])
+                if start.isoformat() != candidate["start"] or (end is not None and end.isoformat() != candidate["end"]):
+                    return None
+                if candidate["status"] == "known":
+                    _setting_value(candidate["value"], value_type)
+                elif candidate["value"] is not None:
+                    return None
+                windows.append((start, end))
+            windows.sort(key=lambda window: window[0])
+            if any(a[1] is None or b[0] < a[1] for a, b in zip(windows, windows[1:], strict=False)):
                 return None
             return continuity()
         rows = [
