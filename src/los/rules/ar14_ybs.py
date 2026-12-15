@@ -167,6 +167,8 @@ def _flags(ctx: RuleContext, obligors: list[str], farmer_obligors: list[str], tr
     dated = ctx.dated(transaction_date)
     try:
         result = _dated_flags(ctx, dated, obligors, farmer_obligors, transaction_date)
+        if ctx.binding_status() == "matched":
+            result.details["d06_review"] = _d06_review(dated)
         if ctx.binding_status() == "matched" and any(
             ctx.fact("party", party_id, "party_kind") != "individual" for party_id in obligors
         ):
@@ -174,6 +176,48 @@ def _flags(ctx: RuleContext, obligors: list[str], farmer_obligors: list[str], tr
         return result
     finally:
         ctx.params_read.update(dated.params_read)
+
+
+_D06_POLICIES = {
+    "exception_review": "review exceptional year and missing evidence",
+    "new_operation_projection": "Require a documented projection and independent approval for new or abnormal operations.",
+    "normal_year_assessment": "Require signed normal-year assessment using completed-year records available at origination.",
+    "origination_measurement": "Use the actual origination date and retain booked classification.",
+    "unique_normal_income": "deduplicate normal annual gross cash farm income",
+}
+
+
+def _d06_review(ctx: RuleContext) -> dict:
+    """Hold external normal-year evidence without changing YBS flags."""
+    bundle = ctx.matched_release()
+    missing = []
+    before = 0
+    for name, expected in _D06_POLICIES.items():
+        key = f"lender.d06.{name}"
+        adoption = ctx.policy_adoption(key, unit="none", selector="origination_date", value_type="text")
+        if adoption.status == "before_adoption" and bundle and adoption.bundle_id == bundle:
+            before += 1
+            continue
+        row = adoption.selected
+        if not (
+            adoption.status == "active"
+            and bundle
+            and adoption.bundle_id == bundle
+            and row is not None
+            and row.bundle_id == bundle
+            and row.value == expected
+        ):
+            missing.append(f"setting:{key}:verified_dated_row")
+    if before == len(_D06_POLICIES):
+        return {"status": "before_adoption", "missing_facts": []}
+    missing.extend(
+        (
+            "ybs:signed_normal_year_assessment",
+            "ybs:unique_income_reconciliation",
+            "ybs:new_or_abnormal_operation_projection_review",
+        )
+    )
+    return {"status": "review_required", "missing_facts": missing}
 
 
 _D07_POLICIES = {

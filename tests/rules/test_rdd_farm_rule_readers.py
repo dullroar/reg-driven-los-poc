@@ -275,3 +275,42 @@ def test_d07_policy_candidate_holds_without_complete_inventory():
         assert any(key in item for item in _d07_review(ctx, ["entity"])["missing_facts"])
     ctx.state = "before_adoption"
     assert _d07_review(ctx, ["entity"])["status"] == "before_adoption"
+
+
+def test_d06_policy_review_active_missing_mutated_and_pre_adoption():
+    from los.rules.ar14_ybs import _D06_POLICIES, _d06_review
+
+    class Context:
+        state = "active"
+        missing = None
+        changed = None
+
+        def matched_release(self):
+            return "bundle"
+
+        def policy_adoption(self, key, **kwargs):
+            return SimpleNamespace(status=self.state, bundle_id="bundle", selected=self.setting(key, **kwargs))
+
+        def setting(self, key, **kwargs):
+            assert kwargs == {"unit": "none", "selector": "origination_date", "value_type": "text"}
+            name = key.rsplit(".", 1)[-1]
+            if name == self.missing:
+                return None
+            return SimpleNamespace(
+                value="unsupported" if name == self.changed else _D06_POLICIES[name], bundle_id="bundle"
+            )
+
+    ctx = Context()
+    result = _d06_review(ctx)
+    assert result["status"] == "review_required"
+    assert "ybs:signed_normal_year_assessment" in result["missing_facts"]
+    assert "ybs:unique_income_reconciliation" in result["missing_facts"]
+    for name in _D06_POLICIES:
+        ctx.missing = name
+        assert any(name in item for item in _d06_review(ctx)["missing_facts"])
+        ctx.missing = None
+        ctx.changed = name
+        assert any(name in item for item in _d06_review(ctx)["missing_facts"])
+        ctx.changed = None
+    ctx.state = "before_adoption"
+    assert _d06_review(ctx) == {"status": "before_adoption", "missing_facts": []}
