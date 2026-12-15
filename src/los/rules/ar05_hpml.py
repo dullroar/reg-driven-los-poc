@@ -415,7 +415,7 @@ def _appraisal_exemption(ctx: RuleContext, credit_request_id: str, collateral_id
         # With no usable date, a large loan can proceed only within the published
         # current and following-year horizon. G-05 rechecks any saved exemption.
         closing = ctx.fact("credit_request", credit_request_id, "expected_closing_date", default=None)
-        if not isinstance(closing, date) or closing < rate_set_date:
+        if (not isinstance(closing, date) or closing < rate_set_date) and _binding(ctx) != "matched":
             try:
                 year = max(rate_set_date.year, ctx.as_of.year)
                 current = ctx.param(  # check_rule_reads: ignore (annual table)
@@ -480,13 +480,19 @@ def _resale_appraisal(ctx: RuleContext, request_id: str, collateral_id: str) -> 
             raise MissingFact("parameter", "hpml.resale_appraisal_conditions", "dated_row")
         try:
             rows = selected.value
-            if [(r["days_min"], r["days_max"], r["increase_operator"]) for r in rows] != [
-                ("0", "90", "gt"),
-                ("91", "180", "gt"),
-            ]:
+            bounds = [(int(r["days_min"]), int(r["days_max"])) for r in rows]
+            if (
+                bounds[0][0] != 0
+                or bounds[0][1] < 0
+                or bounds[1][0] != bounds[0][1] + 1
+                or bounds[1][1] < bounds[1][0]
+                or any(r["increase_operator"] != "gt" for r in rows)
+            ):
                 raise ValueError
-            first_days, second_days = (int(r["days_max"]) for r in rows)
+            first_days, second_days = (end for _, end in bounds)
             first_pct, second_pct = (Decimal(r["increase_percent"]) for r in rows)
+            if any(not p.is_finite() or p < 0 for p in (first_pct, second_pct)):
+                raise ValueError
         except (KeyError, TypeError, ValueError, InvalidOperation):
             raise MissingFact("parameter", "hpml.resale_appraisal_conditions", "invalid_row") from None
     else:

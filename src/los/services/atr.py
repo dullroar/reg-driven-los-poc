@@ -134,13 +134,24 @@ def _check_factors(ctx, request, review, calculation, docs):
     return factors
 
 
-def _supplemental_reconciliation(ctx, review, calculation, docs):
+def _supplemental_reconciliation(ctx, review, calculation, docs, *, by=None):
     """Record independently documented comparison without changing the signed conclusion."""
     evidence = review.get("independent_reconciliation")
     if evidence is None:
         return {"status": "not_provided"}
-    if not isinstance(evidence, dict) or evidence.get("document_id") not in docs:
+    if (
+        not isinstance(evidence, dict)
+        or not _nonempty(evidence.get("document_id"))
+        or evidence["document_id"] not in docs
+    ):
         return {"status": "review_required", "reason": "Independent reconciliation document is unavailable."}
+    if (
+        evidence["document_id"] == review.get("document_id")
+        or not _nonempty(evidence.get("reviewed_by"))
+        or not _nonempty(by)
+        or evidence["reviewed_by"] == by
+    ):
+        return {"status": "review_required", "reason": "Independent review is not established."}
     if ctx.binding_status() != "matched":
         return {"status": "review_required", "reason": "Dated reconciliation tolerances are unavailable."}
     dti = ctx.setting(
@@ -299,7 +310,7 @@ def record(rt, request, review, *, by):
             raise FactError("Provide the complete terms that the Credit Analyst reviewed.")
         _check_loan_basis(ctx, request, normalized[request], calculation["payment_basis"])
         factors = _check_factors(ctx, request, review, calculation, docs)
-        supplemental = _supplemental_reconciliation(ctx, review, calculation, docs)
+        supplemental = _supplemental_reconciliation(ctx, review, calculation, docs, by=by)
         qm = _qm_evidence(ctx, application, request, review, normalized[request], calculation, docs)
         evidence_documents = _review_documents(review, calculation, qm)
         if supplemental.get("document_id") in docs:

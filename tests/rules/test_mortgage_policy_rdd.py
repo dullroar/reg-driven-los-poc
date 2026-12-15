@@ -253,6 +253,19 @@ def test_joined_qm_demo_apor_and_grace(rt):
         "apor": rate,
     }
     assert _qm(ctx, qm, dti, "R")[0] == "qualified"
+    tiers = ctx.setting("atr.qm.rate_spread_tiers", unit="none", selector="consummation_date", value_type="table")
+    assert tiers and isinstance(tiers.value, list) and tiers.authority_class == "federal_published_2027"
+    original_setting = ctx._source.setting
+
+    def altered_tiers(key, day, **kwargs):
+        selected = original_setting(key, day, **kwargs)
+        return replace(selected, value=[]) if key == "atr.qm.rate_spread_tiers" and selected else selected
+
+    from dataclasses import replace
+
+    ctx._source.setting = altered_tiers
+    assert _qm(ctx, qm, dti, "R")[0] == "qualified"
+    ctx._source.setting = original_setting
     assert any(r.key.endswith(".grace") for r in ctx.setting_reads)
     assert _qm(ctx, {**qm, "assets_by_year": {"2025": "2785000000", "2026": "3000000000"}}, dti, "R")[0] == "non_qm"
     assert _qm(ctx, {**qm, "assets_by_year": {"2026": "2884999999"}}, dti, "R")[0] == "qualified"
@@ -272,11 +285,26 @@ def test_reconciliation_uses_checked_tolerances(rt):
     ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), day)
     calc = {"dti_percent": "32.30", "residual_income": "4062.28"}
     review = {
-        "independent_reconciliation": {"document_id": "doc", "dti_percent": "32.35", "residual_income": "4062.78"}
+        "independent_reconciliation": {
+            "document_id": "doc",
+            "reviewed_by": "reviewer",
+            "dti_percent": "32.35",
+            "residual_income": "4062.78",
+        }
     }
     assert _supplemental_reconciliation(ctx, {}, calc, {"doc"})["status"] == "not_provided"
     assert _supplemental_reconciliation(ctx, review, calc, set())["status"] == "review_required"
-    assert _supplemental_reconciliation(ctx, review, calc, {"doc"})["status"] == "agrees"
+    assert _supplemental_reconciliation(ctx, review, calc, {"doc"}, by="analyst")["status"] == "agrees"
+    assert (
+        _supplemental_reconciliation(
+            ctx, {"independent_reconciliation": {"document_id": []}}, calc, {"doc"}, by="analyst"
+        )["status"]
+        == "review_required"
+    )
+    assert (
+        _supplemental_reconciliation(ctx, {**review, "document_id": "doc"}, calc, {"doc"}, by="analyst")["status"]
+        == "review_required"
+    )
     original = ctx._source.setting
 
     def changed(key, day, **kwargs):
@@ -284,7 +312,7 @@ def test_reconciliation_uses_checked_tolerances(rt):
         return replace(selected, value=Decimal("0.04")) if key.endswith("tolerance_points") and selected else selected
 
     ctx._source.setting = changed
-    assert _supplemental_reconciliation(ctx, review, calc, {"doc"})["status"] == "review_required"
+    assert _supplemental_reconciliation(ctx, review, calc, {"doc"}, by="analyst")["status"] == "review_required"
 
 
 def test_matched_appraisal_amount_changes_exemption(rt):
@@ -335,7 +363,8 @@ def test_resale_uses_bound_threshold(rt):
         selected = original(key, as_of, **kwargs)
         if key == "hpml.resale_appraisal_conditions" and selected:
             rows = [dict(r) for r in selected.value]
-            rows[0]["increase_percent"] = "20"
+            rows[0]["days_max"] = "60"
+            rows[1]["days_min"] = "61"
             return replace(selected, value=rows)
         return selected
 
