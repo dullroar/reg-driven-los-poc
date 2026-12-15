@@ -397,12 +397,14 @@ def record_insurance(rt: Runtime, application_id: str, deadline_id: int, *, by: 
         )
 
 
-def seller_assurance_timing_blocked(rt: Runtime, app: str, closing_date) -> bool:
-    """Recheck seller assurance timing against the proposed closing date."""
-    from datetime import date, timedelta
+def flood_notice_timing_blocked(rt: Runtime, app: str, closing_date) -> bool:
+    """Recheck authenticated notice timing against the proposed closing date."""
+    from datetime import date
 
     from los.deadlines.conditions import flood_notice_lead_days
     from los.deadlines.flood_duties import active_duties
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_policy_adoption
 
     lead = flood_notice_lead_days(rt, closing_date)
     for duty in active_duties(rt, app):
@@ -426,7 +428,82 @@ def seller_assurance_timing_blocked(rt: Runtime, app: str, closing_date) -> bool
             None,
         )
         if event is None:
-            continue  # Normal borrower receipts keep their existing behavior.
+            receipt = next(
+                (
+                    item
+                    for item in events_of(rt, app, "notice_received:N-06")
+                    if item.event_id == result.evidence_event_id
+                ),
+                None,
+            )
+            if receipt is None:
+                continue  # The independent notice duty still holds absent evidence.
+            source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+            if source.binding_status() == "legacy":
+                continue
+            if source.binding_status() != "matched":
+                return True
+            receipt_day = receipt.occurred_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+            policy = read_los_policy_adoption(
+                rt.conn,
+                "lender.d11.shorter_review",
+                receipt_day,
+                unit="none",
+                selector="event_date",
+                value_type="text",
+            )
+            if policy.bundle_id != source.matched_release():
+                return True
+            if policy.status == "before_adoption":
+                continue
+            receipt_lead = flood_notice_lead_days(rt, receipt_day)
+            if receipt_lead is None:
+                return True
+            # A scoped transmission made and recorded before adoption retains
+            # its prior treatment when its authenticated receipt arrives later.
+            communication_id = receipt.payload.get("communication_id")
+            sends = [
+                item
+                for item in events_of(rt, app, "notice_sent:N-06")
+                if item.payload.get("credit_request_id") == duty.request_id
+                and item.payload.get("notice_id") == "N-06"
+                and isinstance(item.payload.get("communication_ids"), list)
+                and communication_id in item.payload["communication_ids"]
+            ]
+            if len(sends) == 1:
+                send = sends[0]
+                try:
+                    sent_at = datetime.fromisoformat(send.payload["sent_at"])
+                except (KeyError, TypeError, ValueError):
+                    return True
+                if sent_at != send.occurred_at:
+                    return True
+                zone = ZoneInfo(INSTITUTION_ZONE)
+                send_days = (sent_at.astimezone(zone).date(), send.recorded_at.astimezone(zone).date())
+                prior = [
+                    read_los_policy_adoption(
+                        rt.conn,
+                        "lender.d11.shorter_review",
+                        day,
+                        unit="none",
+                        selector="event_date",
+                        value_type="text",
+                    )
+                    for day in send_days
+                ]
+                if all(
+                    item.bundle_id == source.matched_release() and item.status == "before_adoption" for item in prior
+                ):
+                    continue
+            if (
+                policy.status != "active"
+                or policy.selected is None
+                or policy.selected.value != "document review for shorter period"
+            ):
+                return True
+            if (closing_date - receipt_day).days < receipt_lead:
+                return True
+            continue
         try:
             notice_day = date.fromisoformat(event.payload["notice_given_on"])
             assurance_day = date.fromisoformat(event.payload["assurance_received_on"])
@@ -435,7 +512,7 @@ def seller_assurance_timing_blocked(rt: Runtime, app: str, closing_date) -> bool
                 lead is None
                 or transaction_day != closing_date
                 or assurance_day > transaction_day
-                or notice_day + timedelta(days=lead) > transaction_day
+                or (transaction_day - notice_day).days < lead
             ):
                 return True
         except (KeyError, TypeError, ValueError, OverflowError):

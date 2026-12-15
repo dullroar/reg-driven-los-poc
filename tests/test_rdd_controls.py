@@ -1534,3 +1534,56 @@ def test_trid_each_checked_clock_mutation_and_missing(rt, monkeypatch, native, k
 
     monkeypatch.setattr(suite_data, "read_los_setting", missing)
     assert checked_trid_clock(rt, native, day, count) is None
+
+
+def test_d11_actual_notice_receipt_checks_scoped_timing_and_missing_source(rt, monkeypatch):
+    from pathlib import Path
+
+    from los.db.loader import load_seed
+    from los.deadlines.flood_sibling_evidence import flood_notice_timing_blocked
+    from los.rules.engine import run_rules
+    from los.services.disclosures import record_flood_notice_receipt, send_flood_notice
+    from los.workflow.gates.g05_g07 import consummation_gate
+
+    app = "s06-app-1"
+    load_seed(rt.conn, rt.catalog, rt.store, Path.cwd() / "data/seed")
+    run_rules(rt, app, by="u-officer")
+    rt.clock.advance(days=2)
+    send_flood_notice(rt, app, by="u-officer", method="us_mail", credit_request_id="s06-cr-1")
+    record_flood_notice_receipt(rt, app, rt.clock.now(), by="u-officer")
+    assert flood_notice_timing_blocked(rt, app, date(2027, 3, 12))
+    assert not flood_notice_timing_blocked(rt, app, date(2027, 3, 13))
+    result = consummation_gate(rt, app, consummation_date=date(2027, 3, 12))
+    assert "DL-27_NOT_MET" in {blocker.code for blocker in result.blockers}
+    _mutate(monkeypatch, "reference.fzd.native_notice_lead_days", lambda row: None)
+    assert flood_notice_timing_blocked(rt, app, date(2027, 3, 13))
+
+
+def test_d11_receipt_preserves_authenticated_pre_adoption_send(rt, monkeypatch):
+    from pathlib import Path
+
+    from los.db.loader import load_seed
+    from los.deadlines.flood_sibling_evidence import flood_notice_timing_blocked
+    from los.rules.engine import run_rules
+    from los.services.disclosures import record_flood_notice_receipt, send_flood_notice
+
+    app = "s06-app-1"
+    load_seed(rt.conn, rt.catalog, rt.store, Path.cwd() / "data/seed")
+    run_rules(rt, app, by="u-officer")
+    send_flood_notice(rt, app, by="u-officer", method="us_mail", credit_request_id="s06-cr-1")
+    rt.clock.advance(days=2)
+    record_flood_notice_receipt(rt, app, rt.clock.now(), by="u-officer")
+    assert not flood_notice_timing_blocked(rt, app, date(2027, 3, 3))
+    # A backdated transmission recorded after adoption is not historical proof.
+    from los.deadlines import flood_sibling_evidence
+
+    original = flood_sibling_evidence.events_of
+
+    def backdated(*args):
+        events = original(*args)
+        if len(args) > 2 and args[2] == "notice_sent:N-06":
+            return [replace(event, recorded_at=rt.clock.now()) for event in events]
+        return events
+
+    monkeypatch.setattr(flood_sibling_evidence, "events_of", backdated)
+    assert flood_notice_timing_blocked(rt, app, date(2027, 3, 3))
