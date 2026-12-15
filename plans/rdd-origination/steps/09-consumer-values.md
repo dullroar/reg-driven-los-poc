@@ -1,7 +1,7 @@
 ---
 id: 09-consumer-values
 status: pending
-depends_on: [09a-mortgage-policy, 09b-notice-policy, 09c-product-policy]
+depends_on: [09a-mortgage-policy, 09b-notice-policy, 09c-product-policy, 09d-protected-replay]
 touches:
   - tests/rules/test_rdd_consumer.py
   - docs/rdd-consumer.csv

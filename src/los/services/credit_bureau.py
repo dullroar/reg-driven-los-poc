@@ -89,6 +89,27 @@ def score_tax_id(tax_id: str, reference_dir: str | Path, *, low: int = SCORE_MIN
 
 
 def _parameter(rt: Runtime, name: str):
+    if name in {"credit_bureau_name", "credit_bureau_address", "credit_bureau_phone", "credit_bureau_score_name"}:
+        from los.rules.sources import DatabaseSource
+        from los.suite_data import read_los_setting
+
+        source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+        if source.binding_status() != "legacy":
+            selected = read_los_setting(
+                rt.conn,
+                "policy.native." + name,
+                rt.clock.today(),
+                unit="none",
+                selector="effective_date",
+                value_type="text",
+            )
+            if (
+                selected is None
+                or source.binding_status() != "matched"
+                or selected.bundle_id != source.matched_release()
+            ):
+                raise FactError(f"The parameter '{name}' has no verified dated value.")
+            return selected.value
     found = rt.params.get(name, rt.clock.today())
     if found is None:
         raise FactError(f"The parameter '{name}' has no value for today.")
