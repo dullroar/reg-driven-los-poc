@@ -114,3 +114,36 @@ def test_approved_local_base_holds_joined_case(monkeypatch):
         raising=False,
     )
     assert mapped(rt) == ({"domain": "llim", "state": "stale", "reason": "stale"}, [])
+
+
+def test_approved_local_base_is_held_on_sealed_wire(seeded_rt, monkeypatch):
+    from los.review.contract import _request, _wire
+    from los.review.snapshot import snapshot
+    from los.workflow.events import record_event
+
+    rt = seeded_rt
+    monkeypatch.setenv("RDD_REVIEW_REF_KEY", "synthetic-key-for-this-test-only-123")
+    day = rt.clock.today()
+    change = rt.params.propose_change("lending_limit_base", "250000000", day, "u-admin", source="Board decision 7")
+    rt.params.approve_change(change, "u-comp")
+    now = rt.clock.now()
+    rt.conn.execute(
+        "INSERT INTO loan (id, credit_request_id, created_at, created_by) VALUES (?, ?, ?, ?)",
+        ("llim-approved-loan", "s01-cr-1", now.isoformat(), "u-officer"),
+    )
+    rt.store.set("loan", "llim-approved-loan", "consummated_at", now, source="staff_observed", collected_by="u-officer")
+    record_event(rt, "s01-app-1", "EV-16", by="u-officer", occurred_at=now)
+    case, evidence = llim.limit_case(rt, "s01-app-1", "s01-cr-1", "ref-request", now, b"secret")
+    assert case == {"domain": "llim", "state": "stale", "reason": "stale"}
+    assert evidence == []
+    request = snapshot(rt, "s01-app-1", "s01-cr-1", "examiner", as_of=now)
+    assert next(item for item in request["cases"] if item["domain"] == "llim") == case
+    assert not any(item["domain"] == "llim" for item in request["evidence"])
+    lock, docs, _ = _wire()
+    _request(
+        request,
+        lock,
+        docs["contracts/request-1.1.schema.json"],
+        docs["contracts/ybs-evidence-1.1.schema.json"],
+        docs["contracts/native/ybs.json"],
+    )
