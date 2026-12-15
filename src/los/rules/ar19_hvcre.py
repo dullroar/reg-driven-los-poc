@@ -103,8 +103,8 @@ def hvcre(ctx: RuleContext, credit_request_id: str) -> Result:
         raise MissingFact("setting", "hvcre", "verified_dated_guidance_and_definition")
     try:
         adoption_date = date.fromisoformat(adoption.value)
-        if guidance.value["implementation_date"] != adoption.value or transaction <= adoption_date:
-            raise ValueError("implementation day needs review")
+        if guidance.value["implementation_date"] != adoption.value or transaction < adoption_date:
+            raise ValueError("pre-implementation date needs review")
         values = definition.value
         if (
             values["small_loan_operator"] != "lt"

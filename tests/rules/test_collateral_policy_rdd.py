@@ -397,3 +397,19 @@ def test_post_adoption_contents_requires_bound_building_category(rt):
         "building_id": "B1",
         "cap": "80000.00",
     }
+
+
+def test_hvcre_new_origination_on_implementation_day_uses_guidance(rt):
+    day = date(2026, 1, 1)
+    ctx = test_ar19.context(
+        as_of=day, credit_request={"expected_closing_date": day, "requested_amount": Decimal("499999.99")}
+    )
+    bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+    ctx._source.binding_status = lambda: "matched"
+    ctx._source.matched_release = lambda: bundle
+    ctx._source.setting = lambda key, when, **args: read_los_setting(rt.conn, key, when, root=ROOT, **args)
+    result = evaluate("AR-19", ctx, "CR1")
+    assert result.outcome == "not_hvcre" and result.details["exclusion"] == "small_loan"
+    evidence = {row["key"]: row["row_id"] for row in result.details["setting_evidence"]}
+    assert evidence["hvcre.fca.implementation_guidance"] == "hvcre-fca-guidance-2026"
+    assert evidence["hvcre.definition.conditions"] == "continuity-hvcre-definition-snapshot"
