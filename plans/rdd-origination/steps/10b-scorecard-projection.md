@@ -1,6 +1,6 @@
 ---
 id: 10b-scorecard-projection
-status: pending
+status: done
 depends_on: [08d-d16-warning-proof]
 touches:
   - src/los/suite_data.py
@@ -10,9 +10,9 @@ touches:
 lane: none
 gate: python3 scripts/project_rdd.py --check && python3 scripts/check_rdd_coverage.py --inventory && python3 scripts/check_parameters.py && python3 scripts/dev.py test tests/test_suite_projection.py tests/services/test_scorecard.py tests/api/test_scorecard.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-15T00:45:51Z"
+evidence: gate passed 2026-12-15 (driver-verified)
 ---
 
 # Project the released fictional scorecard settings
