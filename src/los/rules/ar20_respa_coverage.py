@@ -53,8 +53,27 @@ def respa_coverage(ctx: RuleContext, request: str) -> Result:
     )
     scope = respa_property.current_scope(ctx, request)
     property_result = respa_property.assess(property_record or {}, scope)
+    binding = ctx.binding_status()
+    if binding == "review":
+        return _review(request, "respa_transaction_basis", "The release binding needs review.")
+    exception_options = {}
+    if binding == "matched" and transaction.get("kind") in ("construction", "vacant"):
+        source = ctx.setting(
+            "respa.temporary_and_vacant.coverage", unit="none", selector="event_date", value_type="object"
+        )
+        try:
+            value = source.value
+            if value["construction_operator"] != "ge" or value["vacant_land_operator"] != "le":
+                raise ValueError
+            construction_years = int(value["construction_term_years"])
+            vacant_years = int(value["vacant_land_years"])
+            if not 0 < construction_years <= 100 or not 0 < vacant_years <= 100:
+                raise ValueError
+        except (AttributeError, KeyError, TypeError, ValueError):
+            return _review(request, "respa_transaction_basis", "The dated transaction exception source needs review.")
+        exception_options = {"construction_years": construction_years, "vacant_years": vacant_years}
     exception = respa_transaction.assess_exception(
-        transaction, property_result.modes, security_complete=property_result.complete
+        transaction, property_result.modes, security_complete=property_result.complete, **exception_options
     )
     if exception == "exempt":
         return _result("exempt", "The documented transaction meets a specific exception.")
@@ -82,7 +101,29 @@ def respa_coverage(ctx: RuleContext, request: str) -> Result:
     lender = _source(
         ctx, request, "respa_lender_basis", ctx.fact("credit_request", request, "respa_lender_basis", default=None)
     )
-    if lender is None or respa_lender.qualifies(lender, request, contract=contract) is not True:
+    binding = ctx.binding_status()
+    if binding == "review":
+        return _review(request, "respa_lender_basis", "The release binding needs review.")
+    kwargs = {}
+    if binding == "matched":
+        lender_day = respa_transaction.iso_date(lender.get("event_date")) if lender else None
+        evidence_day = respa_transaction.iso_date(lender.get("as_of_date")) if lender else None
+        volume_row = (
+            ctx.setting(
+                "respa.lender.annual_volume", unit="USD", selector="event_date", value_type="decimal", as_of=lender_day
+            )
+            if lender_day and evidence_day and lender_day <= evidence_day <= ctx.as_of
+            else None
+        )
+        support_row = volume_row
+        if support_row is None:
+            support_row = ctx.setting(
+                "respa.lender.annual_volume", unit="USD", selector="event_date", value_type="decimal"
+            )
+        if support_row is None or support_row.value < 0:
+            return _review(request, "respa_lender_basis", "The dated lender source needs review.")
+        kwargs["volume_limit"] = volume_row.value if volume_row is not None and volume_row.value >= 0 else None
+    if lender is None or respa_lender.qualifies(lender, request, contract=contract, **kwargs) is not True:
         return _review(request, "respa_lender_basis", "A qualifying lender or funding connection needs evidence.")
     trid = ctx.outcome("AR-04", request).outcome
     executed_terms = ctx.respa_executed_amount(request)

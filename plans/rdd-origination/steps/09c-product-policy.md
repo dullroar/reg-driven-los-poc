@@ -1,6 +1,6 @@
 ---
 id: 09c-product-policy
-status: pending
+status: done
 depends_on: [07c-originator, 07j-policy-adoption, 07p-continuity-overlay]
 touches:
   - src/los/workflow/gates/mla_coverage_draft.py
@@ -20,9 +20,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_product_policy_rdd.py tests/rules/test_ar20.py tests/rules/test_mla_order_period.py tests/rules/test_mla_annual_threshold_draft.py tests/rules/test_mla_check_timing_draft.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: reconcile no-worker
+claimed_at: "2026-12-15T17:56:09Z"
+evidence: gate passed 2026-12-15 (driver-verified)
 ---
 
 # Read dated RESPA and military-credit settings
@@ -74,3 +74,15 @@ Unblocked by [07p-continuity-overlay](07p-continuity-overlay.md) and [regulatory
 - **Resolves the March 1, 2027 AR-20 booking failures:** Through `src/los/suite_data.py` + continuity overlay, `12 CFR Part 1024` (`respa.lender.annual_volume`, `respa.initial_escrow_statement.timing`, `respa.temporary_and_vacant.coverage`, FCS direct-lender federal connection) is continuously in force (`ongoing`) on March 1 and March 3, 2027, so the protected AR-20 booking assertions pass without loosening any assertion.
 - **Resolves the MLA disjoint-date deadlock:** `mla.active_duty.order_period`, `mla.consumer_credit.installments`, `mla.compliance_dates`, `mla.mapr.maximum` (`36%`), and `mla.safe_harbor.*` (`32 CFR §§ 232.3, 232.4, 232.5, 232.13`) all apply continuously from `2016-10-03` (`ongoing`) and are exposed to BOTH LOS and Compliance.
 - Note any remaining shared-workflow callers for `10-controls` without blocking this policy step. Reconcile from checkpoint `5c4753d89eb4491085dc3788170765f05d72e194` or current branch, run the exact gate plus the unchanged MLA API and headless replays, and mark this step done when green.
+
+## Verification · 2026-12-15
+
+At `ce96e2c0` the exact gate passed 34 tests. The unchanged offline
+RESPA, MLA and headless API replay passed 43 tests. Both March 1 booking
+cases accept the recorded direct FCA lender connection. The volume path
+still requires the checked row for the attested event date.
+
+MLA uses an actual recorded loan date when available. The pre-closing
+date remains provisional. The typed timing oracle retains review for
+unverified status. Step 10 owns the shared fee guard, escrow timing,
+MAPR calculation and trusted status-source operation work.

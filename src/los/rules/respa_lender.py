@@ -10,7 +10,7 @@ def _text(value):
     return isinstance(value, str) and bool(value.strip())
 
 
-def _direct(item, as_of, maker_id=None):
+def _direct(item, as_of, maker_id=None, *, volume_limit=Decimal("1000000")):
     if not isinstance(item, dict) or not _text(item.get("source")):
         return False
     kind = item.get("kind")
@@ -60,13 +60,13 @@ def _direct(item, as_of, maker_id=None):
             return False
         try:
             number = Decimal(amount)
-            return number.is_finite() and number > Decimal("1000000")
+            return volume_limit is not None and number.is_finite() and number > volume_limit
         except (InvalidOperation, ValueError):
             return False
     return False
 
 
-def _maker(value, as_of):
+def _maker(value, as_of, *, volume_limit=Decimal("1000000")):
     if not isinstance(value, dict) or not _text(value.get("maker_id")):
         return False
     basis = value.get("basis")
@@ -74,12 +74,12 @@ def _maker(value, as_of):
         isinstance(basis, dict)
         and basis.get("funds_this_loan") is True
         and (basis.get("kind") != "agency_sale_intent" or basis.get("originating_lender_id") == value["maker_id"])
-        and _direct(basis, as_of, value["maker_id"])
+        and _direct(basis, as_of, value["maker_id"], volume_limit=volume_limit)
     )
 
 
-def _limb(item, as_of):
-    if _direct(item, as_of):
+def _limb(item, as_of, *, volume_limit=Decimal("1000000")):
+    if _direct(item, as_of, volume_limit=volume_limit):
         return True
     if not isinstance(item, dict) or not _text(item.get("source")):
         return False
@@ -90,18 +90,18 @@ def _limb(item, as_of):
             _text(item.get("broker_id"))
             and item.get("originated_this_loan") is True
             and item.get("assignment_to_maker") is True
-            and _maker(item.get("maker"), as_of)
+            and _maker(item.get("maker"), as_of, volume_limit=volume_limit)
         )
     if item.get("kind") == "reverse_mortgage":
         return (
             item.get("reverse_mortgage") is True
             and item.get("issued_by_maker") is True
-            and _maker(item.get("maker"), as_of)
+            and _maker(item.get("maker"), as_of, volume_limit=volume_limit)
         )
     return False
 
 
-def qualifies(record, request_id, *, contract=False):
+def qualifies(record, request_id, *, contract=False, volume_limit=Decimal("1000000")):
     """Return True for a proved path; otherwise None. No all-negative inference."""
     if not isinstance(record, dict) or record.get("request_id") != request_id:
         return None
@@ -112,9 +112,13 @@ def qualifies(record, request_id, *, contract=False):
             isinstance(funding, dict)
             and _text(funding.get("source"))
             and funding.get("funded_this_contract") is True
-            and _maker(funding.get("maker"), as_of)
+            and _maker(funding.get("maker"), as_of, volume_limit=volume_limit)
         ):
             return True
         return None
     limbs = record.get("limbs")
-    return True if isinstance(limbs, list) and any(_limb(item, as_of) for item in limbs) else None
+    return (
+        True
+        if isinstance(limbs, list) and any(_limb(item, as_of, volume_limit=volume_limit) for item in limbs)
+        else None
+    )
