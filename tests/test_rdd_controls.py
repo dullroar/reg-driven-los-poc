@@ -14,6 +14,7 @@ from los.retention import disposal_date
 from los.workflow.decision import _find_delegation
 from tests.test_rdd_retention_committee import RECORD, at, decision, setup
 from tests.workflow import test_t04_tolerance_snapshot as tolerance_cases
+from tests.workflow.test_decision import drt  # noqa: F401
 from tests.workflow.test_gates_g05_g07 import grt  # noqa: F401
 from tests.workflow.test_t04_tolerance_snapshot import app_rt, historical_loan_estimate_app  # noqa: F401
 
@@ -1785,8 +1786,17 @@ def test_bureau_and_scorecard_preserve_approved_local_simulation(rt):
 @pytest.mark.parametrize(
     "variant",
     [
-        "valid", "same_actor", "same_document", "changed_basis", "late", "board", "before", "missing_no_peer",
-        "changed_no_peer", "missing_compliance", "changed_compliance",
+        "valid",
+        "same_actor",
+        "same_document",
+        "changed_basis",
+        "late",
+        "board",
+        "before",
+        "missing_no_peer",
+        "changed_no_peer",
+        "missing_compliance",
+        "changed_compliance",
     ],
 )
 def test_d05_zero_peer_signoff_uses_independent_fact_history_and_documents(grt, variant, monkeypatch):  # noqa: F811
@@ -2076,3 +2086,54 @@ def test_tolerance_credit_revision_checks_information_and_receipt_dates(app_rt, 
     assert ("DL-04 receipt", date(2027, 2, 19)) in seen
     monkeypatch.setattr(engine, "checked_trid_clock", lambda rt, name, day, legacy: None)
     assert tolerance_service.preview(rt, tolerance_cases.APP, tolerance_cases.CR) is None
+
+
+@pytest.mark.parametrize(
+    "mutation", ["policy_missing", "policy_changed", "classification_missing", "classification_false"]
+)
+def test_d03_reduced_decision_requires_active_checked_policy_before_write(drt, monkeypatch, mutation):  # noqa: F811
+    from los.errors import ControlError
+    from los.workflow.decision import record_decision
+    from los.workflow.states import state_for_decision
+    from tests.workflow.test_decision import APP, OFFER_TERMS
+
+    drt.clock.set(at(2027, 3, 3))
+    assert state_for_decision("approve_reduced", False, rt=drt) == "counter_offered"
+    adoption = suite_data.read_los_policy_adoption
+    setting = suite_data.read_los_setting
+
+    def changed_adoption(conn, key, day, **kwargs):
+        result = adoption(conn, key, day, **kwargs)
+        if key == "lender.d03.separate_amounts":
+            if mutation == "policy_missing":
+                return replace(result, status="review", selected=None)
+            if mutation == "policy_changed":
+                return replace(result, selected=replace(result.selected, value="unsupported"))
+        return result
+
+    def changed_setting(conn, key, day, **kwargs):
+        result = setting(conn, key, day, **kwargs)
+        if key == "policy.native.reduced_approval_is_adverse":
+            if mutation == "classification_missing":
+                return None
+            if mutation == "classification_false":
+                return replace(result, value=False)
+        return result
+
+    monkeypatch.setattr(suite_data, "read_los_policy_adoption", changed_adoption)
+    monkeypatch.setattr(suite_data, "read_los_setting", changed_setting)
+    tables = ("credit_decision", "event", "fact")
+    before = {table: drt.conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0] for table in tables}
+    with pytest.raises(ControlError, match="reduced-approval policy"):
+        record_decision(
+            drt,
+            APP,
+            "approve_reduced",
+            by="u-appr1",
+            risk_rating=5,
+            adverse_reasons=["collateral_value"],
+            counteroffer_terms=OFFER_TERMS,
+            counteroffer_expires_at=date(2027, 4, 1),
+        )
+    assert before == {table: drt.conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0] for table in tables}
+    assert state_for_decision("approve_reduced", True, rt=drt) == "approved"
