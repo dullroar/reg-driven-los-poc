@@ -146,8 +146,14 @@ def test_bound_database_rule_uses_actual_source_and_keeps_missing_clock_visible(
     assert historical.outcome == "regime_a" and historical.details["notice_days"] == 30
     assert historical.details["setting_evidence"][0]["bundle_id"] == source.matched_release()
     current = evaluate("AR-06", RuleContext(source, date(2027, 3, 3)), "APP-BOUND")
-    assert current.outcome == "indeterminate" and current.details["written_notice_with_reasons_floor"]
-    assert current.details["reduced_approval_policy"] == "selected"
+    assert current.outcome == "regime_a" and current.details["notice_days"] == 30
+    assert current.details["written_notice_with_reasons_floor"]
+    assert any(x["row_id"] == "continuity-ecoa-action-notice-snapshot" for x in current.details["setting_evidence"])
+    read = source.setting
+    source.setting = lambda key, day, **kwargs: None if key == "ecoa.action_notice_timing" else read(key, day, **kwargs)
+    unavailable = evaluate("AR-06", RuleContext(source, date(2027, 3, 3)), "APP-BOUND")
+    assert unavailable.outcome == "indeterminate" and unavailable.details["written_notice_with_reasons_floor"]
+    assert "setting:ecoa.action_notice_timing:verified_dated_row" in unavailable.missing_facts
 
 
 def test_monitoring_firewall_and_per_applicant_refusal_stay_visible(rt):
@@ -165,3 +171,29 @@ def test_monitoring_firewall_and_per_applicant_refusal_stay_visible(rt):
     found = monitoring.read(database, "APP1", "P1", by="u-comp", user_roles=["compliance"])
     assert found["applicant_declined"]["sex"] is True
     assert monitoring.access_log_of(database, "APP1")[-2].allowed is False
+
+
+def test_valuation_notice_dated_source_and_independent_calendar_scope(rt):
+    from dataclasses import replace
+
+    from tests.rules import test_ar07
+
+    bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+    ctx = test_ar07.context()
+    ctx.as_of = date(2027, 3, 3)
+    ctx._source.binding_status = lambda: "matched"
+    ctx._source.matched_release = lambda: bundle
+    def real(key, day, **kwargs):
+        return read_los_setting(rt.conn, key, day, root=ROOT, **kwargs)
+    ctx._source.setting = real
+    result = evaluate("AR-07", ctx, "CR1")
+    assert result.outcome == "applies" and result.details["valuation_timing_source"] == "selected"
+    assert result.details["valuation_timing_evidence"]["row_id"] == "continuity-ecoa-valuation-snapshot"
+    assert result.details["notice_calendar"] == "creditor_open_business_days"
+    assert result.details["delivery_calendar"] == "specific_business_days"
+    ctx._source.setting = lambda key, day, **kwargs: None
+    missing = evaluate("AR-07", ctx, "CR1")
+    assert missing.outcome == "applies" and missing.details["valuation_timing_source"] == "review"
+    assert "setting:ecoa.valuation_copy_requirements:verified_dated_row" in missing.missing_facts
+    ctx._source.setting = lambda key, day, **kwargs: replace(real(key, day, **kwargs), value={})
+    assert evaluate("AR-07", ctx, "CR1").details["valuation_timing_source"] == "review"

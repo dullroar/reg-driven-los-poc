@@ -69,7 +69,40 @@ def reg_b_appraisal_and_monitoring(ctx: RuleContext, credit_request_id: str) -> 
     }
     rationale = _rationale(copies_required, monitoring_required, sorted(first_lien_dwellings))
     outcome = APPLIES if copies_required or monitoring_required else DOES_NOT_APPLY
-    return Result(outcome, details=details, rationale=rationale, cites=CITES)
+    missing = ()
+    if copies_required and ctx.binding_status() != "legacy":
+        selected = ctx.setting(
+            "ecoa.valuation_copy_requirements", unit="none", selector="event_date", value_type="object"
+        )
+        expected = {
+            "delivery": (
+                "promptly on completion or three business days before consummation or account opening whichever is earlier"
+            ),
+            "notice_business_days": "3",
+            "waived_no_closing_days": "30",
+            "waived_no_closing_trigger": "creditor determines consummation or account opening will not occur",
+            "waiver": "timing waiver subject to paragraph (a)(1), including clerical revision exception",
+        }
+        if (
+            selected is None
+            or ctx.binding_status() != "matched"
+            or selected.bundle_id != ctx.matched_release()
+            or selected.value != expected
+        ):
+            missing = ("setting:ecoa.valuation_copy_requirements:verified_dated_row",)
+            details["valuation_timing_source"] = "review"
+        else:
+            details["valuation_timing_source"] = "selected"
+            details["valuation_timing_evidence"] = {
+                "row_id": selected.row_id,
+                "bundle_id": selected.bundle_id,
+                "source": selected.source,
+                "as_of": selected.as_of,
+            }
+            details["notice_calendar"] = "creditor_open_business_days"
+            details["delivery_calendar"] = "specific_business_days"
+        rationale += " The timing source does not establish delivery or waiver."
+    return Result(outcome, details=details, rationale=rationale, cites=CITES, missing_facts=missing)
 
 
 def _is_reg_b_dwelling(ctx: RuleContext, collateral_id: str, cache: dict[str, bool]) -> bool:
