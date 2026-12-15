@@ -29,7 +29,7 @@ annual tables `conforming_limit` and `hpml_appraisal_exemption`.
 """
 
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from los.rules.base import INDETERMINATE, UNKNOWN, DictSource, MissingFact, Result, RuleContext, rule
@@ -393,7 +393,21 @@ def _appraisal_exemption(ctx: RuleContext, credit_request_id: str, collateral_id
         closing = ctx.fact("credit_request", credit_request_id, "expected_closing_date")
         if not isinstance(closing, date) or closing < rate_set_date:
             raise MissingFact("credit_request", credit_request_id, "expected_closing_date")
-        limit = ctx.param(f"hpml_appraisal_exemption.{closing.year}.amount")  # check_rule_reads: ignore (annual table)
+        if _binding(ctx) == "matched":
+            selected = ctx.setting(
+                "hpml.appraisal.small_loan_exemption",
+                unit="USD",
+                selector="consummation_date",
+                value_type="decimal",
+                as_of=closing,
+            )
+            if selected is None:
+                raise MissingFact("parameter", "hpml.appraisal.small_loan_exemption", "dated_row")
+            limit = selected.value
+        else:
+            limit = ctx.param(
+                f"hpml_appraisal_exemption.{closing.year}.amount"
+            )  # check_rule_reads: ignore (annual table)
         if _loan_amount(ctx, credit_request_id) <= limit:
             return "small_loan"
     except MissingFact as error:
@@ -458,10 +472,30 @@ def _resale_appraisal(ctx: RuleContext, request_id: str, collateral_id: str) -> 
     days_held = (contract_on - acquired_on).days
     if days_held < 0:
         raise InvalidResaleChronology
-    if days_held <= ctx.param("hpml_second_appraisal_days_1"):
-        increase_pct = ctx.param("hpml_second_appraisal_pct_1")
-    elif days_held <= ctx.param("hpml_second_appraisal_days_2"):
-        increase_pct = ctx.param("hpml_second_appraisal_pct_2")
+    if _binding(ctx) == "matched":
+        selected = ctx.setting(
+            "hpml.resale_appraisal_conditions", unit="none", selector="event_date", value_type="table"
+        )
+        if selected is None or len(selected.value) != 2:
+            raise MissingFact("parameter", "hpml.resale_appraisal_conditions", "dated_row")
+        try:
+            rows = selected.value
+            if [(r["days_min"], r["days_max"], r["increase_operator"]) for r in rows] != [
+                ("0", "90", "gt"),
+                ("91", "180", "gt"),
+            ]:
+                raise ValueError
+            first_days, second_days = (int(r["days_max"]) for r in rows)
+            first_pct, second_pct = (Decimal(r["increase_percent"]) for r in rows)
+        except (KeyError, TypeError, ValueError, InvalidOperation):
+            raise MissingFact("parameter", "hpml.resale_appraisal_conditions", "invalid_row") from None
+    else:
+        first_days, second_days = ctx.param("hpml_second_appraisal_days_1"), ctx.param("hpml_second_appraisal_days_2")
+        first_pct, second_pct = ctx.param("hpml_second_appraisal_pct_1"), ctx.param("hpml_second_appraisal_pct_2")
+    if days_held <= first_days:
+        increase_pct = first_pct
+    elif days_held <= second_days:
+        increase_pct = second_pct
     else:
         _require_prior_sale_review(ctx, request_id, collateral_id, ("seller_acquisition_date", "contract_date"))
         return False, "The seller acquired the dwelling outside the resale window."

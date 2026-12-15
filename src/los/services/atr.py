@@ -75,6 +75,16 @@ def _check_factors(ctx, request, review, calculation, docs):
     if not borrowers:
         raise FactError("Record the borrowers liable for this request.")
     income_review = review.get("income_review")
+    if ctx.binding_status() == "matched":
+        authority = ctx.setting(
+            "atr.repayment.income_assets_evidence", unit="none", selector="event_date", value_type="object"
+        )
+        if authority is None or authority.value != {
+            "consider": "current_or_reasonably_expected_income_or_assets",
+            "excluded_asset": "value of the dwelling and attached real property securing the loan",
+            "verification": "reasonably_reliable_third_party_records",
+        }:
+            raise FactError("The dated income and asset evidence rule is unavailable or unsupported.")
     if not documented(income_review) or income_review.get("future_changes_considered") is not True:
         raise FactError("Document the relied-on income or assets and review known future changes.")
     employment = set()
@@ -122,6 +132,46 @@ def _check_factors(ctx, request, review, calculation, docs):
             raise FactError(f"Document the review and its included obligations for {kind.replace('_', ' ')}.")
         factors[kind] = "verified" if kind in debts else "not_applicable"
     return factors
+
+
+def _supplemental_reconciliation(ctx, review, calculation, docs):
+    """Record independently documented comparison without changing the signed conclusion."""
+    evidence = review.get("independent_reconciliation")
+    if evidence is None:
+        return {"status": "not_provided"}
+    if not isinstance(evidence, dict) or evidence.get("document_id") not in docs:
+        return {"status": "review_required", "reason": "Independent reconciliation document is unavailable."}
+    if ctx.binding_status() != "matched":
+        return {"status": "review_required", "reason": "Dated reconciliation tolerances are unavailable."}
+    dti = ctx.setting(
+        "reference.atr.native_dti_agreement_tolerance_points",
+        unit="percentage_point",
+        selector="review_date",
+        value_type="decimal",
+    )
+    residual = ctx.setting(
+        "reference.atr.native_residual_agreement_tolerance_dollars",
+        unit="USD",
+        selector="review_date",
+        value_type="decimal",
+    )
+    if dti is None or residual is None:
+        return {"status": "review_required", "reason": "Dated reconciliation tolerances are unavailable."}
+    try:
+        delta_dti = abs(Decimal(str(evidence["dti_percent"])) - Decimal(str(calculation["dti_percent"])))
+        delta_residual = abs(Decimal(str(evidence["residual_income"])) - Decimal(str(calculation["residual_income"])))
+        if not delta_dti.is_finite() or not delta_residual.is_finite():
+            raise ValueError
+    except (KeyError, TypeError, ValueError, InvalidOperation):
+        return {"status": "review_required", "reason": "Independent totals are missing or invalid."}
+    return {
+        "status": "agrees" if delta_dti <= dti.value and delta_residual <= residual.value else "review_required",
+        "dti_difference": str(delta_dti),
+        "residual_difference": str(delta_residual),
+        "document_id": evidence["document_id"],
+        "dti_row": dti.row_id,
+        "residual_row": residual.row_id,
+    }
 
 
 def _check_loan_basis(ctx, request, terms, basis):
@@ -249,8 +299,11 @@ def record(rt, request, review, *, by):
             raise FactError("Provide the complete terms that the Credit Analyst reviewed.")
         _check_loan_basis(ctx, request, normalized[request], calculation["payment_basis"])
         factors = _check_factors(ctx, request, review, calculation, docs)
+        supplemental = _supplemental_reconciliation(ctx, review, calculation, docs)
         qm = _qm_evidence(ctx, application, request, review, normalized[request], calculation, docs)
         evidence_documents = _review_documents(review, calculation, qm)
+        if supplemental.get("document_id") in docs:
+            evidence_documents = sorted(set(evidence_documents) | {supplemental["document_id"]})
         if not set(evidence_documents).issubset(docs):
             raise FactError("Use supporting documents recorded for this application before the review.")
         evidence = {
@@ -262,6 +315,7 @@ def record(rt, request, review, *, by):
             "terms": normalized[request],
             "dti": rt.store.get("credit_request", request, dti.ATTRIBUTE).value["evidence"],
             "factors": factors,
+            "supplemental_reconciliation": supplemental,
             "qm": qm,
             "source_snapshot": atr_evidence_scope.snapshot(ctx, request),
         }

@@ -261,3 +261,115 @@ def test_joined_qm_demo_apor_and_grace(rt):
     )
     facts[("pricing_terms", "P")]["apor_table_date"] = date(2027, 2, 1)
     assert _qm(ctx, qm, dti, "R")[0] == "unresolved"
+
+
+def test_reconciliation_uses_checked_tolerances(rt):
+    from dataclasses import replace
+
+    from los.services.atr import _supplemental_reconciliation
+
+    day = date(2027, 3, 3)
+    ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), day)
+    calc = {"dti_percent": "32.30", "residual_income": "4062.28"}
+    review = {
+        "independent_reconciliation": {"document_id": "doc", "dti_percent": "32.35", "residual_income": "4062.78"}
+    }
+    assert _supplemental_reconciliation(ctx, {}, calc, {"doc"})["status"] == "not_provided"
+    assert _supplemental_reconciliation(ctx, review, calc, set())["status"] == "review_required"
+    assert _supplemental_reconciliation(ctx, review, calc, {"doc"})["status"] == "agrees"
+    original = ctx._source.setting
+
+    def changed(key, day, **kwargs):
+        selected = original(key, day, **kwargs)
+        return replace(selected, value=Decimal("0.04")) if key.endswith("tolerance_points") and selected else selected
+
+    ctx._source.setting = changed
+    assert _supplemental_reconciliation(ctx, review, calc, {"doc"})["status"] == "review_required"
+
+
+def test_matched_appraisal_amount_changes_exemption(rt):
+    from dataclasses import replace
+
+    from los.rules.ar05_hpml import _appraisal_exemption
+
+    day = date(2027, 3, 3)
+    ctx = matched(hpml_context(day), rt)
+    original = ctx._source.setting
+    first = _appraisal_exemption(ctx, "CR1", "C1", day)
+
+    def changed(key, day, **kwargs):
+        selected = original(key, day, **kwargs)
+        return (
+            replace(selected, value=Decimal("999999999"))
+            if key == "hpml.appraisal.small_loan_exemption" and selected
+            else selected
+        )
+
+    ctx._source.setting = changed
+    assert first != "small_loan"
+    assert _appraisal_exemption(ctx, "CR1", "C1", day) == "small_loan"
+
+
+def test_resale_uses_bound_threshold(rt):
+    from dataclasses import replace
+
+    from los.rules.ar05_hpml import _resale_appraisal
+
+    day = date(2027, 3, 3)
+    ctx = RuleContext.for_test(
+        as_of=day,
+        facts={
+            ("collateral", "C"): {
+                "seller_acquisition_date": date(2027, 1, 1),
+                "contract_date": day,
+                "seller_acquisition_price": Decimal("100000"),
+                "contract_price": Decimal("115000"),
+            }
+        },
+    )
+    matched(ctx, rt)
+    assert _resale_appraisal(ctx, "R", "C")[0] is True
+    original = ctx._source.setting
+
+    def changed(key, as_of, **kwargs):
+        selected = original(key, as_of, **kwargs)
+        if key == "hpml.resale_appraisal_conditions" and selected:
+            rows = [dict(r) for r in selected.value]
+            rows[0]["increase_percent"] = "20"
+            return replace(selected, value=rows)
+        return selected
+
+    ctx._source.setting = changed
+    from los.rules.base import MissingFact
+
+    with pytest.raises(MissingFact):
+        _resale_appraisal(ctx, "R", "C")
+
+
+def test_income_authority_checked_by_factor_review(rt, monkeypatch):
+    from dataclasses import replace
+
+    from los.errors import FactError
+    from los.services import atr
+
+    ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), date(2027, 3, 3))
+    monkeypatch.setattr(atr.atr_evidence_scope, "obligors", lambda ctx, request: {"B"})
+    review = {
+        "income_review": {"document_id": "d", "future_changes_considered": True},
+        "employment": [],
+        "credit_history": [{"party_id": "B", "document_id": "d"}],
+        "current_debt": [{"party_id": "B", "document_id": "d"}],
+        "simultaneous_loan": {"document_id": "d", "included": False},
+        "mortgage_obligations": {"document_id": "d", "included": False},
+    }
+    calculation = {"income_components": [], "debt_components": []}
+    assert atr._check_factors(ctx, "R", review, calculation, {"d"})["income_or_assets"] == "verified"
+    original = ctx._source.setting
+
+    def changed(key, day, **kwargs):
+        selected = original(key, day, **kwargs)
+        return replace(selected, value={}) if key == "atr.repayment.income_assets_evidence" and selected else selected
+
+    ctx._source.setting = changed
+    with pytest.raises(FactError, match="dated income"):
+        atr._check_factors(ctx, "R", review, calculation, {"d"})
