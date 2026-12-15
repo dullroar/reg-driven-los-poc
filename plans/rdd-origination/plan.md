@@ -44,7 +44,8 @@ Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decis
 | [07o-repin-existing-binding](steps/07o-repin-existing-binding.md) | Replay the checked reader with an existing 1.1 binding | 07l-review-wire-v11 | worker |
 | [08a-farm-policy](steps/08a-farm-policy.md) | Read dated Farm Credit, eligibility and YBS choices | 07c-originator, 07f-setting-binding | worker |
 | [08b-collateral-policy](steps/08b-collateral-policy.md) | Read dated valuation, flood and HVCRE choices | 07c-originator, 07i-flood-order | worker |
-| [08-farm-values](steps/08-farm-values.md) | Finish the Farm Credit and valuation settings migration | 08a-farm-policy, 08b-collateral-policy | worker |
+| [08c-d16-warning](steps/08c-d16-warning.md) | Project the dated internal lending-limit warning | 07f-setting-binding | worker |
+| [08-farm-values](steps/08-farm-values.md) | Finish the Farm Credit and valuation settings migration | 08a-farm-policy, 08b-collateral-policy, 08c-d16-warning | worker |
 | [09a-mortgage-policy](steps/09a-mortgage-policy.md) | Read dated HPML and repayment settings | 07c-originator, 07f-setting-binding | worker |
 | [09b-notice-policy](steps/09b-notice-policy.md) | Read dated coverage and notice settings | 07c-originator, 07f-setting-binding | worker |
 | [09c-product-policy](steps/09c-product-policy.md) | Read dated RESPA and military-credit settings | 07c-originator, 07j-policy-adoption | worker |
