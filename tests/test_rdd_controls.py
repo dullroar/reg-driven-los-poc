@@ -1410,3 +1410,127 @@ def test_scorecard_uses_same_checked_bureau_model_and_holds_missing(rt, monkeypa
         result = scorecard.evaluate(rt, fixture.APP)
         assert result.recommendation.result == "not_scored"
         assert all(b.score is None for b in result.borrowers)
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "lender.d04.withdrawal_suppression",
+        "lender.d04.paper_route",
+        "lender.d04.fresh_person_class_consent",
+        "lender.d04.uncertain_order_review",
+    ],
+)
+@pytest.mark.parametrize("mutation", ["missing", "changed"])
+def test_d04_direct_send_individual_policy_holds_atomically(rt, monkeypatch, key, mutation):
+    from los.errors import ControlError
+    from tests.notices import test_send
+
+    app = test_send.app_rt.__wrapped__(rt)
+    app.clock.set(test_send.at(2027, 3, 3))
+    test_send.evidence_for(app, "P1")
+    original = suite_data.read_los_policy_adoption
+
+    def altered(conn, name, day, **kwargs):
+        state = original(conn, name, day, **kwargs)
+        if name != key:
+            return state
+        if mutation == "missing":
+            return suite_data.PolicyAdoption("review")
+        assert state.status == "active" and state.selected
+        return replace(state, selected=replace(state.selected, value="unsupported decision"))
+
+    monkeypatch.setattr(suite_data, "read_los_policy_adoption", altered)
+    with pytest.raises(ControlError, match="electronic-delivery policy"):
+        test_send.send(app, method="electronic")
+    assert app.conn.execute("SELECT COUNT(*) FROM communication").fetchone()[0] == 0
+    assert len(test_send.send(app, method="us_mail")) == 1
+    monkeypatch.setattr(suite_data, "read_los_policy_adoption", original)
+    assert len(test_send.send(app, method="electronic")) == 1
+
+
+@pytest.mark.parametrize(
+    ("notice", "key"),
+    [
+        ("N-13", "lender.d18.residential_score_route"),
+        ("N-12", "lender.d18.other_notice_route"),
+        ("N-13", "lender.d18.report_score_use_separate"),
+    ],
+)
+@pytest.mark.parametrize("mutation", ["missing", "changed"])
+def test_d18_score_send_individual_route_policy_holds(rt, monkeypatch, notice, key, mutation):
+    from los.errors import ControlError
+    from los.services import disclosures
+
+    class ReachedRecipients(Exception):
+        pass
+
+    def reached(*args, **kwargs):
+        raise ReachedRecipients
+
+    monkeypatch.setattr(disclosures, "score_notice_context", reached)
+    original = suite_data.read_los_policy_adoption
+
+    def altered(conn, name, day, **kwargs):
+        state = original(conn, name, day, **kwargs)
+        if name != key:
+            return state
+        if mutation == "missing":
+            return suite_data.PolicyAdoption("review")
+        assert state.status == "active" and state.selected
+        return replace(state, selected=replace(state.selected, value="unsupported decision"))
+
+    kwargs = dict(
+        by="u1",
+        method="us_mail",
+        credit_request_id=None,
+        recipient_party_id=None,
+        joint_recipient_party_id=None,
+        sent_at=at(2027, 3, 3),
+    )
+    monkeypatch.setattr(suite_data, "read_los_policy_adoption", altered)
+    with pytest.raises(ControlError, match="score-notice policy"):
+        disclosures._send_score_notice(rt, "APP1", notice, **kwargs)
+    assert rt.conn.execute("SELECT COUNT(*) FROM communication").fetchone()[0] == 0
+    monkeypatch.setattr(suite_data, "read_los_policy_adoption", original)
+    with pytest.raises(ReachedRecipients):
+        disclosures._send_score_notice(rt, "APP1", notice, **kwargs)
+
+
+@pytest.mark.parametrize(
+    ("native", "key", "count", "units"),
+    [
+        ("DL-04", "deadline.dl_04.row_4", 3, "business days"),
+        ("DL-04 receipt", "deadline.dl_04_receipt.row_5", 4, "business days"),
+        ("DL-05", "deadline.dl_05.row_6", 3, "business days"),
+        ("DL-06", "deadline.dl_06.row_7", 3, "business days"),
+        ("DL-07a", "deadline.dl_07a.row_8", 60, "calendar days"),
+        ("DL-07b", "deadline.dl_07b.row_9", 30, "days"),
+    ],
+)
+def test_trid_each_checked_clock_mutation_and_missing(rt, monkeypatch, native, key, count, units):
+    from los.deadlines.engine import checked_trid_clock
+
+    day = date(2027, 3, 3)
+    assert checked_trid_clock(rt, native, day, count) == count
+    original = suite_data.read_los_setting
+
+    def changed(conn, name, selected_day, **kwargs):
+        row = original(conn, name, selected_day, **kwargs)
+        return replace(row, value={**row.value, "clock": f"{count + 1} {units}"}) if name == key and row else row
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    assert checked_trid_clock(rt, native, day, count) == count + 1
+
+    def invalid(conn, name, selected_day, **kwargs):
+        row = original(conn, name, selected_day, **kwargs)
+        return replace(row, value={**row.value, "legal_event": "wrong event"}) if name == key and row else row
+
+    monkeypatch.setattr(suite_data, "read_los_setting", invalid)
+    assert checked_trid_clock(rt, native, day, count) is None
+
+    def missing(conn, name, selected_day, **kwargs):
+        return None if name == key else original(conn, name, selected_day, **kwargs)
+
+    monkeypatch.setattr(suite_data, "read_los_setting", missing)
+    assert checked_trid_clock(rt, native, day, count) is None
