@@ -303,17 +303,34 @@ def _qm(ctx, qm, dti, request_id=None):
         for year in eligible_years(app, closing):
             annual_asset = ctx.dated(date(year + 1, 1, 1))
             if binding == "matched":
-                # The threshold row selects the consummation year, not the assets year.
-                day = closing if year == closing.year - 1 else date(year + 1, 12, 31)
-                selected = ctx.setting(
-                    "atr.qm.small_creditor.asset_threshold",
-                    unit="USD",
-                    selector="consummation_date",
-                    value_type="decimal",
-                    as_of=day,
-                )
-                if selected is not None:
-                    limits[year] = number(selected.value)
+                if year == closing.year - 1:
+                    selected = ctx.setting(
+                        "atr.qm.small_creditor.asset_threshold",
+                        unit="USD",
+                        selector="consummation_date",
+                        value_type="decimal",
+                        as_of=closing,
+                    )
+                    if selected is not None:
+                        limits[year] = number(selected.value)
+                else:
+                    grace = ctx.setting(
+                        "atr.qm.small_creditor.asset_threshold.grace",
+                        unit="none",
+                        selector="consummation_date",
+                        value_type="object",
+                        as_of=closing,
+                    )
+                    if grace is not None:
+                        terms = grace.value
+                        if (
+                            date.fromisoformat(terms["consummation_start"])
+                            <= closing
+                            < date.fromisoformat(terms["consummation_end"])
+                            and app < date.fromisoformat(terms["application_before"])
+                            and date.fromisoformat(terms["assets_as_of"]) == date(year, 12, 31)
+                        ):
+                            limits[year] = number(terms["threshold_usd"])
             else:
                 with suppress(MissingFact):
                     limits[year] = number(annual_asset.param("qm_small_creditor_asset_threshold"))

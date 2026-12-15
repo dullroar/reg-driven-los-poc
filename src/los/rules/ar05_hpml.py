@@ -366,8 +366,8 @@ def _escrow_exemption(ctx: RuleContext, credit_request_id: str, collateral_id: s
                 or independent.value != "dated independently reviewed evidence for selected exception"
             ):
                 raise MissingFact("parameter", "lender.d09", "policy_review")
-            # No catalogued, independently authored evidence object is available yet.
-            raise MissingFact("credit_request", credit_request_id, "hpml_escrow_exception_evidence")
+            # A default denial does not assert that a documented exception exists.
+            return ""
         historic = ctx.setting(
             "policy.native.hpml_small_creditor_escrow_exempt",
             unit="none",

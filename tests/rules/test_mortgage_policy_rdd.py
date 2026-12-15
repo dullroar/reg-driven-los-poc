@@ -96,7 +96,9 @@ def synthetic_release(rt, tmp_path, *, spread=None, extend=False, exception_poli
 
 
 @pytest.mark.spec("AR-05", "AR-22")
-def test_bound_spread_boundary_historical_exemption_and_missing_year(rt):
+def test_bound_spread_boundary_historical_exemption_and_missing_year(rt, tmp_path):
+    shutil.copy2(ROOT / "suite.lock.json", tmp_path / "suite.lock.json")
+    shutil.copytree(ROOT / "suite_data", tmp_path / "suite_data")
     day = date(2026, 10, 7)
     below = matched(hpml_context(day, "1.499"), rt)
     assert run(below).outcome == "not_hpml"
@@ -105,9 +107,9 @@ def test_bound_spread_boundary_historical_exemption_and_missing_year(rt):
     assert result.outcome == "hpml" and result.details["escrow_exemption"] == "small_creditor"
     assert any(row.row_id == "hpml-spreads-snapshot" for row in at.setting_reads)
     assert any(row.row_id == "native-hpml-small-creditor-escrow-exempt" for row in at.setting_reads)
-    next_day = matched(hpml_context(date(2026, 10, 8)), rt)
+    next_day = matched(hpml_context(date(2026, 10, 8)), rt, tmp_path)
     assert run(next_day).outcome == "indeterminate"
-    current = matched(hpml_context(date(2027, 3, 3)), rt)
+    current = matched(hpml_context(date(2027, 3, 3)), rt, tmp_path)
     assert run(current).outcome == "indeterminate"
 
 
@@ -120,8 +122,7 @@ def test_synthetic_repin_changes_real_rule_and_current_policy_holds(rt, tmp_path
     assert source_day.setting_reads[0].row_id == "hpml-spreads-snapshot"
     current = matched(hpml_context(date(2027, 3, 3), "1.6"), rt, base)
     result = run(current)
-    assert result.outcome == "hpml" and result.details["escrow_required"] is None
-    assert "credit_request:CR1:hpml_escrow_exception_evidence" in result.missing_facts
+    assert result.outcome == "hpml" and result.details["escrow_required"] is True
     assert {r.row_id for r in current.setting_reads} >= {
         "synthetic-only-spread",
         "d09-default-exemption",
@@ -134,8 +135,11 @@ def test_synthetic_repin_changes_real_rule_and_current_policy_holds(rt, tmp_path
     assert "parameter:lender.d09:policy_review" in result.missing_facts
 
 
-def test_actual_qm_release_does_not_use_unadmitted_tiers_or_legacy_assets(rt):
+def test_actual_qm_release_does_not_use_unadmitted_tiers_or_legacy_assets(rt, tmp_path):
+    shutil.copy2(ROOT / "suite.lock.json", tmp_path / "suite.lock.json")
+    shutil.copytree(ROOT / "suite_data", tmp_path / "suite_data")
     source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    source.setting = lambda key, day, **kw: read_los_setting(rt.conn, key, day, root=tmp_path, **kw)
     ctx = RuleContext(source, date(2026, 12, 7))
     data = {
         "application_date": "2026-12-07",
@@ -164,3 +168,26 @@ def test_actual_qm_release_does_not_use_unadmitted_tiers_or_legacy_assets(rt):
         )
         is None
     )
+
+
+def test_overlay_hpml_and_annual_sources(rt):
+    day = date(2027, 3, 3)
+    ctx = matched(hpml_context(day), rt)
+    result = run(ctx)
+    assert result.outcome == "hpml"
+    assert result.details["escrow_required"] is True
+    spread = next(row for row in ctx.setting_reads if row.key == "hpml.rate_spread_thresholds")
+    assert spread.authority_class == "regulatory_continuity" and spread.source_url
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    for key, typ in [("atr.qm.annual_amounts", "object"), ("atr.qm.points_fees_tiers", "table")]:
+        selected = source.setting(key, day, unit="none", selector="consummation_date", value_type=typ)
+        assert selected and selected.authority_class == "federal_published_2027"
+    grace = source.setting(
+        "atr.qm.small_creditor.asset_threshold.grace",
+        day,
+        unit="none",
+        selector="consummation_date",
+        value_type="object",
+    )
+    assert grace.value["application_before"] == "2027-04-01"
+    assert grace.value["assets_as_of"] == "2025-12-31"
