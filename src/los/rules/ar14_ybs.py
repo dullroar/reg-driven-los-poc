@@ -94,7 +94,7 @@ def ybs(ctx: RuleContext, credit_request_id: str) -> Result:
             cites=CITES,
         )
     try:
-        return _flags(ctx, obligors, farmer_obligors, transaction_date)
+        return _flags(ctx, credit_request_id, obligors, farmer_obligors, transaction_date)
     except InvalidChronology as error:
         return Result(
             INDETERMINATE,
@@ -163,7 +163,9 @@ def _is_farmer(ctx: RuleContext, party_id: str) -> bool:
     return False
 
 
-def _flags(ctx: RuleContext, obligors: list[str], farmer_obligors: list[str], transaction_date: date) -> Result:
+def _flags(
+    ctx: RuleContext, request_id: str, obligors: list[str], farmer_obligors: list[str], transaction_date: date
+) -> Result:
     dated = ctx.dated(transaction_date)
     try:
         result = _dated_flags(ctx, dated, obligors, farmer_obligors, transaction_date)
@@ -172,7 +174,7 @@ def _flags(ctx: RuleContext, obligors: list[str], farmer_obligors: list[str], tr
         if ctx.binding_status() == "matched" and any(
             ctx.fact("party", party_id, "party_kind") != "individual" for party_id in obligors
         ):
-            result.details["d07_review"] = _d07_review(dated, obligors)
+            result.details["d07_review"] = _d07_review(dated, obligors, request_id)
         return result
     finally:
         ctx.params_read.update(dated.params_read)
@@ -237,7 +239,7 @@ _D07_POLICIES = {
 }
 
 
-def _d07_review(ctx: RuleContext, obligors: list[str]) -> dict:
+def _d07_review(ctx: RuleContext, obligors: list[str], request_id: str) -> dict:
     """Report dated entity policy and evidence needs without granting clearance."""
     bundle = ctx.matched_release()
     missing = []
@@ -268,15 +270,50 @@ def _d07_review(ctx: RuleContext, obligors: list[str]) -> dict:
         for party in obligors
         if ctx.fact("party", party, "party_kind") != "individual"
     )
+    inventory = ctx.verified_ybs_owner_inventory(request_id) if len(values) == len(_D07_POLICIES) else None
+    candidate = None
+    if inventory is not None:
+        subject, fact, owners, _, _, _ = inventory
+        flags = fact.value
+        if (
+            subject in obligors
+            and flags.get("complete") is True
+            and all(flags.get(key) is False for key in ("ambiguous_control", "overlap", "mixed_structure"))
+        ):
+            candidate = _d07_numeric_candidate(owners, values)
     return {
         "status": "review_required",
         "missing_facts": missing,
+        "candidate": candidate,
         "selected_thresholds": {
             key: str(values[key])
             for key in ("natural_person_limit", "control_votes", "material_owner")
             if key in values
         },
     }
+
+
+def _d07_numeric_candidate(owners: dict, values: dict) -> dict | None:
+    """Calculate only a provisional routing candidate from verified direct owners."""
+    try:
+        limit = values["natural_person_limit"]
+        votes = Decimal(values["control_votes"])
+        material = Decimal(values["material_owner"])
+        if (
+            type(limit) is not int
+            or limit < 1
+            or not (votes.is_finite() and material.is_finite())
+            or not (0 <= votes <= 100 and 0 <= material <= 100)
+        ):
+            return None
+        qualifying = [item for item in owners.values() if item[3] and item[2] * 100 >= material]
+        return {
+            "within_person_limit": len(owners) <= limit,
+            "producer_control": sum((item[1] * 100 for item in qualifying), Decimal(0)) > votes,
+            "material_active_producer": bool(qualifying),
+        }
+    except (KeyError, TypeError, ValueError, ArithmeticError):
+        return None
 
 
 def _dated_flags(

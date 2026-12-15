@@ -263,18 +263,21 @@ def test_d07_policy_candidate_holds_without_complete_inventory():
             assert kwargs == {"unit": unit, "selector": "origination_date", "value_type": kind}
             return SimpleNamespace(value=expected if expected is not None else Decimal("5"), bundle_id="bundle")
 
+        def verified_ybs_owner_inventory(self, request):
+            return None
+
         def fact(self, *args):
             return "legal_entity"
 
     ctx = Context()
-    result = _d07_review(ctx, ["entity"])
+    result = _d07_review(ctx, ["entity"], "request")
     assert result["status"] == "review_required"
     assert "party:entity:complete_owner_inventory_and_complex_structure_review" in result["missing_facts"]
     for key in _D07_POLICIES:
         ctx.missing = key
-        assert any(key in item for item in _d07_review(ctx, ["entity"])["missing_facts"])
+        assert any(key in item for item in _d07_review(ctx, ["entity"], "request")["missing_facts"])
     ctx.state = "before_adoption"
-    assert _d07_review(ctx, ["entity"])["status"] == "before_adoption"
+    assert _d07_review(ctx, ["entity"], "request")["status"] == "before_adoption"
 
 
 def test_d06_policy_review_active_missing_mutated_and_pre_adoption():
@@ -379,3 +382,21 @@ def test_matched_receipts_threshold_requires_both_independent_proofs():
     ctx.binding = "legacy"
     ctx.share = Decimal("0.50")
     assert _attributes(ctx, "relation", True)
+
+
+def test_d07_numeric_boundaries_and_active_producer():
+    from los.rules.ar14_ybs import _d07_numeric_candidate
+
+    thresholds = {"natural_person_limit": 5, "control_votes": Decimal("50"), "material_owner": Decimal("10")}
+
+    def owner(votes, share, active=True):
+        return ("relation", Decimal(votes), Decimal(share), active)
+
+    assert not _d07_numeric_candidate({"a": owner("0.51", "0.0999")}, thresholds)["material_active_producer"]
+    assert _d07_numeric_candidate({"a": owner("0.5001", "0.10")}, thresholds)["producer_control"]
+    assert not _d07_numeric_candidate({"a": owner("0.50", "0.10")}, thresholds)["producer_control"]
+    assert not _d07_numeric_candidate({"a": owner("0.51", "0.10", False)}, thresholds)["producer_control"]
+    assert _d07_numeric_candidate({str(i): owner("0.2", "0.2") for i in range(5)}, thresholds)["within_person_limit"]
+    assert not _d07_numeric_candidate({str(i): owner("0.1", "0.1") for i in range(6)}, thresholds)[
+        "within_person_limit"
+    ]

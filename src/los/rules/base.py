@@ -168,6 +168,11 @@ class RuleContext:
         except Exception:  # noqa: BLE001 - failed source cannot establish adoption
             return PolicyAdoption("review")
 
+    def verified_ybs_owner_inventory(self, request_id: str):
+        """Return a verified booked owner inventory when the source supports it."""
+        lookup = getattr(self._source, "verified_ybs_owner_inventory", None)
+        return lookup(request_id, self.as_of) if lookup else None
+
     def reclassification_event(self, request_id: str, record_id: str) -> dict[str, str] | None:
         """Find a verified HVCRE act, if supported by the source."""
         lookup = getattr(self._source, "reclassification_event", None)

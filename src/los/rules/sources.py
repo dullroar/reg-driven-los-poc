@@ -283,6 +283,24 @@ class DatabaseSource:
                 continue
         return False
 
+    def verified_ybs_owner_inventory(self, request_id: str, as_of: date):
+        """Reuse the document and booked-event verification for YBS reporting."""
+        from types import SimpleNamespace
+        from los.services.ybs_owners import verified_owner_inventory
+
+        application = self.parent("credit_request", request_id, "application")
+        if application is None:
+            return None
+        rt = SimpleNamespace(conn=self.conn, store=self.facts, params=self.params, clock=self.params.clock)
+        try:
+            now = self.params.clock.now()
+            result = verified_owner_inventory(rt, application, request_id, now)
+            if result is None or result[4].value.astimezone(ZoneInfo("America/Chicago")).date() != as_of:
+                return None
+            return result
+        except (sqlite3.Error, ValueError, TypeError, KeyError, AttributeError):
+            return None
+
     def flood_order_evidence(self, request_id: str, building_id: str, form_id: str, as_of: date) -> dict | None:
         """Use the completion service's read-only verifier for this request and building."""
         from types import SimpleNamespace
