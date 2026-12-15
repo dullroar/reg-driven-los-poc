@@ -5,6 +5,7 @@ depends_on: [09a-mortgage-policy, 09b-notice-policy, 09c-product-policy]
 touches:
   - tests/rules/test_rdd_consumer.py
   - docs/rdd-consumer.csv
+  - src/los/rules/ar19_hvcre.py
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_rdd_consumer.py tests/rules/test_ar05.py tests/rules/test_ar22.py tests/test_monitoring.py && python3 scripts/check_rule_reads.py
 requirements: [R1]
@@ -26,6 +27,10 @@ combined reader fragment. Reconcile per-decision coverage and add its
 shared scenario tests. The preceding step files own the native paths
 described below and must meet their relevant requirements. Keep the
 original combined gate.
+
+The combined gate also checks rule reads. In AR-19, make the two existing
+legacy definition threshold reads explicit so the checker can verify their
+parameter names. Preserve the matched HVCRE source path and rule behavior.
 
 
 Remove duplicate dates and values such as TIERS, ASSETS, default percentages, MLA annual oracle, order and reporting windows, RESPA lender number, Reg B days, FCRA pricing routes and bridge term. Verify actual callers before changing pure helper signatures. Distinguish test-only oracles from active readers. Bind any missing selectors and evidence choices to the release. Cover monetary precision, APR and APOR scope. List all reader IDs and leftover shared sites in the fragment. Apply D03–D04, D09–D10, D17–D19 and D22–D24 where relevant. No inherited HPML escrow exemption or undocumented electronic delivery. Record per-decision tests in the consumer fragment.
