@@ -53,23 +53,23 @@
     },
     {
       "focused_test": "tests/test_rdd_controls.py",
-      "occurrences": 126,
+      "occurrences": 157,
       "path": "src/los/deadlines/notice_clocks.py",
-      "reason": "D01, D19 and incompleteness clocks preserve dated source selection, actual notice evidence and stated response date.",
-      "sha256": "0eddab432be4b4b17060de28203e505a443abe6db8aed762e5a499ef6f6ca2af",
+      "reason": "D01 and D19 rights and valuation prompt clocks preserve dated source, local approval provenance and missing-source holds.",
+      "sha256": "8375a7af97e27d3ce8d649a217d5d386a1a71eb24e412ef6434cedffbfe353a9",
       "source_step": "10-controls",
       "status": "verified",
-      "tuples": 72
+      "tuples": 88
     },
     {
       "focused_test": "tests/deadlines/test_rdd_rights.py",
-      "occurrences": 431,
+      "occurrences": 442,
       "path": "src/los/deadlines/rdd_rights.py",
-      "reason": "Borrower rights tests cover dated source, recipient, missing evidence and stale act boundaries.",
-      "sha256": "38bfbe954cc7c8a50d9e98d003fdc83ff394df79160f0a874b71e8fe839cdd51",
+      "reason": "D02 differential-rate setting uses a matched typed projection and retains missing or divergent source review.",
+      "sha256": "2a067fbe48a17df3c00e0a73f1cef305db0961f47e1d1f9717f32a5152867d91",
       "source_step": "07-rights",
       "status": "verified",
-      "tuples": 244
+      "tuples": 251
     },
     {
       "focused_test": "tests/test_rdd_controls.py",
