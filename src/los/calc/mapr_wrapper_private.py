@@ -56,6 +56,7 @@ def quote(
     periods_per_year=12,
     lender_is_federal_credit_union_or_insured_depository=None,
     lender_source_id=None,
+    maximum_percent=Decimal("36"),
 ):
     """Classify known staff-evidenced fees, then compare exact cap and separately present APR.
 
@@ -101,6 +102,7 @@ def quote(
         schedule_verified=schedule_verified,
         periods_per_year=periods_per_year,
         charges_complete=fees_complete,
+        maximum_percent=maximum_percent,
     )
     if result.status == "review":
         return Quote("review", reason=result.reason)

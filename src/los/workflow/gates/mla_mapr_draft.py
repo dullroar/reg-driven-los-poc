@@ -1,5 +1,6 @@
 """Evidence-bound bounded MLA closed-end rate gate."""
 
+from datetime import date
 from decimal import Decimal, InvalidOperation
 
 from los.calc.mapr_wrapper_private import Fee, quote
@@ -69,6 +70,22 @@ def assessed_quote(rt, application_id, request, terms, *, expected_advance_on=No
                 break
     if valid:
         try:
+            from los.rules.sources import DatabaseSource
+            from los.suite_data import read_los_setting
+
+            source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+            binding = source.binding_status()
+            if binding == "review":
+                return None
+            maximum = Decimal("36")
+            if binding == "matched":
+                day = date.fromisoformat(event.payload["advance_on"])
+                row = read_los_setting(
+                    rt.conn, "mla.mapr.maximum", day, unit="percent", selector="event_date", value_type="decimal"
+                )
+                if row is None or row.value < 0:
+                    return None
+                maximum = row.value
             values = event.payload["terms"]
             return quote(
                 request,
@@ -77,8 +94,9 @@ def assessed_quote(rt, application_id, request, terms, *, expected_advance_on=No
                 fees,
                 schedule_verified=True,
                 fees_complete=True,
+                maximum_percent=maximum,
             )
-        except (KeyError, InvalidOperation, TypeError):
+        except (KeyError, ValueError, InvalidOperation, TypeError):
             pass
     return None
 
@@ -125,7 +143,7 @@ def mapr_blockers(rt, application_id, gate_id, proposed_terms=None, *, expected_
             blockers.append(
                 Blocker(
                     gate_id.replace("-", "") + "_MLA_MAPR_EXCEEDS",
-                    "The military lending rate exceeds 36 percent (32 CFR 232.4(b)).",
+                    "The military lending rate exceeds the applicable limit (32 CFR 232.4(b)).",
                     "242",
                 )
             )

@@ -24,7 +24,16 @@ def _money(value):
     )
 
 
-def assess_mapr(*, amount_advanced, payments, charges, schedule_verified, periods_per_year=12, charges_complete=False):
+def assess_mapr(
+    *,
+    amount_advanced,
+    payments,
+    charges,
+    schedule_verified,
+    periods_per_year=12,
+    charges_complete=False,
+    maximum_percent=Decimal("36"),
+):
     """Compare a supported schedule exactly; caller must authenticate all inputs and charge classifications.
 
     One time-zero advance, monthly equal full periods, strictly positive payments, prepaid
@@ -37,6 +46,9 @@ def assess_mapr(*, amount_advanced, payments, charges, schedule_verified, period
         or charges_complete is not True
         or type(periods_per_year) is not int
         or periods_per_year != 12
+        or not isinstance(maximum_percent, Decimal)
+        or not maximum_percent.is_finite()
+        or maximum_percent < 0
     ):
         return review
     if (
@@ -70,5 +82,5 @@ def assess_mapr(*, amount_advanced, payments, charges, schedule_verified, period
 
     if pv(Fraction(1, 2)) < advance or pv(Fraction(11)) > advance:
         return Assessment("review", "The supported rate bracket does not contain a root.")
-    residual = pv(Fraction(103, 100)) - advance
+    residual = pv(Fraction(1) + Fraction(maximum_percent) / 1200) - advance
     return Assessment("above" if residual > 0 else "below" if residual < 0 else "at_limit")

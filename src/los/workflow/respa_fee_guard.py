@@ -63,6 +63,20 @@ def check_proposal(rt, app, request, proposal):
     outcome = _FreshCoverage(rt).outcome("AR-20", request)
     value = basis.value if basis else None
     maker = proposal["imposing_institution_id"]
+    volume_limit = None
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() == "legacy":
+        from decimal import Decimal
+
+        volume_limit = Decimal("1000000")
+    elif source.binding_status() == "matched" and isinstance(value, dict):
+        event_day, evidence_day = iso_date(value.get("event_date")), iso_date(value.get("as_of_date"))
+        if event_day and evidence_day and event_day <= evidence_day <= rt.clock.today():
+            selected = source.setting(
+                "respa.lender.annual_volume", event_day, unit="USD", selector="event_date", value_type="decimal"
+            )
+            if selected is not None and selected.value >= 0:
+                volume_limit = selected.value
     if not (
         outcome.outcome == "covered"
         and org
@@ -76,7 +90,7 @@ def check_proposal(rt, app, request, proposal):
         and isinstance(org.value, str)
         and any(
             limb.get("kind") in ("regulated_or_insured", "creditor_volume")
-            and respa_lender._direct(limb, iso_date(value.get("as_of_date")), maker)
+            and respa_lender._direct(limb, iso_date(value.get("as_of_date")), maker, volume_limit=volume_limit)
             for limb in value.get("limbs", [])
             if isinstance(limb, dict)
         )
