@@ -112,9 +112,9 @@ def test_ar10_dated_settings_change_decisions_and_hold_outside_window():
 
         def setting(key, **kwargs):
             assert kwargs["selector"] == "event_date"
-            if (key == target and day != date(2026, 12, 7)) or key not in selected:
+            if (key == target and day != date(2026, 12, 7)) or key not in selected:  # noqa: B023
                 return None
-            return SimpleNamespace(value=selected[key])
+            return SimpleNamespace(value=selected[key])  # noqa: B023
 
         ctx.setting = setting
         assert extract(run(ctx)) == expected
@@ -321,6 +321,7 @@ def test_d06_policy_review_active_missing_mutated_and_pre_adoption():
 
 def test_d16_policy_and_base_date_require_independent_evidence():
     from datetime import date
+
     from los.rules.ar15_lending_limit import _D16_POLICIES, _d16_review
 
     class Context:
@@ -413,16 +414,16 @@ def test_d07_top_votes_independent_of_active_material_owner():
 from tests.review.test_ybs_owner_inventory import entity_rt  # noqa: E402, F401
 
 
-def test_d07_verified_booked_inventory_rejects_changed_source(entity_rt):
+def test_d07_verified_booked_inventory_rejects_changed_source(entity_rt):  # noqa: F811
     from datetime import timedelta
+
     from los.rules.ar14_ybs import _d07_review
     from los.rules.base import RuleContext
     from los.rules.sources import DatabaseSource
     from los.services.facts import create_row, record_facts
     from los.workflow.events import record_event
-    from tests.review.test_ybs_owner_inventory import APP, DAY, RELATION, REQUEST, SUBJECT, _observation, _save
-
     from tests.reports.test_reports import hrt
+    from tests.review.test_ybs_owner_inventory import APP, DAY, RELATION, REQUEST, SUBJECT, _observation, _save
 
     rt = entity_rt
     hrt.__wrapped__(rt)
@@ -449,3 +450,51 @@ def test_d07_verified_booked_inventory_rejects_changed_source(entity_rt):
         change_reason="Synthetic owner change",
     )
     assert _d07_review(ctx, [SUBJECT], REQUEST)["candidate"] is None
+
+
+from tests.rules.test_farm_policy_rdd import farm  # noqa: E402, F401
+
+
+def test_matched_receipts_lower_bound_keeps_both_missing_proofs(farm):  # noqa: F811
+    from datetime import date
+
+    from tests.reports.test_reports import APP, PARTY, _fact, _row
+    from tests.rules.test_farm_policy_rdd import run
+
+    _row(farm, "party", "related")
+    _row(farm, "party_relationship", "receipts", from_party_id=PARTY, to_party_id="related")
+    _fact(farm, "party_relationship", "receipts", "relationship_type", "supplies_receipts_to")
+    _fact(farm, "party_relationship", "receipts", "receipts_share_pct", Decimal("0.50"))
+    _fact(farm, "party", PARTY, "existing_exposure", Decimal("30000000.01"))
+    result, _ = run(farm, "AR-15", APP, date(2027, 3, 3))
+    assert result.outcome == "over_limit"
+    assert result.details["total_is_lower_bound"] is True
+    assert len(result.missing_facts) == 2
+    assert any("receipts_supply_obligation_evidence" in item for item in result.missing_facts)
+    assert any("debt_service_dependency_evidence" in item for item in result.missing_facts)
+
+
+def test_d16_actual_base_date_selection_and_missing_source(farm, monkeypatch):  # noqa: F811
+    from dataclasses import replace
+    from datetime import date
+
+    from los.rules.ar15_lending_limit import _d16_review
+    from los.rules.base import RuleContext
+    from los.rules.sources import DatabaseSource
+    from tests.reports.test_reports import APP
+
+    day = date(2027, 3, 3)
+    original = DatabaseSource.setting
+    ctx = RuleContext(DatabaseSource(farm.conn, farm.catalog, farm.params), day)
+    assert not any("lending_limit_base_as_of" in item for item in _d16_review(ctx, APP)["missing_facts"])
+    for value in ("2027-01-31", None):
+
+        def altered(source, key, as_of, **kwargs):
+            row = original(source, key, as_of, **kwargs)
+            if key == "policy.native.lending_limit_base_as_of":
+                return None if value is None or row is None else replace(row, value=value)  # noqa: B023
+            return row
+
+        monkeypatch.setattr(DatabaseSource, "setting", altered)
+        ctx = RuleContext(DatabaseSource(farm.conn, farm.catalog, farm.params), day)
+        assert any("lending_limit_base_as_of" in item for item in _d16_review(ctx, APP)["missing_facts"])
