@@ -30,7 +30,6 @@ touches:
   - docs/rdd-mapping.csv
   - docs/rdd-farm.csv
   - docs/rdd-consumer.csv
-  - data/reference/attributes.d/t17-territory.csv
   - tests/test_rdd_controls.py
   - tests/test_rdd_reader_deltas.py
   - tests/test_suite_projection.py
@@ -92,15 +91,25 @@ role and correction cases passed 110 tests at `e7e13720`. The subsequent
 operation declaration at `460e6962` kept the same response and passed
 47 focused role and correction cases and the API parity check.
 
-The last reviewed receipt matched 23 reader groups with none held at
-`c7113d85`. Refresh its exact hashes after further deadline edits.
-At `6dd37ac3` the mapping retains all 617 evidence identities. It maps
-259 rows, verifies 6 draft-only boundaries, and leaves 352 held. Keep the
-strict gate open until the remaining rows have verified scope. The
-protected projection test currently copies
-only API tests into its isolated checkout. The approved receipt names
-other focused tests. A fixture correction for that separate case needs
-operator authorization.
+At `9f7b65f8`, the mapping retained 617 evidence identities. It mapped
+305 rows, verified 20 boundaries, and held 292. All 24 reader groups
+verified. Refresh exact hashes after further deadline edits. Strict
+coverage reports the held settings and continues to fail.
+
+The operator approved copying the focused tests referenced by the
+verified receipts into the isolated projection fixture. Commit `9b7e044a`
+keeps the original assertions and production verification. The exact
+`9b95c1e9` candidate passed 341 offline tests covering controls,
+calendars, retention, roles, both corrected fixtures, and the existing
+notice and bureau workflows. Its protected web replay passed the two
+role cases after `07dd993e` made the D15 review explanation readable.
+
+The valuation prompt clock preserves authenticated unpublished local
+approvals and records their parameter version. The joined snapshot must
+propagate that divergence. The existing D15 worksheet and independent
+scope review establish the agricultural measures. The current part-time
+path still holds for separately recorded stressed cash flow and a second
+approval by a user with delegated credit authority.
 
 ### Resolution directives · 2026-12-15
 
@@ -114,7 +123,7 @@ Apply [07p-continuity-overlay](07p-continuity-overlay.md) and Section 5 of [regu
 - In `deadlines/engine.py`, `deadlines/notice_clocks.py` and `workflow/gates/valuation_copy.py`, use the dated Regulation B application-notice and pre-consummation valuation clocks from 09b. The first uses creditor-open days. The second uses specific business days. Keep the independent HPML copy clock. Bind the TRID loan estimate clock to its own checked timing row.
 - Bind the tolerance revision calculation to the separate checked information, receipt, aggregate, and construction rows at the applicable event dates. Preserve the required actual revision, causal charge, and prior disclosure evidence.
 - Complete the shared D11 notice-reader migration for the dated benchmark and documented shorter-interval review. Preserve the actual borrower and servicer evidence checks. Review the separate D05 no-peer sign-off and D15 part-time approval evidence identified in the farm fragment.
-- Use the existing territory review fact history and application document operation to record a scoped D05 zero-peer search and its independent sign-off. Document the evidence fields in the territory fact catalog. Keep separate board, notice, concurrence, and reviewer evidence requirements.
+- Use the existing territory review fact history and application document operation to record a scoped D05 zero-peer search and its independent sign-off. Document the evidence fields in the existing fact operation. Keep separate board, notice, concurrence, and reviewer evidence requirements.
 - Pass the matched release binding and date to the office-closure calendar at runtime construction. Migrate the role catalog at its reference loader. Keep the operation permission registry and actor-specific delegation checks in force.
 - Check an awarded HPML small-loan appraisal exemption against the checked annual amount at actual consummation in `workflow/gates/g05_g07.py`. Keep the independent executed principal and current evidence checks.
 - Display the current fictional bureau score bounds through the credit report reader. Preserve the ordinary report list and the ranges stored on earlier reports. The screen needs an explicit review state when its checked simulator range is unavailable.
