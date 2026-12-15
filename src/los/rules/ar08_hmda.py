@@ -128,8 +128,23 @@ def hmda(ctx: RuleContext, credit_request_id: str) -> Result:
     except MissingFact as exc:
         amount = None
         undecided.append(exc.reference)
-    minimum = ctx.param("hmda_minimum_amount")
-    if amount is not None and amount < minimum:
+    minimum = None
+    if ctx.binding_status() == "legacy":
+        minimum = ctx.param("hmda_minimum_amount")
+    elif amount is not None:
+        selected = ctx.setting("hmda.excluded.small_amount", unit="USD", selector="event_date", value_type="decimal")
+        if (
+            selected is None
+            or ctx.binding_status() != "matched"
+            or selected.bundle_id != ctx.matched_release()
+            or not isinstance(selected.value, Decimal)
+            or not selected.value.is_finite()
+            or selected.value < 0
+        ):
+            undecided.append("setting:hmda.excluded.small_amount:verified_dated_row")
+        else:
+            minimum = selected.value
+    if amount is not None and minimum is not None and amount < minimum:
         return _excluded(
             UNDER_MINIMUM_AMOUNT,
             f"The loan amount {amount} is under the HMDA minimum amount of {minimum}, so Regulation C excludes it.",

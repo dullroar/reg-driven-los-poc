@@ -38,6 +38,8 @@ _SOURCE_ONLY = frozenset(
         "hvcre.appendix_a.ltv_limits",
         "cev.fca.income_capacity_threshold",
         "fcra.risk_pricing.notice_timing",
+        "fcra.information_request.timing",
+        "fcra.credit_score.maximum_key_factors",
         "vmi.dwelling.maximum_units",
         "respa.temporary_and_vacant.coverage",
         "mla.consumer_credit.installments",

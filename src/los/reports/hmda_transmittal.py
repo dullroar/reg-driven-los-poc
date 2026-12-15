@@ -31,10 +31,10 @@ def profile(rt: Runtime, year: str) -> dict[str, str]:
     from los.rules.sources import DatabaseSource
     from los.suite_data import read_los_setting
 
-    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params) if hasattr(rt, "conn") and hasattr(rt, "catalog") else None
     result = {}
     for field, parameter in PROFILE_PARAMETERS.items():
-        if source.binding_status() != "legacy" and parameter.startswith("hmda_"):
+        if source is not None and source.binding_status() != "legacy" and parameter.startswith("hmda_"):
             selected = read_los_setting(
                 rt.conn,
                 "policy.native." + parameter,
@@ -50,7 +50,9 @@ def profile(rt: Runtime, year: str) -> dict[str, str]:
                 or selected.authority_class == "synthetic_demo_profile"
             ):
                 continue
-            result[field] = str(selected.value)
+            value = str(selected.value).strip()
+            if value and value != "Unknown":
+                result[field] = value
             continue
         found = rt.params.get(parameter, as_of)
         if found and found[0] is not None and str(found[0]).strip() not in ("", "Unknown"):

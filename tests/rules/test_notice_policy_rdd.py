@@ -305,3 +305,58 @@ def test_vmi_unit_limit_is_independent_of_valuation_copy_scope(rt):
     assert missing.details["appraisal_copies_required"] is True
     assert missing.details["monitoring_information_required"] is None
     assert "setting:vmi.dwelling.maximum_units:verified_dated_row" in missing.missing_facts
+
+
+def test_hmda_minimum_reads_dated_setting_and_holds_missing(rt):
+    from dataclasses import replace
+
+    from tests.rules import test_ar08
+
+    day = date(2027, 3, 3)
+    bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+    ctx = test_ar08.context(amount="499.99")
+    ctx.as_of = day
+    ctx._source.binding_status = lambda: "matched"
+    ctx._source.matched_release = lambda: bundle
+
+    def source(key, when, **kw):
+        return read_los_setting(rt.conn, key, when, root=ROOT, **kw)
+
+    ctx._source.setting = source
+    assert evaluate("AR-08", ctx, "CR1").details["exclusion_reason"] == "under_minimum_amount"
+    assert any(row.row_id == "continuity-hmda-small-amount-snapshot" for row in ctx.setting_reads)
+    ctx._source.setting = lambda key, when, **kw: replace(source(key, when, **kw), value=Decimal("400"))
+    assert evaluate("AR-08", ctx, "CR1").outcome == "reportable"
+    ctx._source.setting = lambda key, when, **kw: None
+    assert "setting:hmda.excluded.small_amount:verified_dated_row" in evaluate("AR-08", ctx, "CR1").missing_facts
+
+
+def test_fcra_render_sources_preserve_factor_and_missing_boundaries(rt, monkeypatch):
+    from dataclasses import replace
+
+    import los.suite_data
+    from los.errors import ControlError
+    from los.notices.render import _fcra_notice_sources, _key_factors
+
+    ordinary, inquiry = _fcra_notice_sources(rt)
+    assert (ordinary, inquiry) == (4, 5)
+    assert len(_key_factors(["a", "b", "c", "d", "inquiries"], ordinary, inquiry)) == 5
+    source = los.suite_data.read_los_setting
+    monkeypatch.setattr(
+        los.suite_data,
+        "read_los_setting",
+        lambda conn, key, *a, **kw: None if key == "fcra.information_request.timing" else source(conn, key, *a, **kw),
+    )
+    with pytest.raises(ControlError):
+        _fcra_notice_sources(rt)
+    monkeypatch.setattr(
+        los.suite_data,
+        "read_los_setting",
+        lambda conn, key, *a, **kw: (
+            replace(source(conn, key, *a, **kw), value={})
+            if key == "fcra.credit_score.maximum_key_factors"
+            else source(conn, key, *a, **kw)
+        ),
+    )
+    with pytest.raises(ControlError):
+        _fcra_notice_sources(rt)
