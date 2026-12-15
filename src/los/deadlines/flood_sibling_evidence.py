@@ -502,7 +502,10 @@ def flood_notice_timing_blocked(rt: Runtime, app: str, closing_date) -> bool:
             ):
                 return True
             if (closing_date - receipt_day).days < receipt_lead:
-                return True
+                from los.services.flood_timing_review import valid
+
+                if not valid(rt, app, duty, closing_date):
+                    return True
             continue
         try:
             notice_day = date.fromisoformat(event.payload["notice_given_on"])
