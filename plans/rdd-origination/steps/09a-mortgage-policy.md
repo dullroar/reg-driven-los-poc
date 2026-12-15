@@ -1,6 +1,6 @@
 ---
 id: 09a-mortgage-policy
-status: pending
+status: done
 depends_on: [07c-originator, 07f-setting-binding, 07q-continuity-guidance]
 touches:
   - src/los/rules/ar05_hpml.py
@@ -14,9 +14,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_mortgage_policy_rdd.py tests/rules/test_ar05.py tests/rules/test_ar22.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: reconcile no-worker
+claimed_at: "2026-12-15T17:38:30Z"
+evidence: gate passed 2026-12-15 (driver-verified)
 ---
 
 # Read dated HPML and repayment settings
@@ -58,3 +58,16 @@ Unblocked by [07p-continuity-overlay](07p-continuity-overlay.md) and [regulatory
 - Read cross-consumer 2027 published `atr.qm.annual_amounts` (`91 FR 80837`: `$143,215 / $85,929 / $28,643 / $17,902`), `atr.qm.points_fees_tiers` (`$4,296 / $1,432`), `atr.qm.rate_spread_tiers`, `hpml.appraisal.small_loan_exemption` (`$35,500`), `hpml.fhfa.national_one_unit` (`$855,400`), and `atr.qm.small_creditor.asset_threshold` (`$2,785,000,000` for pre-`2027-04-01` apps per Comment 35(b)(2)(iii)-1.iii.E; `$2,885,000,000` BLS CPI-W +3.6% extrapolation for general 2027) from the continuity overlay.
 - Apply `policy.native.hpml_small_creditor_escrow_exempt = false` (`2027-01-01..ongoing`, preserving 2026 historical OI-02 fixtures), D17 ongoing reconciliation tolerances (`0.05` pp DTI, `$0.50` residual), and the explicitly labeled Section 2 synthetic APOR schedule for March 2027 demo fixtures (retaining holds for missing/unverified APOR inputs).
 - Reconcile from checkpoint `f5ad337` or current branch, run the exact gate, and mark this step done when green.
+
+## Verification · 2026-12-15
+
+The exact rule gate passed 90 tests at `b2d3f17a`. The four unchanged
+AT-08 and AT-09 cases and 17 unchanged appraisal, pricing, repayment and
+headless API cases passed at the same code revision. The last change moved
+the existing annual reader annotation to the line that the checker reads.
+
+The verified 2027 general QM tiers do not determine native portfolio QM.
+Synthetic APOR is explicit fixture input. D17 worksheet comparison uses
+both dated tolerances and retains a separate signed ability finding.
+Tradeline reconciliation and independent second-review proof remain open.
+Step 10 owns the shared actual-consummation HPML small-loan reader.
