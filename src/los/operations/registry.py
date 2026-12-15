@@ -99,6 +99,7 @@ class Operation:
     body: dict[str, str]
     handler: Callable[[Call], Any]
     read_only_allowed: bool = False
+    unavailable_role_review: str = ""
 
 
 # The registry. A test can add an operation and remove it again.
@@ -116,6 +117,7 @@ def operation(
     roles: tuple[str, ...] = (),
     public: bool = False,
     body: dict[str, str] | None = None,
+    unavailable_role_review: str = "",
 ) -> Callable[[Callable[[Call], Any]], Callable[[Call], Any]]:
     """Register a handler as an operation. Write each argument as plain text: a script reads the source.
 
@@ -124,7 +126,16 @@ def operation(
 
     def register(handler: Callable[[Call], Any]) -> Callable[[Call], Any]:
         REGISTRY[name] = Operation(
-            name, method, path, summary, tuple(roles), public, dict(body or {}), handler, name in READ_ONLY_POSTS
+            name,
+            method,
+            path,
+            summary,
+            tuple(roles),
+            public,
+            dict(body or {}),
+            handler,
+            name in READ_ONLY_POSTS,
+            unavailable_role_review,
         )
         return handler
 
@@ -334,6 +345,10 @@ def call_operation(
         try:
             catalog = checked_role_catalog(session.conn, session.clock.today())
         except LoadError:
+            if op.unavailable_role_review and op.method == "POST" and not op.public and op.roles:
+                native = {row["role"] for row in session.conn.execute("SELECT role FROM app_role WHERE read_only=0")}
+                if set(user["roles"]) & set(op.roles) & native:
+                    return error_outcome(409, "workflow", op.unavailable_role_review)
             return error_outcome(403, "role", "The dated role catalog needs review.")
         if catalog is not None:
             user = {**user, "roles": [role for role in user["roles"] if role in catalog]}

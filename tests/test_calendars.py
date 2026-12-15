@@ -219,3 +219,26 @@ def test_explicit_unknown_governance_cannot_borrow_continuity(rt, tmp_path, monk
         read_los_setting(rt.conn, key, rt.clock.today(), unit="none", selector="recorded_date", value_type="table")
         is None
     )
+
+
+def test_unavailable_role_review_is_declared_denial_without_handler(rt, monkeypatch):
+    import json
+
+    import los.operations.originators  # noqa: F401
+    import los.suite_data
+    from los.operations.registry import REGISTRY, call_operation
+
+    for user, role in (("policy-compliance", "compliance"), ("policy-examiner", "examiner")):
+        rt.conn.execute(
+            "INSERT INTO app_user (user_id, display_name, roles) VALUES (?, ?, ?)",
+            (user, user, json.dumps([role])),
+        )
+    invoked = []
+    monkeypatch.setattr(REGISTRY["originators.correct"], "handler", lambda call: invoked.append(call))
+    monkeypatch.setattr(los.suite_data, "read_los_setting", lambda *args, **kwargs: None)
+    allowed_candidate = call_operation(rt, "policy-compliance", "originators.correct")
+    assert allowed_candidate.status == 409
+    assert "locked-amendment policy" in allowed_candidate.data["error"]["message"]
+    assert call_operation(rt, "policy-examiner", "originators.correct").status == 403
+    assert call_operation(rt, "policy-compliance", "parameters.list").status == 403
+    assert not invoked

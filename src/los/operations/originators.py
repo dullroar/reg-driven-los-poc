@@ -266,6 +266,7 @@ def profiles(call: Call) -> dict:
     "/applications/{application_id}/credit-requests/{credit_request_id}/originator-corrections",
     summary="Review an originator evidence correction",
     roles=("compliance",),
+    unavailable_role_review="The locked-amendment policy or dated role catalog needs review.",
     body={
         "quarter": "Text",
         "action_date": "Date",
