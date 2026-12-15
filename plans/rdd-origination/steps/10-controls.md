@@ -30,7 +30,6 @@ touches:
   - docs/rdd-mapping.csv
   - docs/rdd-farm.csv
   - docs/rdd-consumer.csv
-  - data/reference/attributes.d/t17-territory.csv
   - tests/test_rdd_controls.py
   - tests/test_rdd_reader_deltas.py
   - tests/test_suite_projection.py
@@ -95,7 +94,7 @@ Apply [07p-continuity-overlay](07p-continuity-overlay.md) and Section 5 of [regu
 - In `deadlines/engine.py`, `deadlines/notice_clocks.py` and `workflow/gates/valuation_copy.py`, use the dated Regulation B application-notice and pre-consummation valuation clocks from 09b. The first uses creditor-open days. The second uses specific business days. Keep the independent HPML copy clock. Bind the TRID loan estimate clock to its own checked timing row.
 - Bind the tolerance revision calculation to the separate checked information, receipt, aggregate, and construction rows at the applicable event dates. Preserve the required actual revision, causal charge, and prior disclosure evidence.
 - Complete the shared D11 notice-reader migration for the dated benchmark and documented shorter-interval review. Preserve the actual borrower and servicer evidence checks. Review the separate D05 no-peer sign-off and D15 part-time approval evidence identified in the farm fragment.
-- Use the existing territory review fact history and application document operation to record a scoped D05 zero-peer search and its independent sign-off. Document the evidence fields in the territory fact catalog. Keep separate board, notice, concurrence, and reviewer evidence requirements.
+- Use the existing territory review fact history and application document operation to record a scoped D05 zero-peer search and its independent sign-off. Document the evidence fields in the existing fact operation. Keep separate board, notice, concurrence, and reviewer evidence requirements.
 - Pass the matched release binding and date to the office-closure calendar at runtime construction. Migrate the role catalog at its reference loader. Keep the operation permission registry and actor-specific delegation checks in force.
 - Check an awarded HPML small-loan appraisal exemption against the checked annual amount at actual consummation in `workflow/gates/g05_g07.py`. Keep the independent executed principal and current evidence checks.
 - Display the current fictional bureau score bounds through the credit report reader. Preserve the ordinary report list and the ranges stored on earlier reports. The screen needs an explicit review state when its checked simulator range is unavailable.
