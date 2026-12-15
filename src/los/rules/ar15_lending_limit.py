@@ -138,6 +138,7 @@ def lending_limit(ctx: RuleContext, application_id: str) -> Result:
                 limit = _share_of(base, limit_row.value)
                 local_override = {
                     "status": "local_unpublished",
+                    "comparison": "divergent",
                     "release_base": str(base_row.value),
                     "local_base": str(base),
                     "parameter_version": selected.version,
@@ -161,7 +162,7 @@ def lending_limit(ctx: RuleContext, application_id: str) -> Result:
     review_details = (
         {
             "settings": [_setting_evidence(r) for r in ctx.setting_reads],
-            "local_parameter_override": local_override,
+            **({"local_parameter_override": local_override} if local_override is not None else {}),
             "portfolio_reconciliation": "review_required",
             "portfolio_reconciliation_missing": f"application:{application_id}:portfolio_reconciliation",
         }
