@@ -1,6 +1,6 @@
 ---
 id: 08c-d16-warning
-status: pending
+status: done
 depends_on: [07f-setting-binding]
 touches:
   - src/los/suite_data.py
@@ -9,9 +9,9 @@ touches:
 lane: none
 gate: python3 scripts/project_rdd.py --check && python3 scripts/check_rdd_coverage.py --inventory && python3 scripts/check_parameters.py && python3 scripts/dev.py test tests/test_suite_projection.py tests/rules/test_ar15.py tests/acceptance/test_at_12.py
 requirements: [R1, R5]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-15T00:40:49Z"
+evidence: gate passed 2026-12-15 (driver-verified)
 ---
 
 # Project the D16 internal lending-limit warning

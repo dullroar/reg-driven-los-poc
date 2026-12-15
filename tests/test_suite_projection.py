@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+import los.rules  # noqa: F401
 from los import suite_data
 from los.calendars import BD_G, BD_P, Calendars, is_business_day
 from los.db.loader import load_reference
@@ -16,6 +17,7 @@ from los.deadlines.engine import deadlines_of
 from los.deadlines.notice_clocks import warnings
 from los.params import Params, load_parameters
 from los.reports.regimes import regime_statuses
+from los.rules.base import DictSource, RuleContext, evaluate
 from los.runtime import runtime_for
 from los.workflow.events import record_event
 
@@ -201,6 +203,121 @@ def test_projected_review_lead_reaches_warning_and_regime_report(projection, con
     setting["selector"] = "origination_date"
     path.write_bytes(suite_data._canonical(registry))
     with pytest.raises(ValueError, match="invalid P-10 setting metadata"):
+        suite_data.project_reference(projection, write=True)
+
+
+class _ProjectedSource(DictSource):
+    """A rule source whose parameters come from the loaded database, as in the product."""
+
+    def __init__(self, conn, facts, children, parents):
+        super().__init__(facts, children, parents, {}, {})
+        self._params_reader = Params(conn)
+
+    def param(self, name, as_of):
+        found = self._params_reader.get(name, as_of)
+        return None if found is None else (found[0], str(found[1]))
+
+
+def _ar15(conn, exposures, as_of, requests=("1000000.00",)):
+    facts = {("application_party", "AP1"): {"role": "applicant"}}
+    parents = {("application_party", "AP1", "party"): "A"}
+    children = {("application", "APP1", "application_party"): ["AP1"], ("application", "APP1", "credit_request"): []}
+    facts[("party", "A")] = {"existing_exposure": Decimal(exposures)}
+    for number, amount in enumerate(requests, start=1):
+        facts[("credit_request", f"CR{number}")] = {"requested_amount": Decimal(amount)}
+        children[("application", "APP1", "credit_request")].append(f"CR{number}")
+    ctx = RuleContext(_ProjectedSource(conn, facts, children, parents), as_of)
+    return evaluate("AR-15", ctx, "APP1")
+
+
+def _set_hold_limit(projection, **row_changes):
+    path = projection / "suite_data/projections/los.json"
+    registry = json.loads(path.read_bytes())
+    setting = next(item for item in registry["settings"] if item["key"] == "policy.native.internal_hold_limit_pct")
+    setting["rows"][0].update(row_changes)
+    path.write_bytes(suite_data._canonical(registry))
+
+
+def test_projected_hold_limit_reaches_ar15_warning_only(projection, conn):
+    reference = projection / "data/reference"
+    base = reference / "parameters/base.csv"
+    original = base.read_bytes()
+    assert suite_data.project_reference(projection) == 86
+    _set_hold_limit(projection, value="12")
+    with pytest.raises(ValueError, match="reference projection mismatch"):
+        suite_data.project_reference(projection)
+    suite_data.project_reference(projection, write=True)
+    assert base.read_bytes() == original.replace(
+        b"internal_hold_limit_pct,institution,10,", b"internal_hold_limit_pct,institution,12,"
+    )
+    # Unchanged copy of the release, for the comparison of the outcome and the amounts.
+    load_parameters(conn, reference)
+    changed = {}
+    for as_of in (date(2025, 12, 31), date(2026, 1, 1), date(2027, 3, 1)):
+        changed[as_of] = _ar15(conn, "21000000.00", as_of)
+    # Before the effective date the parameter is absent and the rule cannot decide.
+    assert changed[date(2025, 12, 31)].outcome == "indeterminate"
+    for as_of in (date(2026, 1, 1), date(2027, 3, 1)):
+        result = changed[as_of]
+        assert result.outcome == "within_limit"
+        assert result.details["over_internal_hold_limit"] is False  # 12 percent of 200,000,000 is 24,000,000
+        assert result.details["borrower_total"] == "22000000.00"
+        assert result.details["limit"] == "30000000.00"
+    # The released 10 percent value gives a warning for the same facts and the same outcome.
+    released = Decimal("20000000.00")
+    assert Decimal(changed[date(2027, 3, 1)].details["borrower_total"]) > released
+
+    # The lower-bound branch reads the same projected value: 20 percent is 40,000,000.
+    _set_hold_limit(projection, value="20")
+    suite_data.project_reference(projection, write=True)
+    conn.execute("DELETE FROM parameter")
+    load_parameters(conn, reference)
+    lower = _ar15(conn, "31000000.00", date(2027, 3, 1), requests=())
+    assert lower.outcome == "over_limit"
+    assert lower.details["over_internal_hold_limit"] is False
+    assert lower.details["limit"] == "30000000.00"
+
+
+def test_released_hold_limit_warns_over_ten_percent(projection, conn):
+    suite_data.project_reference(projection, write=True)
+    load_parameters(conn, projection / "data/reference")
+    result = _ar15(conn, "21000000.00", date(2027, 3, 1))
+    assert result.outcome == "within_limit"
+    assert result.details["over_internal_hold_limit"] is True
+    assert result.details["limit"] == "30000000.00"
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"value": "-1"}, "invalid P-9 decimal value"),
+        ({"value": "100.01"}, "percent range"),
+        ({"value": "ten"}, "invalid P-9 decimal value"),
+        ({"value": "10%"}, "invalid P-9 decimal value"),
+        ({"value": 10}, "invalid P-9 decimal value"),
+        ({"status": "unknown"}, "unknown or has an unsupported window"),
+        ({"end": "2027-01-01"}, "unknown or has an unsupported window"),
+        ({"start": "2026-02-01"}, "native metadata does not match"),
+        ({"start": "not-a-date"}, "effective date"),
+    ],
+)
+def test_malformed_hold_limit_cannot_replace_the_checked_parameter(projection, change, message):
+    base = projection / "data/reference/parameters/base.csv"
+    original = base.read_bytes()
+    _set_hold_limit(projection, **change)
+    with pytest.raises(ValueError, match=message):
+        suite_data.project_reference(projection, write=True)
+    assert base.read_bytes() == original
+
+
+@pytest.mark.parametrize("field", ["selector", "unit", "type", "scope", "kind"])
+def test_hold_limit_metadata_must_match(projection, field):
+    path = projection / "suite_data/projections/los.json"
+    registry = json.loads(path.read_bytes())
+    setting = next(item for item in registry["settings"] if item["key"] == "policy.native.internal_hold_limit_pct")
+    setting[field] = "changed"
+    path.write_bytes(suite_data._canonical(registry))
+    with pytest.raises(ValueError, match="invalid P-9 setting metadata"):
         suite_data.project_reference(projection, write=True)
 
 
