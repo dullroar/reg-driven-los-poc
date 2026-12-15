@@ -538,3 +538,114 @@ def test_synthetic_bound_governance_changes_reach_live_readers(rt, tmp_path, mon
     assert is_business_day(day, BD_P, rt.calendars)
     assert _find_delegation(rt, "bound-officer", Decimal("200000"), 3, exceptions=False) is None
     assert call_operation(rt, "bound-admin", "parameters.propose", path={"name": "institution_name"}).status == 403
+
+
+def test_d11_notice_due_uses_bound_benchmark_and_holds_missing(rt, monkeypatch):
+    from los.deadlines.conditions import flood_notice_due_date
+    from los.errors import FactError
+    from los.workflow.events import record_event
+    from tests.deadlines import test_conditions
+
+    app = test_conditions.app_rt.__wrapped__(rt)
+    record_event(app, "APP1", "determinations_changed", by="u1", payload={"expected_closing_date": "2027-06-30"})
+    assert flood_notice_due_date(app, "APP1") == date(2027, 6, 20)
+    _mutate(monkeypatch, "reference.fzd.native_notice_lead_days", lambda row: replace(row, value=12))
+    assert flood_notice_due_date(app, "APP1") == date(2027, 6, 18)
+    _mutate(monkeypatch, "reference.fzd.native_notice_lead_days", lambda row: None)
+    with pytest.raises(FactError, match="verified flood notice benchmark"):
+        flood_notice_due_date(app, "APP1")
+
+
+def test_d03_combined_notice_requires_policy_and_current_message(rt, monkeypatch):
+    from los.deadlines.notice_clocks import combined_counteroffer_notice
+    from los.notices.render import notice_of_action_data
+    from los.notices.send import send_notice
+    from los.workflow.events import record_event
+    from tests.notices import test_n01_n03 as n01
+
+    app = n01.app_rt.__wrapped__(rt)
+    app.clock.set(at(2027, 3, 3))
+    n01.put(app, "credit_decision", n01.DECISION, "decision", "counteroffer")
+    record_event(app, n01.APP, "EV-10", by="u1", payload={"decision_id": n01.DECISION, "decision": "counteroffer"})
+    data = notice_of_action_data(app, n01.APP, n01.DECISION)
+    ids = send_notice(
+        app,
+        n01.APP,
+        "N-01",
+        recipient_party_ids=["P1"],
+        method="us_mail",
+        by="u1",
+        data=data,
+        event_details={"decision_id": n01.DECISION, "decision": "counteroffer"},
+    )
+    trigger = record_event(
+        app, n01.APP, "counteroffer_notified", by="u1", payload={"decision_id": n01.DECISION, "communication_ids": ids}
+    )
+    assert combined_counteroffer_notice(app, n01.APP, trigger) is not None
+    original = suite_data.read_los_policy_adoption
+    monkeypatch.setattr(
+        suite_data,
+        "read_los_policy_adoption",
+        lambda conn, key, day, **kw: (
+            suite_data.PolicyAdoption("review")
+            if key == "lender.d03.combined_notice"
+            else original(conn, key, day, **kw)
+        ),
+    )
+    assert combined_counteroffer_notice(app, n01.APP, trigger) is None
+
+    def changed(conn, key, day, **kw):
+        row = original(conn, key, day, **kw)
+        return (
+            replace(row, selected=replace(row.selected, value="different"))
+            if key == "lender.d03.combined_notice"
+            else row
+        )
+
+    monkeypatch.setattr(suite_data, "read_los_policy_adoption", changed)
+    assert combined_counteroffer_notice(app, n01.APP, trigger) is None
+
+
+def test_d18_score_send_checks_timing_before_selecting_recipients(rt, monkeypatch):
+    from los.errors import ControlError
+    from los.services import disclosures
+
+    class ReachedRecipients(Exception):
+        pass
+
+    def reached(*args, **kwargs):
+        raise ReachedRecipients
+
+    monkeypatch.setattr(disclosures, "score_notice_context", reached)
+    kwargs = dict(
+        by="u1",
+        method="us_mail",
+        credit_request_id=None,
+        recipient_party_id=None,
+        joint_recipient_party_id=None,
+        sent_at=at(2027, 3, 3),
+    )
+    with pytest.raises(ReachedRecipients):
+        disclosures._send_score_notice(rt, "APP1", "N-13", **kwargs)
+    original = suite_data.read_los_setting
+    monkeypatch.setattr(
+        suite_data,
+        "read_los_setting",
+        lambda conn, key, day, **kw: (
+            None if key == "fcra.risk_pricing.notice_timing" else original(conn, key, day, **kw)
+        ),
+    )
+    with pytest.raises(ControlError, match="timing needs review"):
+        disclosures._send_score_notice(rt, "APP1", "N-13", **kwargs)
+
+    def changed(conn, key, day, **kw):
+        row = original(conn, key, day, **kw)
+        return (
+            replace(row, value={**row.value, "earliest": "unknown"})
+            if key == "fcra.risk_pricing.notice_timing"
+            else row
+        )
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    with pytest.raises(ControlError, match="timing needs review"):
+        disclosures._send_score_notice(rt, "APP1", "N-13", **kwargs)
