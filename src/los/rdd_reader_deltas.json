@@ -13,13 +13,13 @@
     },
     {
       "focused_test": "tests/test_rdd_controls.py",
-      "occurrences": 216,
+      "occurrences": 230,
       "path": "src/los/deadlines/engine.py",
-      "reason": "TRID and D19 deadline clocks select authenticated dated source, preserve legal event semantics and hold missing evidence.",
-      "sha256": "12e1e365e6a8861964522c04d9e0a2cf483fce02e86c6683b42f9579a7b526ea",
+      "reason": "TRID and D19 deadline clocks and DL-31 source review preserve dated events and hold missing evidence.",
+      "sha256": "f3f6b48f2009948e125163bb7fd98b23f731f02bfb18ca8665099cbca8cfa89c",
       "source_step": "10-controls",
       "status": "verified",
-      "tuples": 138
+      "tuples": 143
     },
     {
       "focused_test": "tests/test_rdd_controls.py",
@@ -45,7 +45,7 @@
       "focused_test": "tests/test_rdd_controls.py",
       "occurrences": 85,
       "path": "src/los/deadlines/flood_sibling_evidence.py",
-      "reason": "D11 uses scoped authenticated borrower or seller notice evidence and dated shorter-interval review.",
+      "reason": "D11 shorter-interval review uses authenticated borrower receipt and separately scoped notice evidence.",
       "sha256": "f466c9dd5e7f90d361bf79eaf74b617ad3152a1f25813adee093c6a48ad78edd",
       "source_step": "09d-protected-replay",
       "status": "verified",
@@ -53,13 +53,13 @@
     },
     {
       "focused_test": "tests/test_rdd_controls.py",
-      "occurrences": 157,
+      "occurrences": 200,
       "path": "src/los/deadlines/notice_clocks.py",
-      "reason": "D01 and D19 rights and valuation prompt clocks preserve dated source, local approval provenance and missing-source holds.",
-      "sha256": "8375a7af97e27d3ce8d649a217d5d386a1a71eb24e412ef6434cedffbfe353a9",
+      "reason": "Notice clocks and the HMDA quarter-end clock select checked dated source; unavailable evidence stays in review.",
+      "sha256": "90ed7a9290a6f35f37d1e2606138a68ad1aea53bc078e7b9dccfb0a452b432b9",
       "source_step": "10-controls",
       "status": "verified",
-      "tuples": 88
+      "tuples": 107
     },
     {
       "focused_test": "tests/deadlines/test_rdd_rights.py",
@@ -205,7 +205,7 @@
       "focused_test": "tests/rules/test_collateral_policy_rdd.py",
       "occurrences": 202,
       "path": "src/los/rules/ar19_hvcre.py",
-      "reason": "Dated implementation and property LTV selection retain classification evidence holds.",
+      "reason": "HVCRE selects the checked risk weight at the transaction date, retaining historical and booking scope.",
       "sha256": "8a0bcef887b56fd9a9afc07c5b19007917b8c88082063dd0588a17220b89ccae",
       "source_step": "09d-protected-replay",
       "status": "verified",
