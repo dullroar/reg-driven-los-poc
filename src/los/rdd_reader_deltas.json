@@ -13,13 +13,13 @@
     },
     {
       "focused_test": "tests/test_rdd_controls.py",
-      "occurrences": 121,
+      "occurrences": 216,
       "path": "src/los/deadlines/engine.py",
-      "reason": "D11 and D19 tested through actual deadline projections with dated source and missing-source holds.",
-      "sha256": "ffb84bc9aff198419255063ae4458e5248a2b69bcfbc534a58f19ba400d7e9c4",
+      "reason": "TRID and D19 deadline clocks select authenticated dated source, preserve legal event semantics and hold missing evidence.",
+      "sha256": "12e1e365e6a8861964522c04d9e0a2cf483fce02e86c6683b42f9579a7b526ea",
       "source_step": "10-controls",
       "status": "verified",
-      "tuples": 81
+      "tuples": 138
     },
     {
       "focused_test": "tests/test_rdd_controls.py",
@@ -70,6 +70,16 @@
       "source_step": "07-rights",
       "status": "verified",
       "tuples": 244
+    },
+    {
+      "focused_test": "tests/test_rdd_controls.py",
+      "occurrences": 20,
+      "path": "src/los/deadlines/trid.py",
+      "reason": "TRID changed-estimate and corrected-disclosure clocks use checked dated source and preserve distinct event, receipt and missing-evidence boundaries.",
+      "sha256": "9a12efe56aa7be571192b645c56bc857e83748f50489c121be4bdb895603d526",
+      "source_step": "10-controls",
+      "status": "verified",
+      "tuples": 8
     },
     {
       "focused_test": "tests/rules/test_mortgage_policy_rdd.py",
