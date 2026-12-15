@@ -405,9 +405,9 @@ def _appraisal_exemption(ctx: RuleContext, credit_request_id: str, collateral_id
                 raise MissingFact("parameter", "hpml.appraisal.small_loan_exemption", "dated_row")
             limit = selected.value
         else:
-            limit = ctx.param(
+            limit = ctx.param(  # check_rule_reads: ignore (annual table)
                 f"hpml_appraisal_exemption.{closing.year}.amount"
-            )  # check_rule_reads: ignore (annual table)
+            )
         if _loan_amount(ctx, credit_request_id) <= limit:
             return "small_loan"
     except MissingFact as error:
