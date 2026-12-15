@@ -13,6 +13,7 @@ touches:
 lane: none
 gate: python3 scripts/import_rdd.py --check && python3 scripts/project_rdd.py --check && python3 scripts/dev.py test tests/test_rdd_continuity.py tests/test_rdd_setting_reader.py tests/test_rdd_reader_deltas.py
 requirements: [R1, R2]
+agent: codex
 claimed_by: ""
 claimed_at: ""
 evidence: ""
