@@ -444,3 +444,16 @@ def test_mla_compliance_date_uses_loan_or_explicit_provisional_basis(rt):
     assert mla_coverage(ctx, "R").details["basis"] == "source_unavailable"
     ctx._source._facts[("loan", "LOAN")] = {}
     assert mla_coverage(ctx, "R").details["basis"] == "transaction_date_unavailable"
+
+
+def test_mla_legacy_loan_without_date_keeps_native_result(rt):
+    legacy = status_context()
+    legacy._source._children[("credit_request", "R", "loan")] = ["LOAN"]
+    legacy._source._facts[("loan", "LOAN")] = {}
+    native = mla_coverage(legacy, "R")
+    assert native.outcome == "covered"
+    assert "compliance_date" not in native.details
+    current = matched(status_context(), rt)
+    current._source._children[("credit_request", "R", "loan")] = ["LOAN"]
+    current._source._facts[("loan", "LOAN")] = {}
+    assert mla_coverage(current, "R").details["basis"] == "transaction_date_unavailable"

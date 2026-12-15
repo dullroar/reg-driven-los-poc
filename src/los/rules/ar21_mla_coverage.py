@@ -3,6 +3,7 @@
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
+from los.clock import INSTITUTION_ZONE
 from los.rules import mla_asset_purchase_draft, mla_personal_scope, respa_property, respa_transaction
 from los.rules.base import INDETERMINATE, Result, RuleContext, rule
 from los.rules.mla_order_period import longer_than_thirty_days
@@ -129,38 +130,40 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
             cites=("32 CFR 232.3(f)(1)",),
         )
     installment_threshold = 4
-    compliance_day = ctx.as_of
-    compliance_date_basis = "evaluation_provisional"
-    loans = ctx.children("credit_request", request, "loan")
-    if loans:
-        dates = set()
-        for loan in loans:
-            actual = ctx.fact("loan", loan, "consummated_at", default=None)
-            if not isinstance(actual, datetime) or actual.tzinfo is None or actual.utcoffset() is None:
-                return Result(
-                    INDETERMINATE,
-                    details={"basis": "transaction_date_unavailable"},
-                    rationale="Loan date needs review.",
-                )
-            dates.add(actual.astimezone(ZoneInfo("America/Chicago")).date())
-        if len(dates) != 1 or next(iter(dates)) > ctx.as_of:
-            return Result(
-                INDETERMINATE, details={"basis": "transaction_date_unavailable"}, rationale="Loan date needs review."
-            )
-        compliance_day = dates.pop()
-        compliance_date_basis = "actual_consummation"
-    else:
-        expected = ctx.fact("credit_request", request, "expected_closing_date", default=None)
-        if expected is not None:
-            if type(expected) is not date:
-                return Result(
-                    INDETERMINATE,
-                    details={"basis": "transaction_date_unavailable"},
-                    rationale="Loan date needs review.",
-                )
-            compliance_day = expected
-            compliance_date_basis = "expected_closing_provisional"
     if binding == "matched":
+        compliance_day = ctx.as_of
+        compliance_date_basis = "evaluation_provisional"
+        loans = ctx.children("credit_request", request, "loan")
+        if loans:
+            dates = set()
+            for loan in loans:
+                actual = ctx.fact("loan", loan, "consummated_at", default=None)
+                if not isinstance(actual, datetime) or actual.tzinfo is None or actual.utcoffset() is None:
+                    return Result(
+                        INDETERMINATE,
+                        details={"basis": "transaction_date_unavailable"},
+                        rationale="Loan date needs review.",
+                    )
+                dates.add(actual.astimezone(ZoneInfo(INSTITUTION_ZONE)).date())
+            if len(dates) != 1 or next(iter(dates)) > ctx.as_of:
+                return Result(
+                    INDETERMINATE,
+                    details={"basis": "transaction_date_unavailable"},
+                    rationale="Loan date needs review.",
+                )
+            compliance_day = dates.pop()
+            compliance_date_basis = "actual_consummation"
+        else:
+            expected = ctx.fact("credit_request", request, "expected_closing_date", default=None)
+            if expected is not None:
+                if type(expected) is not date:
+                    return Result(
+                        INDETERMINATE,
+                        details={"basis": "transaction_date_unavailable"},
+                        rationale="Loan date needs review.",
+                    )
+                compliance_day = expected
+                compliance_date_basis = "expected_closing_provisional"
         installments = ctx.setting(
             "mla.consumer_credit.installments",
             unit="none",
@@ -262,7 +265,7 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
                 try:
                     start = datetime.fromisoformat(own["payload"]["order_start"])
                     end = datetime.fromisoformat(own["payload"]["order_end"])
-                    day = datetime.combine(ctx.as_of, time.min, ZoneInfo("America/Chicago"))
+                    day = datetime.combine(ctx.as_of, time.min, ZoneInfo(INSTITUTION_ZONE))
                     if (
                         start.tzinfo
                         and end.tzinfo
@@ -299,7 +302,7 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
                         datetime.fromisoformat(p[key])
                         for key in ("relationship_start", "relationship_end", "order_start", "order_end")
                     )
-                    day = datetime.combine(ctx.as_of, time.min, ZoneInfo("America/Chicago"))
+                    day = datetime.combine(ctx.as_of, time.min, ZoneInfo(INSTITUTION_ZONE))
                     if (
                         p.get("relationship") == "spouse"
                         and p.get("authority") in ("title_10", "title_14", "title_32")
@@ -334,8 +337,11 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
                     **actual,
                     "consumers": consumers,
                     "transaction_event_id": tx["id"],
-                    "compliance_date": compliance_day.isoformat(),
-                    "compliance_date_basis": compliance_date_basis,
+                    **(
+                        {"compliance_date": compliance_day.isoformat(), "compliance_date_basis": compliance_date_basis}
+                        if binding == "matched"
+                        else {}
+                    ),
                 },
                 rationale="Staff documented a covered consumer using the institution's own method.",
                 cites=("32 CFR 232.3(g)", "32 CFR 232.5(a)"),
