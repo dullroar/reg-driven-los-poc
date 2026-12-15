@@ -1,7 +1,7 @@
 ---
 id: 08a-farm-policy
-status: blocked
-depends_on: [07c-originator, 07f-setting-binding]
+status: pending
+depends_on: [07c-originator, 07f-setting-binding, 07p-continuity-overlay]
 touches:
   - src/los/rules/ar10_eligibility_class.py
   - src/los/rules/ar11_scope_of_financing.py
@@ -54,5 +54,11 @@ signed normal-year or complete entity ownership, and independent
 portfolio evidence. Candidate observations stay separate from final
 eligibility and booked flags.
 
-Resume when the applicable source and catalogued evidence are
-available. Preserve the original family acceptance and exact gate.
+## Resolution directives (2026-12-15)
+
+Unblocked by [07p-continuity-overlay](07p-continuity-overlay.md) and [regulatory-decisions.md](../reference/regulatory-decisions.md) Sections 1, 3, and 4.2:
+
+- Read `llim.borrower.maximum_fraction` (`15%`, `12 CFR § 614.4353`), `llim.exposure_and_base`, `llim.related_borrower.attribution`, `elig.*` (`12 CFR §§ 613.3005–613.3030`), `terr.chartered_territory.conditions` (`12 CFR § 614.4070`), and `ybs.fca.small_income_guidance` (`FCA BL-040 Revised`) through `src/los/suite_data.py` with the continuity overlay (`ongoing`).
+- Use the resolved `policy.native.chartered_territory` (`2025-01-01..ongoing`) and `policy.native.lending_limit_base` (`$200,000,000`, `2026-01-01..2027-07-01`, with out-of-window negative test retained for `>= 2027-07-01`).
+- Apply `12 CFR § 614.4150` as standing FCA underwriting authority (`ongoing`, abundance-of-caution denied unless documented and independently approved per D16). Verify D05 no-peer search sign-off (`no_peer_search_signed_by`), D15 dual-metric (`>50%` request AND `>50%` aggregate + second approval for part-time operations), and D06/D07 YBS evidence with structured review holds when case facts are omitted — do NOT block waiting for a new Foundation release.
+- Reconcile from checkpoint `94848d4` or current branch, run the exact gate, and mark this step done when green.

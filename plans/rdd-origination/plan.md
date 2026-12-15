@@ -10,7 +10,7 @@ Read the a6524b6 baseline, docs/spec, both memories, docs/institution, transfer 
 
 Read [the lead handoff](reference/handoff.md), [goal](goal.md), [agreement](spec.md), [baseline assessment](reference/assessment.md), [technical decisions](reference/contract.md) and the relevant [regimes](reference/regimes.md). [The frozen inventory](reference/baseline.csv) gives baseline keys and hashes. It is a reconciliation seed, never runtime configuration. The [case inventory](reference/case-inputs.csv) lists native top-level inputs at baseline. Check nested, conditional and new fields directly in the pinned schemas.
 
-Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decisions](reference/lender-decisions.md) and [the issue inventory](reference/issues.csv) before assigning work.
+Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decisions](reference/lender-decisions.md), [the regulatory continuity and resolution register](reference/regulatory-decisions.md) and [the issue inventory](reference/issues.csv) before assigning work.
 
 ## Execution graph
 
@@ -42,14 +42,15 @@ Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decis
 | [07m-flood-reader-inventory](steps/07m-flood-reader-inventory.md) | Record the exact flood-duty reader changes under review | 07i-flood-order | worker |
 | [07n-ybs-experience-evidence](steps/07n-ybs-experience-evidence.md) | Record a scoped farming experience range | 07j-policy-adoption | worker |
 | [07o-repin-existing-binding](steps/07o-repin-existing-binding.md) | Replay the checked reader with an existing 1.1 binding | 07l-review-wire-v11 | worker |
-| [08a-farm-policy](steps/08a-farm-policy.md) | Read dated Farm Credit, eligibility and YBS choices | 07c-originator, 07f-setting-binding | worker |
-| [08b-collateral-policy](steps/08b-collateral-policy.md) | Read dated valuation, flood and HVCRE choices | 07c-originator, 07i-flood-order | worker |
+| [07p-continuity-overlay](steps/07p-continuity-overlay.md) | Implement the audited regulatory continuity overlay and verified reader-delta policy | 07o-repin-existing-binding, 03b-repin-review-wire, 08d-d16-warning-proof, 10a-retention, 10b-scorecard-projection, 20b-poc-prep | worker |
+| [08a-farm-policy](steps/08a-farm-policy.md) | Read dated Farm Credit, eligibility and YBS choices | 07c-originator, 07f-setting-binding, 07p-continuity-overlay | worker |
+| [08b-collateral-policy](steps/08b-collateral-policy.md) | Read dated valuation, flood and HVCRE choices | 07c-originator, 07i-flood-order, 07p-continuity-overlay | worker |
 | [08c-d16-warning](steps/08c-d16-warning.md) | Project the dated internal lending-limit warning | 07f-setting-binding | worker |
 | [08d-d16-warning-proof](steps/08d-d16-warning-proof.md) | Verify the warning for incomplete exposure | 08c-d16-warning | worker |
 | [08-farm-values](steps/08-farm-values.md) | Finish the Farm Credit and valuation settings migration | 08a-farm-policy, 08b-collateral-policy, 08d-d16-warning-proof | worker |
-| [09a-mortgage-policy](steps/09a-mortgage-policy.md) | Read dated HPML and repayment settings | 07c-originator, 07f-setting-binding | worker |
-| [09b-notice-policy](steps/09b-notice-policy.md) | Read dated coverage and notice settings | 07c-originator, 07f-setting-binding | worker |
-| [09c-product-policy](steps/09c-product-policy.md) | Read dated RESPA and military-credit settings | 07c-originator, 07j-policy-adoption | worker |
+| [09a-mortgage-policy](steps/09a-mortgage-policy.md) | Read dated HPML and repayment settings | 07c-originator, 07f-setting-binding, 07p-continuity-overlay | worker |
+| [09b-notice-policy](steps/09b-notice-policy.md) | Read dated coverage and notice settings | 07c-originator, 07f-setting-binding, 07p-continuity-overlay | worker |
+| [09c-product-policy](steps/09c-product-policy.md) | Read dated RESPA and military-credit settings | 07c-originator, 07j-policy-adoption, 07p-continuity-overlay | worker |
 | [09-consumer-values](steps/09-consumer-values.md) | Finish the consumer and disclosure settings migration | 09a-mortgage-policy, 09b-notice-policy, 09c-product-policy | worker |
 | [10a-retention](steps/10a-retention.md) | Select retention policy at final committee disposition | 07j-policy-adoption | worker |
 | [10b-scorecard-projection](steps/10b-scorecard-projection.md) | Project the dated fictional scorecard settings | 08d-d16-warning-proof | worker |

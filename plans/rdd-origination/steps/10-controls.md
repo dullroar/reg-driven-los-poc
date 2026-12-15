@@ -70,3 +70,11 @@ The modeled March result uses continuity of the published thresholds
 for that synthetic scenario. Its evidence remains separate from a
 release-backed reader that would cover the native parameter's entire
 window. [CFPB Regulation Z, 12 CFR 1026.35(a)(1)](https://www.consumerfinance.gov/rules-policy/regulations/1026/35/).
+
+### Resolution directives · 2026-12-15
+
+Apply [07p-continuity-overlay](07p-continuity-overlay.md) and Section 5 of [regulatory-decisions.md](../reference/regulatory-decisions.md):
+- Migrate all active LOS settings (including `policy.native.role_catalog`, `policy.native.role_wide_delegations`, `policy.native.retention_class_anchors`, `policy.native.office_closures`, and all domain settings from `08-farm-values` and `09-consumer-values`) to `"status": "mapped"` via `src/los/suite_data.py` + `src/los/rdd_continuity.py`, and classify genuinely out-of-scope or synthetic demo-identity settings cleanly as `"status": "verified_boundary"` with owner, reason, and boundary test.
+- Review and promote all six local reader delta groups in `src/los/rdd_reader_deltas.json` from `"status": "held"` to `"status": "verified"` once their exact AST multiset SHA-256 and `focused_test` pass, updating `READER_DELTAS_SHA256` in `scripts/check_rdd_coverage.py`.
+- Wire any shared-workflow writers noted by `09b-notice-policy` and `09c-product-policy` (reduced decision/counteroffer clock, queued suppression, monitoring inquiry, fee/MLA callers).
+- Complete the step so `python3 scripts/check_rdd_coverage.py --strict` and the full gate exit 0 without waiting for a new Foundation release.
