@@ -2198,3 +2198,46 @@ def test_hvcre_booking_uses_checked_actual_date_without_partial_writes(rt, monke
         assert rt.conn.execute("SELECT count(*) FROM term_set WHERE stage='booked'").fetchone()[0] == 0
         assert rt.conn.execute("SELECT count(*) FROM origination_snapshot").fetchone()[0] == 0
         assert rt.store.get("loan", loan_id, "risk_weight") is None
+
+
+@pytest.fixture
+def dl31_rt(rt):
+    from tests.deadlines.test_notice_clocks import app_rt as notice_rt_fixture
+
+    return notice_rt_fixture.__wrapped__(rt)
+
+
+@pytest.mark.parametrize("kind", ["changed", "missing", "condition"])
+def test_dl31_register_clock_selects_final_action_date_and_holds_missing(dl31_rt, monkeypatch, kind):
+    from tests.deadlines.test_notice_clocks import at, record, rows
+
+    original = suite_data.read_los_setting
+    observed = []
+
+    def read(conn, key, day, **kwargs):
+        row = original(conn, key, day, **kwargs)
+        if key == "deadline.dl_31.row_26":
+            observed.append(day)
+            if kind == "missing":
+                return None
+            value = dict(row.value)
+            value["clock" if kind == "changed" else "condition"] = (
+                "45 calendar days" if kind == "changed" else "unsupported"
+            )
+            return replace(row, value=value)
+        return row
+
+    monkeypatch.setattr(suite_data, "read_los_setting", read)
+    record(
+        dl31_rt,
+        "hmda_final_action_recorded",
+        at(2027, 2, 10),
+        credit_request_id="R1",
+        final_action_on="2027-02-10",
+    )
+    item = rows(dl31_rt, "DL-31")[0]
+    assert observed == [date(2027, 2, 10)]
+    if kind == "changed":
+        assert item.due_at == date(2027, 5, 15)
+    else:
+        assert item.due_at is None and item.status == "open" and "needs review" in item.note
