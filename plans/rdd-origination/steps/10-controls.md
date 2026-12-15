@@ -200,3 +200,16 @@ The synthetic promotion exercised the history comparison and retained the
 earlier divergent record. It used a simulated release binding. The combined
 regression run passed 291 tests and skipped 15. The inventory still holds 515
 setting evidence rows and 22 local reader groups.
+
+The full baseline run at `db445d9b` reached 87 percent with failures and
+timed out. Two HMDA file tests expect the fictional LEI in the bound
+transmittal. The bound reader leaves this field blank. The MLA portfolio test
+expects `covered` for a fictional bureau result. The rule records
+`indeterminate` with the simulation result and no safe harbor. Both test
+decisions are open.
+
+Baseline repair candidate `5c130936` passed 28 seed tests and six focused web
+tests. The reader stack through `8f7d5256` passed its focused gates and keeps
+the receipt groups held. The governance slice at `e7d37459` passed eight
+governance assertions and 63 calendar, retention and role tests. These
+candidates await the full check.
