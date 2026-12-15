@@ -27,7 +27,7 @@ from los.rdd_continuity import load_continuity_overlay, select_continuity_overla
 
 _CONTINUITY_BUNDLE = "656d8deccb9890f80864420ed8385ad3e949b64575066018edac330c0fe849c5"
 _CONTINUITY_REVISION = "af2ac41293de11b5ca9efdbb37f753f1e1826935"
-_CONTINUITY_DIGEST = "20bfbcef65cf5b38d43500d0bf372b84b0bc8f1e4f1202fb3d30fa0c0e5448bf"
+_CONTINUITY_DIGEST = "0d30a9e2f488251e7dc3fdf2e57eb925b70dcbf8ee9381cdb4423f31a884e179"
 _SOURCE_ONLY = frozenset(
     {
         "atr.qm.annual_amounts",
