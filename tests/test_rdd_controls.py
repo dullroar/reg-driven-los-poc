@@ -1415,6 +1415,7 @@ def test_scorecard_uses_same_checked_bureau_model_and_holds_missing(rt, monkeypa
 @pytest.mark.parametrize(
     "key",
     [
+        "lender.d04.affirmative_before_first_act",
         "lender.d04.withdrawal_suppression",
         "lender.d04.paper_route",
         "lender.d04.fresh_person_class_consent",

@@ -162,6 +162,11 @@ def _electronic_policy(rt: Runtime, day: date) -> None:
     if source.binding_status() != "matched":
         raise ControlError("The electronic-delivery policy needs review.", spec_ids=("N-R3",))
     expected = (
+        (
+            "lender.d04.affirmative_before_first_act",
+            "receipt_date",
+            "Require recorded affirmative consent before the first covered electronic act.",
+        ),
         ("lender.d04.withdrawal_suppression", "receipt_date", "immediate on receipt"),
         ("lender.d04.cancel_queued_sends", "receipt_date", "cancel each scoped queued electronic send"),
         ("lender.d04.paper_route", "event_date", "paper until fresh consent"),
