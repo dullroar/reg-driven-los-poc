@@ -2,6 +2,7 @@
 
 import json
 import shutil
+from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -336,3 +337,35 @@ def test_ybs_age_and_experience_proxy_boundaries(farm):
     assert result.details["experience_basis"] == "calendar_year_approximation"
     assert result.outcome == "ybs"
     assert result.details["joined_evidence_status"] == "review_required"
+
+
+@pytest.mark.parametrize(
+    ("key", "change"),
+    [
+        ("llim.exposure_and_base", {"operator": "ge"}),
+        ("llim.exposure_and_base", {"percent": "16"}),
+        ("llim.related_borrower.attribution", {"stock_percent": "49"}),
+        ("llim.related_borrower.attribution", {"voting_percent": "not a number"}),
+        ("llim.related_borrower.attribution", None),
+    ],
+)
+def test_lending_authorities_disagreement_holds(farm, monkeypatch, key, change):
+    _fact(farm, "party", PARTY, "existing_exposure", Decimal("30000000.01"))
+    day = date(2027, 3, 3)
+    baseline, ctx = run(farm, "AR-15", APP, day)
+    assert baseline.outcome == "over_limit"
+    reads = {row.key: row for row in ctx.setting_reads}
+    assert reads["llim.exposure_and_base"].row_id == "continuity-llim-exposure-snapshot"
+    assert reads["llim.related_borrower.attribution"].row_id == "continuity-llim-attribution-snapshot"
+    original = DatabaseSource.setting
+
+    def altered(source, setting_key, as_of, **kwargs):
+        row = original(source, setting_key, as_of, **kwargs)
+        if setting_key == key and row is not None:
+            return None if change is None else replace(row, value={**row.value, **change})
+        return row
+
+    monkeypatch.setattr(DatabaseSource, "setting", altered)
+    result, _ = run(farm, "AR-15", APP, day)
+    assert result.outcome == "indeterminate"
+    assert "setting:llim.authorities:verified_agreement" in result.missing_facts

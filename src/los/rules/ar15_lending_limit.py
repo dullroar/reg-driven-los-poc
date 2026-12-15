@@ -105,6 +105,20 @@ def lending_limit(ctx: RuleContext, application_id: str) -> Result:
                     if row is None
                 ),
             )
+        exposure_row = ctx.setting("llim.exposure_and_base", unit="none", selector="event_date", value_type="object")
+        attribution_row = ctx.setting(
+            "llim.related_borrower.attribution", unit="none", selector="event_date", value_type="object"
+        )
+        if not _dated_authorities_agree(ctx, limit_row, exposure_row, attribution_row):
+            return Result(
+                INDETERMINATE,
+                details={
+                    "settings": [_setting_evidence(r) for r in ctx.setting_reads],
+                    "portfolio_reconciliation": "review_required",
+                },
+                rationale="Dated lending-limit and attribution authorities must agree with the native calculation.",
+                missing_facts=("setting:llim.authorities:verified_agreement",),
+            )
         base = base_row.value
         limit = _share_of(base, limit_row.value)
         native_base = ctx.param("lending_limit_base")
@@ -231,6 +245,40 @@ def lending_limit(ctx: RuleContext, application_id: str) -> Result:
         ),
         cites=CITES,
     )
+
+
+def _dated_authorities_agree(ctx, limit_row, exposure_row, attribution_row):
+    if exposure_row is None or attribution_row is None:
+        return False
+    exposure, attribution = exposure_row.value, attribution_row.value
+    if not isinstance(exposure, dict) or not isinstance(attribution, dict):
+        return False
+    if (
+        exposure.get("operator") != "gt"
+        or exposure.get("base") != "monthly lending and leasing limit base at preceding month end"
+        or exposure.get("exposure") != "consolidated outstanding loans and undisbursed commitments"
+        or attribution.get("operator") != "ge"
+        or attribution.get("receipts_condition")
+        != "obligation to supply receipts and debt service depends on continuing income"
+        or attribution.get("voting_condition") != "one of the stated control conditions"
+    ):
+        return False
+    try:
+        pairs = (
+            (exposure["percent"], limit_row.value),
+            (attribution["stock_percent"], ctx.param("attribution_control_ownership_pct")),
+            (attribution["voting_percent"], ctx.param("attribution_control_voting_pct")),
+            (attribution["receipts_percent"], ctx.param("attribution_interdependence_pct")),
+        )
+        for source, native in pairs:
+            source_value, native_value = Decimal(source), Decimal(native)
+            if not source_value.is_finite() or not native_value.is_finite():
+                return False
+            if not 0 < source_value <= 100 or source_value / 100 != _fraction(native_value):
+                return False
+    except (KeyError, TypeError, ValueError, InvalidOperation):
+        return False
+    return True
 
 
 def _borrower_party_ids(ctx: RuleContext, application_id: str) -> list[str]:

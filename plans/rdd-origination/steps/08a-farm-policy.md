@@ -63,6 +63,10 @@ signoff remains a separate territory workflow boundary. AR-15's dated threshold
 and native result do not prove complete independently reconciled portfolio data.
 YBS income and experience flags retain separate normal-year and start-date review.
 
+Independent host replay reported 10 passes across `tests/api/test_headless_scenario.py`,
+`tests/api/test_elig_transfer.py`, `tests/api/test_b03_organization.py`, and
+`tests/api/test_d15_operations.py` (unchanged modules).
+
 ## Resolution directives (2026-12-15)
 
 Unblocked by [07p-continuity-overlay](07p-continuity-overlay.md) and [regulatory-decisions.md](../reference/regulatory-decisions.md) Sections 1, 3, and 4.2:
