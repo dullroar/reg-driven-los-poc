@@ -149,3 +149,19 @@ Record `brr.secondary_market.designation_period` as `verified_boundary` with
 the owner-approved LOS scope and the executed
 `test_brr_missing_secondary_market_facts_preserves_request_scope`. The paired
 Compliance evaluator owns the synthetic day and actual-sale proof.
+
+## Full check on the plan baseline
+
+The driver requires the full check before it can merge the reader steps.
+The diagnostic at `a7039075` reproduced these failures before the reader
+changes were merged.
+
+- `test_escrow_real_small_creditor_exemption_applies` used matched policy
+  with the historical escrow expectation.
+- `test_bound_national_baseline_is_checked_before_any_first_lien_branch`
+  received a missing spread source before the first-lien limit evidence check.
+- `test_a_one_basis_point_difference_in_the_booked_rate_blocks_booking`
+  stopped during setup because the AR-19 determination was indeterminate.
+
+Verify the baseline repairs separately. Keep the existing assertions and
+the full check. A passing focused gate does not complete this comparison.
