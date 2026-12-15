@@ -271,10 +271,42 @@ def statement_of_reasons_due(rt: Runtime, application_id: str, rule: DeadlineRul
 @implements("DL-14")
 def appraisal_copy_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
     """Apply the institutional prompt-copy target effective on completion."""
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_setting, select_approved_local_parameter
+
     completed = event_day(trigger)
-    found = rt.params.get("valuation_copy_prompt_days", completed)
-    days = int(found[0]) if found is not None else 0
-    return Computed(add_days(completed, days, CD, rt.calendars), "institution prompt-copy target, not a legal deadline")
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    binding = source.binding_status()
+    note = "institution prompt-copy target, not a legal deadline"
+    try:
+        if binding == "legacy":
+            found = rt.params.get("valuation_copy_prompt_days", completed)
+            days = int(found[0]) if found is not None else 0
+        elif binding == "matched":
+            selected = read_los_setting(
+                rt.conn,
+                "policy.native.valuation_copy_prompt_days",
+                completed,
+                unit="day",
+                selector="effective_date",
+                value_type="integer",
+            )
+            if selected is None or trigger.occurred_at.utcoffset() is None or trigger.recorded_at.utcoffset() is None:
+                return Computed(None, "institution prompt-copy target needs review")
+            observed = min(trigger.occurred_at, trigger.recorded_at, rt.clock.now())
+            local = select_approved_local_parameter(
+                rt.conn, name="valuation_copy_prompt_days", as_of=completed, baseline=selected, observed_at=observed
+            )
+            if local.status == "review" or type(local.value) is not int or local.value < 0:
+                return Computed(None, "institution prompt-copy target needs review")
+            days = local.value
+            if local.status == "local_unpublished":
+                note += f"; locally approved unpublished parameter version {local.version}"
+        else:
+            return Computed(None, "institution prompt-copy target needs review")
+        return Computed(add_days(completed, days, CD, rt.calendars), note)
+    except (KeyError, TypeError, ValueError, FactError, OverflowError):
+        return Computed(None, "institution prompt-copy target needs review")
 
 
 @deadline("DL-14 waiting")

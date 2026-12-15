@@ -1670,3 +1670,36 @@ def test_incompleteness_notice_uses_send_date_and_keeps_recorded_response(rt, mo
     assert incompleteness_cure_due(app, test_n01_n03.APP, None, historical) is None
     app.conn.execute("DELETE FROM rdd_binding")
     assert incompleteness_cure_due(app, test_n01_n03.APP, None, historical).due_at == date(2027, 4, 2)
+
+
+def test_valuation_prompt_checks_matched_source_and_local_approval(rt, monkeypatch):
+    from los.deadlines.notice_clocks import appraisal_copy_due
+    from los.workflow.events import Event
+
+    now = rt.clock.now()
+
+    def event(when, recorded=None):
+        return Event(1, "V-APP", "EV-08", when, recorded or now, "tester", {"valuation_id": "V"})
+
+    baseline = appraisal_copy_due(rt, "V-APP", None, event(now))
+    assert baseline.due_at == date(2027, 3, 1) and "unpublished" not in baseline.note
+    change = rt.params.propose_change(
+        "valuation_copy_prompt_days", "2", date(2027, 3, 2), "first", source="local review"
+    )
+    version = rt.params.approve_change(change, "second")
+    later = event(at(2027, 3, 2))
+    result = appraisal_copy_due(rt, "V-APP", None, later)
+    assert result.due_at == date(2027, 3, 4)
+    assert f"locally approved unpublished parameter version {version}" in result.note
+    early_recorded = event(at(2027, 3, 2), at(2027, 2, 28))
+    assert appraisal_copy_due(rt, "V-APP", None, early_recorded).due_at is None
+    rt.conn.execute("UPDATE parameter SET value=? WHERE parameter_version_id=?", ("9", version))
+    assert appraisal_copy_due(rt, "V-APP", None, later).due_at is None
+    rt.conn.execute("UPDATE parameter SET value=? WHERE parameter_version_id=?", ("2", version))
+    original = suite_data.read_los_setting
+
+    def missing(conn, key, day, **kwargs):
+        return None if key == "policy.native.valuation_copy_prompt_days" else original(conn, key, day, **kwargs)
+
+    monkeypatch.setattr(suite_data, "read_los_setting", missing)
+    assert appraisal_copy_due(rt, "V-APP", None, later).due_at is None

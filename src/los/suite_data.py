@@ -18,7 +18,7 @@ import shutil
 import sqlite3
 import stat
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path, PurePosixPath
 from typing import Literal
@@ -662,6 +662,100 @@ class SelectedSetting:
     verified_snapshot_date: str | None = None
     extrapolation_method: str | None = None
     counsel_review_required_before_production: bool | None = None
+
+
+@dataclass(frozen=True)
+class LocalParameterSelection:
+    """A bounded native selection; a local change is not a released setting."""
+
+    status: Literal["baseline", "local_unpublished", "review"]
+    value: object = None
+    version: int | None = None
+    change_id: str | None = None
+
+
+def select_approved_local_parameter(
+    conn: sqlite3.Connection, *, name: str, as_of: date, baseline: SelectedSetting, observed_at: datetime
+) -> LocalParameterSelection:
+    """Compare one checked native baseline with an exact IC-7 approved local version.
+
+    The caller supplies the earliest relevant observed instant and checks its own scope.
+    This never changes the release or authorizes a different consumer to use the value.
+    """
+    from los.params import release_evidence
+    from los.types import decode
+
+    review = LocalParameterSelection("review")
+    if (
+        not isinstance(baseline, SelectedSetting)
+        or baseline.key != "policy.native." + name
+        or type(as_of) is not date
+        or baseline.as_of != as_of.isoformat()
+        or not isinstance(observed_at, datetime)
+        or observed_at.utcoffset() is None
+    ):
+        return review
+    try:
+        local = conn.execute(
+            "SELECT * FROM parameter WHERE parameter=? AND effective_from<=? "
+            "AND (effective_to IS NULL OR effective_to>=?) ORDER BY effective_from DESC LIMIT 1",
+            (name, as_of.isoformat(), as_of.isoformat()),
+        ).fetchone()
+        if local is None:
+            return review
+        version = local["parameter_version_id"]
+        bundle, status, reads = release_evidence(
+            conn, [{"name": name, "as_of": as_of.isoformat(), "version": str(version)}]
+        )
+        if bundle != baseline.bundle_id or len(reads) != 1 or reads[0]["release"] is None:
+            return review
+        released = reads[0]["release"]
+        native_baseline = decode(released["value"], released["type"])
+        if type(native_baseline) is not type(baseline.value) or native_baseline != baseline.value:
+            return review
+        inherited = ("parameter", "scope", "type", "unit", "mark", "decision")
+        if any(str(local[k]) != str(released[k]) for k in inherited):
+            return review
+        value = decode(local["value"], local["type"])
+        if type(value) is not type(native_baseline):
+            return review
+        if status == "matched":
+            if any(str(local[k]) != str(released[k]) for k in ("value", "effective_from", "source")):
+                return review
+            return LocalParameterSelection("baseline", baseline.value, version)
+        if status != "divergent":
+            return review
+        changes = conn.execute(
+            "SELECT * FROM parameter_change WHERE parameter=? AND new_value=? AND effective_from=? "
+            "AND status='approved' AND approved_by=? AND approved_at=? AND source=?",
+            (
+                name,
+                local["value"],
+                local["effective_from"],
+                local["approved_by"],
+                local["approved_at"],
+                local["source"],
+            ),
+        ).fetchall()
+        if len(changes) != 1:
+            return review
+        change = changes[0]
+        if (
+            not isinstance(change["proposed_by"], str)
+            or not change["proposed_by"].strip()
+            or not isinstance(change["approved_by"], str)
+            or not change["approved_by"].strip()
+            or change["approved_by"] == change["proposed_by"]
+            or not change["source"].strip()
+        ):
+            return review
+        proposed = datetime.fromisoformat(change["proposed_at"])
+        approved = datetime.fromisoformat(change["approved_at"])
+        if proposed.utcoffset() is None or approved.utcoffset() is None or not proposed <= approved <= observed_at:
+            return review
+        return LocalParameterSelection("local_unpublished", value, version, change["change_id"])
+    except (sqlite3.Error, KeyError, TypeError, ValueError, AttributeError, OverflowError):
+        return review
 
 
 @dataclass(frozen=True)
