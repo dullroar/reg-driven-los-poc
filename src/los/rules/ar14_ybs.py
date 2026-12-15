@@ -31,7 +31,7 @@ of each primary obligor. AR-10 is a dependency for the order of the engine only.
 """
 
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from los.clock import INSTITUTION_ZONE
@@ -232,10 +232,27 @@ def _dated_flags(
 
     outcome = YBS if (young or beginning or small) else NOT_YBS
     if binding == "matched":
+        guidance = dated.setting(
+            "ybs.fca.small_income_guidance", unit="none", selector="origination_date", value_type="object"
+        )
+        guidance_amount = None
+        if guidance is not None and isinstance(guidance.value, dict):
+            value = guidance.value
+            if value.get("measure") == "gross_cash_farm_income" and value.get("operator") == "lt":
+                try:
+                    amount = Decimal(value["amount_usd"])
+                    if amount.is_finite() and amount > 0:
+                        guidance_amount = amount
+                except (KeyError, TypeError, ValueError, InvalidOperation):
+                    pass
+        guidance_matches = guidance_amount is not None
         return Result(
             outcome,
             details={
                 "scope_status": "included",
+                "small_income_guidance": "matched" if guidance_matches else "review_required",
+                "small_income_guidance_row": guidance.row_id if guidance is not None else None,
+                "local_threshold_matches_guidance": guidance_matches and income_limit == guidance_amount,
                 "transaction_date": transaction_date.isoformat(),
                 "young": young,
                 "beginning": beginning,
@@ -258,7 +275,7 @@ def _dated_flags(
                         key: getattr(row, key)
                         for key in ("bundle_id", "key", "row_id", "source", "as_of", "start", "end", "unit", "selector")
                     }
-                    for row in selected
+                    for row in selected + ([guidance] if guidance is not None else [])
                 ],
             },
             rationale=(

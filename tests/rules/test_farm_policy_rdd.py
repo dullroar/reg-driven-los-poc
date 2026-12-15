@@ -118,7 +118,9 @@ def test_ybs_bound_income_boundaries_provenance_and_mutation(farm, tmp_path, mon
     assert result.details["candidate_small"] is True
     assert result.details["candidate_income"] == "349999.99"
     assert result.details["experience_basis"] == "calendar_year_approximation"
-    assert len(result.details["settings"]) == 3 and len(ctx.setting_reads) == 3
+    assert len(result.details["settings"]) == 4 and len(ctx.setting_reads) == 4
+    assert result.details["small_income_guidance"] == "matched"
+    assert result.details["local_threshold_matches_guidance"] is True
     _fact(farm, "financial_statement", "FS1", "gross_cash_farm_income", Decimal("350000.00"), source="system_derived")
     result, _ = run(farm, "AR-14", CR, date(2027, 3, 3))
     assert result.details["candidate_small"] is False
@@ -148,7 +150,7 @@ def test_territory_bound_charter_window_and_changed_county(farm, tmp_path, monke
         assert old.outcome == "indeterminate" and old.details["candidate_territory"] == "in_territory"
         assert old.details["d05_policy"] == "review_required"
         assert run(farm, "AR-12", APP, date(2026, 12, 14))[0].outcome == "indeterminate"
-    assert run(farm, "AR-12", APP, date(2026, 12, 14))[0].outcome == "indeterminate"
+    assert run(farm, "AR-12", APP, date(2026, 12, 14))[0].outcome == "in_territory"
     _mutate(
         farm,
         tmp_path,
@@ -302,7 +304,9 @@ def test_d05_partial_scoped_attestation_and_unknown_policy(farm, tmp_path, monke
         "reviewed_at": "2027-03-03T09:00:00-07:00",
     }
     _fact(farm, "application", APP, "territory_review", review)
-    result, _ = run(farm, "AR-12", APP, date(2027, 3, 3))
+    with monkeypatch.context() as patch:
+        patch.setattr(suite_data, "select_continuity_overlay", lambda *args: None)
+        result, _ = run(farm, "AR-12", APP, date(2027, 3, 3))
     assert result.outcome == "indeterminate"
     assert result.details["d05_scope_observation"] == "attested_identity_matches"
     assert result.details["d05_clearance"] == "review_required"

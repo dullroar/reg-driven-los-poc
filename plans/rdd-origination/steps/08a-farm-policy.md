@@ -56,6 +56,13 @@ signed normal-year or complete entity ownership, and independent
 portfolio evidence. Candidate observations stay separate from final
 eligibility and booked flags.
 
+Recorded D15 worksheet and independent screen review are available through
+`los.operations.d15`; they are separate from the standalone AR-11 classification.
+Part-time separate credit approval remains a workflow boundary. D05 no-peer
+signoff remains a separate territory workflow boundary. AR-15's dated threshold
+and native result do not prove complete independently reconciled portfolio data.
+YBS income and experience flags retain separate normal-year and start-date review.
+
 ## Resolution directives (2026-12-15)
 
 Unblocked by [07p-continuity-overlay](07p-continuity-overlay.md) and [regulatory-decisions.md](../reference/regulatory-decisions.md) Sections 1, 3, and 4.2:
