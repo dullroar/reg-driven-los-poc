@@ -649,3 +649,103 @@ def test_d18_score_send_checks_timing_before_selecting_recipients(rt, monkeypatc
     monkeypatch.setattr(suite_data, "read_los_setting", changed)
     with pytest.raises(ControlError, match="timing needs review"):
         disclosures._send_score_notice(rt, "APP1", "N-13", **kwargs)
+
+
+def test_d22_stock_issue_holds_without_prior_holdings_and_keeps_legacy(rt, monkeypatch):
+    from los.errors import ControlError
+    from los.notices import content
+    from los.services import pricing
+    from tests.notices import test_n04_n11
+
+    app = test_n04_n11.app_rt.__wrapped__(rt)
+    assert content.n04_data(app, "APP1", "CR1")
+    app.clock.set(at(2027, 3, 3))
+    test_n04_n11.put(app, "stock_purchase", "SP1", "amount", Decimal("1001.00"))
+    result = pricing.assess_current_eir(app, "CR1")
+    assert result.status == "review" and "Prior stock holdings" in result.reason
+    assert len(result.local_stock) == 1 and result.local_stock[0].source_id == "SP1"
+    with pytest.raises(ControlError, match="Prior stock holdings"):
+        content.n04_data(app, "APP1", "CR1")
+    original = suite_data.read_los_policy_adoption
+    monkeypatch.setattr(
+        suite_data,
+        "read_los_policy_adoption",
+        lambda conn, key, when, **kw: (
+            suite_data.PolicyAdoption("review")
+            if key == "lender.d22.old_new_stock"
+            else original(conn, key, when, **kw)
+        ),
+    )
+    assert "D22" in pricing.assess_current_eir(app, "CR1").reason
+
+
+def test_d22_group_shares_exact_cents_and_nonstock_remains_separate(rt):
+    from los.errors import FactError
+    from los.services.closing_groups import group_cost_shares, record_group
+    from tests.services.test_a13_shared_eir import shared_closing_group_loans
+
+    rt.clock.set(at(2027, 3, 3))
+    app, borrower, first, second, outside = shared_closing_group_loans.__wrapped__(rt)
+    members = [
+        {"credit_request_id": first, "stock_requirement": "required", "stock_evidence": "synthetic"},
+        {"credit_request_id": second, "stock_requirement": "required", "stock_evidence": "synthetic"},
+    ]
+    cost = {"kind": "stock", "amount": "1.01", "description": "new stock", "source_reference": "synthetic"}
+    kwargs = dict(
+        borrower_party_id=borrower,
+        closing_date=date(2027, 6, 1),
+        closing_evidence="synthetic",
+        members=members,
+        by="u1",
+    )
+    with pytest.raises(FactError, match="reconcile exactly"):
+        record_group(rt, app, costs=[{**cost, "shares": {first: "0.25", second: "0.75"}}], **kwargs)
+    record_group(rt, app, costs=[cost], **kwargs)
+    left, right = group_cost_shares(rt, first), group_cost_shares(rt, second)
+    assert left.status == right.status == "resolved"
+    assert sum((left.shares[0].amount, right.shares[0].amount)) == Decimal("1.01")
+    assert group_cost_shares(rt, outside).status == "not_grouped"
+
+
+def test_d22_zero_new_purchase_does_not_prove_prior_holdings(rt):
+    from los.services import pricing
+    from los.services.closing_groups import group_cost_shares, record_group
+    from tests.services.test_a13_shared_eir import TERMS, shared_closing_group_loans
+
+    rt.clock.set(at(2027, 3, 3))
+    app, borrower, first, second, _ = shared_closing_group_loans.__wrapped__(rt)
+    record_group(
+        rt,
+        app,
+        borrower_party_id=borrower,
+        closing_date=date(2027, 6, 1),
+        closing_evidence="synthetic",
+        by="u1",
+        members=[
+            {"credit_request_id": first, "stock_requirement": "required", "stock_evidence": "synthetic"},
+            {"credit_request_id": second, "stock_requirement": "not_required", "stock_evidence": "synthetic"},
+        ],
+        costs=[{"kind": "stock", "amount": "1.01", "description": "new stock", "source_reference": "synthetic"}],
+    )
+    assert group_cost_shares(rt, second).shares == ()
+    pricing.price(rt, second, TERMS, by="u1")
+    result = pricing.assess_current_eir(rt, second)
+    assert result.status == "review" and "Prior stock holdings" in result.reason
+
+
+def test_d22_active_nonstock_pricing_remains_available(rt):
+    from los.services import pricing
+    from tests.services.test_pricing import TERMS, USER, loan
+
+    rt.clock.set(at(2027, 3, 3))
+    _, request = loan(rt, "agricultural")
+    pricing.add_fee(
+        rt,
+        request,
+        {"fee_type": "origination", "amount": "100.00", "paid_to_category": "creditor", "paid_by": "applicant"},
+        by=USER,
+    )
+    pricing.price(rt, request, TERMS, by=USER)
+    result = pricing.assess_current_eir(rt, request)
+    assert result.status == "current" and result.local_stock == ()
+    assert result.local_origination[0].amount == Decimal("100.00")

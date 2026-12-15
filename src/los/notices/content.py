@@ -219,6 +219,8 @@ def n04_data(rt: Runtime, application_id: str, credit_request_id: str | None = N
 
     assessment = assess_current_eir(rt, request_id)
     group_id = assessment.group.group_id
+    if assessment.status == "review" and assessment.reason.startswith("D22:"):
+        raise ControlError(assessment.reason, spec_ids=("N-04",))
     if group_id and assessment.terms_id != terms_id:
         raise ControlError("The current pricing terms need review.", spec_ids=("N-04",))
     if group_id:
