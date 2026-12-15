@@ -905,3 +905,46 @@ def test_d01_same_day_dispatch_and_missing_legal_parameter_hold(rt, monkeypatch)
         ]["dispatch"]
         == "same_day"
     )
+
+
+def test_d17_review_preserves_history_and_names_independent_gaps(seeded_rt, monkeypatch):
+    from los.rules.base import RuleContext
+    from los.rules.sources import DatabaseSource
+    from los.services.atr import _d17_review
+
+    rt = seeded_rt
+    request = rt.conn.execute("SELECT id FROM credit_request ORDER BY id LIMIT 1").fetchone()[0]
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    calculation = {"residual_income": "1", "debt_components": []}
+    before = RuleContext(source, date(2027, 3, 1))
+    assert _d17_review(before, request, calculation, {"status": "not_provided"}, set())["status"] == "before_adoption"
+    active = RuleContext(source, date(2027, 3, 3))
+    result = _d17_review(active, request, calculation, {"status": "not_provided"}, set())
+    assert result["reviews"] == ["d17_tradeline_reconciliation_review"]
+    assert result["dti_tolerance_row"] and result["residual_tolerance_row"]
+    negative = _d17_review(active, request, {**calculation, "residual_income": "0"}, {"status": "not_provided"}, set())
+    assert "d17_independent_second_review" in negative["reviews"]
+    original_fact = source.fact
+
+    def penalty(entity, identity, attribute):
+        if (entity, identity, attribute) == ("credit_request", request, "prepayment_penalty_months"):
+            return 1, "test:penalty"
+        return original_fact(entity, identity, attribute)
+
+    monkeypatch.setattr(source, "fact", penalty)
+    assert (
+        "d17_prepayment_penalty_review"
+        in _d17_review(active, request, calculation, {"status": "not_provided"}, set())["reviews"]
+    )
+    original = suite_data.read_los_setting
+
+    def missing(conn, key, day, **kwargs):
+        return (
+            None if key == "reference.atr.native_dti_agreement_tolerance_points" else original(conn, key, day, **kwargs)
+        )
+
+    monkeypatch.setattr(suite_data, "read_los_setting", missing)
+    assert (
+        "d17_reconciliation_tolerance_unavailable"
+        in _d17_review(active, request, calculation, {"status": "not_provided"}, set())["reviews"]
+    )

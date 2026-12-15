@@ -185,6 +185,93 @@ def _supplemental_reconciliation(ctx, review, calculation, docs, *, by=None):
     }
 
 
+def _d17_review(ctx, request, calculation, reconciliation, docs):
+    """Expose policy and evidence gaps without replacing the signed ATR decision."""
+    if ctx.binding_status() == "legacy":
+        return {"status": "legacy", "reviews": []}
+    expected = {
+        "general_atr": "general ATR with verified cash flow and obligations",
+        "no_universal_cutoffs": "No universal hard DTI maximum or residual-income minimum for general ATR.",
+        "positive_residual_insufficient": "A positive residual alone is insufficient.",
+        "signed_ability_finding": "signed supported ability finding",
+        "subject_dwelling_excluded": "exclude subject dwelling as repayment asset",
+        "tradeline_reconciliation": "match each tradeline to inclusion payoff exclusion or review",
+        "nonpositive_residual_review": "second review for nonpositive residual or conflict",
+        "prepayment_penalty": "none in new examples",
+    }
+    rows = {}
+    for suffix, value in expected.items():
+        key = "lender.d17." + suffix
+        adoption = ctx.policy_adoption(key, unit="none", selector="event_date", value_type="text")
+        if adoption.status == "before_adoption":
+            rows[key] = None
+            continue
+        if adoption.status != "active" or adoption.selected is None or adoption.selected.value != value:
+            return {"status": "review_required", "reviews": ["d17_policy_unavailable"]}
+        rows[key] = {"row_id": adoption.selected.row_id, "bundle_id": adoption.bundle_id}
+    if all(row is None for row in rows.values()):
+        return {"status": "before_adoption", "reviews": []}
+    if any(row is None for row in rows.values()):
+        return {"status": "review_required", "reviews": ["d17_policy_inconsistent"]}
+    dti = ctx.setting(
+        "reference.atr.native_dti_agreement_tolerance_points",
+        unit="percentage_point",
+        selector="review_date",
+        value_type="decimal",
+    )
+    residual = ctx.setting(
+        "reference.atr.native_residual_agreement_tolerance_dollars",
+        unit="USD",
+        selector="review_date",
+        value_type="decimal",
+    )
+    reviews = []
+    policy_dti = ctx.policy_adoption(
+        "lender.d17.dti_tolerance", unit="percentage_point", selector="event_date", value_type="decimal"
+    )
+    policy_residual = ctx.policy_adoption(
+        "lender.d17.residual_tolerance", unit="USD", selector="event_date", value_type="decimal"
+    )
+    if (
+        dti is None
+        or residual is None
+        or policy_dti.status != "active"
+        or policy_residual.status != "active"
+        or policy_dti.selected is None
+        or policy_residual.selected is None
+        or dti.value != policy_dti.selected.value
+        or residual.value != policy_residual.selected.value
+    ):
+        reviews.append("d17_reconciliation_tolerance_unavailable")
+    debts = calculation.get("debt_components", [])
+    if not debts or any(
+        not isinstance(item, dict)
+        or not _nonempty(item.get("tradeline_id"))
+        or not _nonempty(item.get("credit_report_document_id"))
+        or item["credit_report_document_id"] not in docs
+        for item in debts
+    ):
+        reviews.append("d17_tradeline_reconciliation_review")
+    try:
+        residual_value = Decimal(str(calculation["residual_income"]))
+        if not residual_value.is_finite():
+            raise ValueError
+        if residual_value <= 0 or reconciliation.get("status") == "review_required":
+            reviews.append("d17_independent_second_review")
+    except (KeyError, TypeError, ValueError, InvalidOperation):
+        reviews.append("d17_residual_review")
+    penalty = ctx.fact("credit_request", request, "prepayment_penalty_months", default=None)
+    if type(penalty) is int and penalty > 0:
+        reviews.append("d17_prepayment_penalty_review")
+    return {
+        "status": "review_required" if reviews else "documented",
+        "reviews": reviews,
+        "policy_rows": rows,
+        "dti_tolerance_row": dti.row_id if dti else None,
+        "residual_tolerance_row": residual.row_id if residual else None,
+    }
+
+
 def _check_loan_basis(ctx, request, terms, basis):
     try:
         rate = Decimal(terms["rate"]) / 100
@@ -311,6 +398,7 @@ def record(rt, request, review, *, by):
         _check_loan_basis(ctx, request, normalized[request], calculation["payment_basis"])
         factors = _check_factors(ctx, request, review, calculation, docs)
         supplemental = _supplemental_reconciliation(ctx, review, calculation, docs, by=by)
+        d17 = _d17_review(ctx, request, calculation, supplemental, docs)
         qm = _qm_evidence(ctx, application, request, review, normalized[request], calculation, docs)
         evidence_documents = _review_documents(review, calculation, qm)
         if supplemental.get("document_id") in docs:
@@ -327,6 +415,7 @@ def record(rt, request, review, *, by):
             "dti": rt.store.get("credit_request", request, dti.ATTRIBUTE).value["evidence"],
             "factors": factors,
             "supplemental_reconciliation": supplemental,
+            "d17_review": d17,
             "qm": qm,
             "source_snapshot": atr_evidence_scope.snapshot(ctx, request),
         }
@@ -426,6 +515,7 @@ def preview(rt, request):
         "conclusion": fact.value["conclusion"] if fact else None,
         "conclusion_rationale": fact.value["rationale"] if fact else None,
         "reviewed_by": fact.collected_by if fact else None,
+        "d17_review": fact.value.get("d17_review") if fact else None,
     }
 
 
