@@ -261,13 +261,8 @@ def _d07_review(ctx: RuleContext, obligors: list[str], request_id: str) -> dict:
     inventory = ctx.verified_ybs_owner_inventory(request_id) if len(values) == len(_D07_POLICIES) else None
     candidate = None
     if inventory is not None:
-        subject, fact, owners, _, _, _ = inventory
-        flags = fact.value
-        if (
-            subject in obligors
-            and flags.get("complete") is True
-            and all(flags.get(key) is False for key in ("ambiguous_control", "overlap", "mixed_structure"))
-        ):
+        subject, owners = inventory
+        if subject in obligors:
             candidate = _d07_numeric_candidate(owners, values)
     if candidate is None:
         missing.extend(
@@ -288,7 +283,7 @@ def _d07_review(ctx: RuleContext, obligors: list[str], request_id: str) -> dict:
     }
 
 
-def _d07_numeric_candidate(owners: dict, values: dict) -> dict | None:
+def _d07_numeric_candidate(owners: list, values: dict) -> dict | None:
     """Calculate only a provisional routing candidate from verified direct owners."""
     try:
         limit = values["natural_person_limit"]
@@ -301,10 +296,9 @@ def _d07_numeric_candidate(owners: dict, values: dict) -> dict | None:
             or not (0 <= votes <= 100 and 0 <= material <= 100)
         ):
             return None
-        qualifying = [item for item in owners.values() if item[3] and item[2] * 100 >= material]
+        qualifying = [item for item in owners if item[2] and item[1] * 100 >= material]
         return {
-            "closely_held": sum(sorted((item[1] * 100 for item in owners.values()), reverse=True)[:limit], Decimal(0))
-            > votes,
+            "closely_held": sum(sorted((item[0] * 100 for item in owners), reverse=True)[:limit], Decimal(0)) > votes,
             "material_active_producer": bool(qualifying),
         }
     except (KeyError, TypeError, ValueError, ArithmeticError):

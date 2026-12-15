@@ -297,7 +297,13 @@ class DatabaseSource:
             result = verified_owner_inventory(rt, application, request_id, now)
             if result is None or result[4].value.astimezone(ZoneInfo("America/Chicago")).date() != as_of:
                 return None
-            return result
+            subject, fact, owners, _, _, _ = result
+            flags = fact.value
+            if flags.get("complete") is not True or any(
+                flags.get(key) is not False for key in ("ambiguous_control", "overlap", "mixed_structure")
+            ):
+                return None
+            return subject, [(owner[1], owner[2], owner[3]) for owner in owners.values()]
         except (sqlite3.Error, ValueError, TypeError, KeyError, AttributeError):
             return None
 

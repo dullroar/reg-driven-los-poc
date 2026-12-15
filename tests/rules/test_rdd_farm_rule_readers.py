@@ -391,22 +391,22 @@ def test_d07_numeric_boundaries_and_active_producer():
     thresholds = {"natural_person_limit": 5, "control_votes": Decimal("50"), "material_owner": Decimal("10")}
 
     def owner(votes, share, active=True):
-        return ("relation", Decimal(votes), Decimal(share), active)
+        return (Decimal(votes), Decimal(share), active)
 
-    assert not _d07_numeric_candidate({"a": owner("0.51", "0.0999")}, thresholds)["material_active_producer"]
-    assert _d07_numeric_candidate({"a": owner("0.5001", "0.10")}, thresholds)["closely_held"]
-    assert not _d07_numeric_candidate({"a": owner("0.50", "0.10")}, thresholds)["closely_held"]
-    assert not _d07_numeric_candidate({"a": owner("0.51", "0.10", False)}, thresholds)["material_active_producer"]
-    assert _d07_numeric_candidate({str(i): owner("0.2", "0.2") for i in range(5)}, thresholds)["closely_held"]
-    assert not _d07_numeric_candidate({str(i): owner("0.1", "0.1") for i in range(6)}, thresholds)["closely_held"]
+    assert not _d07_numeric_candidate([owner("0.51", "0.0999")], thresholds)["material_active_producer"]
+    assert _d07_numeric_candidate([owner("0.5001", "0.10")], thresholds)["closely_held"]
+    assert not _d07_numeric_candidate([owner("0.50", "0.10")], thresholds)["closely_held"]
+    assert not _d07_numeric_candidate([owner("0.51", "0.10", False)], thresholds)["material_active_producer"]
+    assert _d07_numeric_candidate([owner("0.2", "0.2") for i in range(5)], thresholds)["closely_held"]
+    assert not _d07_numeric_candidate([owner("0.1", "0.1") for i in range(6)], thresholds)["closely_held"]
 
 
 def test_d07_top_votes_independent_of_active_material_owner():
     from los.rules.ar14_ybs import _d07_numeric_candidate
 
     thresholds = {"natural_person_limit": 5, "control_votes": Decimal("50"), "material_owner": Decimal("10")}
-    owners = {str(i): ("r", Decimal("0.12"), Decimal("0.15"), False) for i in range(5)}
-    owners["active"] = ("r", Decimal("0.01"), Decimal("0.10"), True)
+    owners = [(Decimal("0.12"), Decimal("0.15"), False) for i in range(5)]
+    owners.append((Decimal("0.01"), Decimal("0.10"), True))
     result = _d07_numeric_candidate(owners, thresholds)
     assert result["closely_held"] and result["material_active_producer"]
 
