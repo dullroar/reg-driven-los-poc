@@ -5,6 +5,8 @@ depends_on: [08-farm-values, 09-consumer-values, 07i-flood-order, 07k-escrow-evi
 touches:
   - src/los/calendars.py
   - src/los/clock.py
+  - src/los/runtime.py
+  - src/los/db/loader.py
   - src/los/deadlines/**
   - src/los/retention.py
   - src/los/notices/**
@@ -80,4 +82,6 @@ Apply [07p-continuity-overlay](07p-continuity-overlay.md) and Section 5 of [regu
 - Reconcile any new delta groups from the policy steps by the same method. The existing mutation tests copy the live receipt and expect it to remain held. Keep their held, stale, forged, missing-test and unclassified-site cases in isolated receipts, and separately test the committed verified receipt. Run `python3 scripts/dev.py test tests/test_rdd_reader_deltas.py tests/test_suite_projection.py` in addition to the unchanged gate.
 - Wire any shared-workflow writers noted by `09b-notice-policy` and `09c-product-policy` (reduced decision/counteroffer clock, queued suppression, monitoring inquiry, fee/MLA callers).
 - Complete the shared D11 notice-reader migration for the dated benchmark and documented shorter-interval review. Preserve the actual borrower and servicer evidence checks. Review the separate D05 no-peer sign-off and D15 part-time approval evidence identified in the farm fragment.
+- Pass the matched release binding and date to the office-closure calendar at runtime construction. Migrate the role catalog at its reference loader. Keep the operation permission registry and actor-specific delegation checks in force.
+- Check an awarded HPML small-loan appraisal exemption against the checked annual amount at actual consummation in `workflow/gates/g05_g07.py`. Keep the independent executed principal and current evidence checks.
 - Complete the step so `python3 scripts/check_rdd_coverage.py --strict` and the full gate exit 0 without waiting for a new Foundation release.
