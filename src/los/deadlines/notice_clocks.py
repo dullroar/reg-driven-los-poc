@@ -13,6 +13,7 @@ from __future__ import annotations
 import calendar
 import hashlib
 import json
+import re
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -48,6 +49,7 @@ APPRAISAL_COPY_WAIT = 3
 COMMITTEE_NOTICE_DAYS = 15
 COMMITTEE_DECISION_DAYS = 30
 REGISTER_DAYS = 30
+REGISTER_CLOCK_REVIEW = "HMDA register dated clock needs review"
 WARNING_LEAD_PARAMETER = "deadline_warning_lead_days"
 WARNING_NOTE = "internal warning, not the legal deadline"
 NOTICE_CAP_RULES = ("DL-08", "DL-08 regime b", "DL-12")
@@ -560,12 +562,48 @@ def committee_decision_due(rt: Runtime, application_id: str, rule: DeadlineRule,
 @implements("DL-31")
 def register_row_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
     """30 CD after the end of the calendar quarter of the final action."""
+    from los.rdd_continuity import load_continuity_overlay
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import _CONTINUITY_DIGEST, _TRUSTED_CONTINUITY_ROOT, read_los_setting
+
     action = parse_day(trigger.payload.get("final_action_on"))
     if action is None:
         return None
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    count = REGISTER_DAYS
+    if source.binding_status() != "legacy":
+        if source.binding_status() != "matched":
+            return Computed(None, REGISTER_CLOCK_REVIEW)
+        key = "deadline.dl_31.row_26"
+        row = read_los_setting(rt.conn, key, action, unit="none", selector="event_date", value_type="object")
+        historical = False
+        if row is None:
+            try:
+                decisions = load_continuity_overlay(_TRUSTED_CONTINUITY_ROOT, expected_digest=_CONTINUITY_DIGEST)
+                first = min(date.fromisoformat(item["effective_start"]) for item in decisions if item["key"] == key)
+                if action < first:
+                    row = read_los_setting(rt.conn, key, first, unit="none", selector="event_date", value_type="object")
+                    historical = True
+            except (OSError, ValueError, KeyError):
+                return Computed(None, REGISTER_CLOCK_REVIEW)
+        if row is None or row.bundle_id != source.matched_release() or not isinstance(row.value, dict):
+            return Computed(None, REGISTER_CLOCK_REVIEW)
+        value = row.value
+        if (
+            value.get("native_id") != "DL-31"
+            or value.get("legal_event") != "end of calendar quarter of final action"
+            or value.get("condition")
+            != "Native final-action trigger must use the end of its quarter, not 30 days from action."
+        ):
+            return Computed(None, REGISTER_CLOCK_REVIEW)
+        clock = value.get("clock")
+        match = re.fullmatch(r"([1-9][0-9]*) calendar days", clock) if isinstance(clock, str) else None
+        if match is None:
+            return Computed(None, REGISTER_CLOCK_REVIEW)
+        count = REGISTER_DAYS if historical else int(match.group(1))
     month = (action.month - 1) // 3 * 3 + 3
     quarter_end = date(action.year, month, calendar.monthrange(action.year, month)[1])
-    return Computed(add_days(quarter_end, REGISTER_DAYS, CD, rt.calendars), "register row")
+    return Computed(add_days(quarter_end, count, CD, rt.calendars), "register row")
 
 
 @deadline("DL-32")

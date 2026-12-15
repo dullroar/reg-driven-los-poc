@@ -1218,7 +1218,7 @@ def _sync_one(
         if rule.spec_id in WITHDRAWABLE and rule.spec_id not in CLOSING_ONLY
         else None
     )
-    refresh = state_rule or rule.spec_id in _TRID_CLOCKS
+    refresh = state_rule or rule.spec_id in _TRID_CLOCKS or rule.spec_id == "DL-31"
     can_invalidate = rule.spec_id in ("DL-04", "DL-09", "DL-10") or rule.spec_id in ALL_COPIES_RULES
     if rule.spec_id == "DL-25" and existing is not None and existing["status"] == "met":
         oral_completion = any(
@@ -1243,9 +1243,11 @@ def _sync_one(
         can_invalidate = (oral_completion or invalid_current) and _consummation(rt, application_id) is None
     result = compute(rt, application_id, rule, trigger) if holds and (existing is None or refresh) else None
     due = old_due or (result.due_at if result is not None else parse_day(existing["due_at"]) if existing else None)
-    source_review = result is not None and result.note == TRID_CLOCK_REVIEW
-    if source_review and _consummation(rt, application_id) is None:
+    source_review = result is not None and result.note in (TRID_CLOCK_REVIEW, "HMDA register dated clock needs review")
+    if source_review and (rule.spec_id == "DL-31" or _consummation(rt, application_id) is None):
         can_invalidate = True
+    if source_review and rule.spec_id == "DL-31":
+        due = None
     withdrawn = closing_duty_ended(rt, application_id, rule.spec_id, state=file_lifecycle) or (
         withdrawal is not None
         and (stop is None or event_order(withdrawal) < event_order(stop))
@@ -1293,6 +1295,7 @@ def _sync_one(
         new = status
         if (
             status in ("open", "not_applicable")
+            or (status == "missed" and source_review and rule.spec_id == "DL-31")
             or (rule.spec_id == "DL-03" and status == "met" and list_short_wait)
             or (can_invalidate and status == "met")
             or (
@@ -1314,7 +1317,11 @@ def _sync_one(
                 "UPDATE deadline SET status = ?, satisfied_by_event_id = ? WHERE deadline_id = ?",
                 (new, evidence, existing["deadline_id"]),
             )
-        if refresh and result is not None and status in ("open", "not_applicable"):
+        if (
+            refresh
+            and result is not None
+            and (status in ("open", "not_applicable") or source_review and rule.spec_id == "DL-31")
+        ):
             due_at = due.isoformat() if due else None
             if due_at != existing["due_at"] or result.note != existing["note"]:
                 rt.conn.execute(
