@@ -1,7 +1,7 @@
 ---
 id: 08b-collateral-policy
 status: pending
-depends_on: [07c-originator, 07i-flood-order, 07p-continuity-overlay]
+depends_on: [07c-originator, 07i-flood-order, 07q-continuity-guidance]
 touches:
   - src/los/rules/base.py
   - src/los/rules/sources.py
