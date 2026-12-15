@@ -321,6 +321,20 @@ class DatabaseSource:
         except (sqlite3.Error, ValueError, TypeError, KeyError, AttributeError):
             return None
 
+    def flood_completion_date(self, request_id: str, building_id: str, form_id: str, as_of: date) -> date | None:
+        from types import SimpleNamespace
+
+        from los.services.flood_completion import current_completion_date
+
+        app = self.parent("credit_request", request_id, "application")
+        if app is None:
+            return None
+        rt = SimpleNamespace(conn=self.conn, store=self.facts, params=self.params, clock=self.params.clock)
+        try:
+            return current_completion_date(rt, app, request_id, building_id, form_id, as_of)
+        except (sqlite3.Error, ValueError, TypeError, KeyError, AttributeError):
+            return None
+
     def children(self, parent_entity: str, parent_id: str, child_entity: str) -> Sequence[str]:
         self._check(parent_entity)
         self._check(child_entity)

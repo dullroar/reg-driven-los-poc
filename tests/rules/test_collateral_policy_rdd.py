@@ -217,3 +217,21 @@ def test_d12_fresh_order_applies_only_after_verified_adoption(rt):
     assert after.outcome == "indeterminate"
     assert after.details["origination_proof"] == "review"
     assert any("flood_determination_origination_occurrence" in x for x in after.missing_facts)
+
+
+def test_large_flood_loan_does_not_need_origination_date_to_reject_small_loan_exemption(rt):
+    from los.rules.ar16_flood import _exemption
+    from los.rules.base import MissingFact
+
+    day = date(2027, 3, 1)
+    bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+    ctx = test_ar16.context(as_of=day)
+    ctx._source.binding_status = lambda: "matched"
+    ctx._source.matched_release = lambda: bundle
+    ctx._source.setting = lambda key, when, **args: read_los_setting(rt.conn, key, when, root=ROOT, **args)
+    ctx._source._facts[("credit_request", "CR1")].pop("flood_escrow_transaction_date", None)
+    ctx._source._facts[("credit_request", "CR1")]["note_amount"] = Decimal("5000.01")
+    assert _exemption(ctx, "C1", "CR1") == ""
+    ctx._source._facts[("credit_request", "CR1")]["note_amount"] = Decimal("5000.00")
+    with pytest.raises(MissingFact, match="flood_escrow_transaction_date"):
+        _exemption(ctx, "C1", "CR1")

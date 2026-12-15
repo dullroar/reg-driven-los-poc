@@ -153,15 +153,16 @@ def _exemption(ctx: RuleContext, collateral_id: str, credit_request_id: str) -> 
         term_limit = ctx.param("flood_small_loan_term_months")
     else:
         when = ctx.fact("credit_request", credit_request_id, "flood_escrow_transaction_date", default=None)
-        if type(when) is not date:
+        if when is not None and type(when) is not date:
             raise MissingFact("credit_request", credit_request_id, "flood_escrow_transaction_date")
+        selection_day = when if when is not None else ctx.as_of
         amount_limit = _release_setting(
             ctx,
             "fzd.small_loan.original_principal",
             unit="USD",
             selector="origination_date",
             value_type="decimal",
-            day=when,
+            day=selection_day,
         )
         term_limit = 12 * _release_setting(
             ctx,
@@ -169,9 +170,11 @@ def _exemption(ctx: RuleContext, collateral_id: str, credit_request_id: str) -> 
             unit="year",
             selector="origination_date",
             value_type="integer",
-            day=when,
+            day=selection_day,
         )
     if _loan_amount(ctx, credit_request_id) <= amount_limit:
+        if ctx.binding_status() != "legacy" and when is None:
+            raise MissingFact("credit_request", credit_request_id, "flood_escrow_transaction_date")
         term_months = ctx.fact("credit_request", credit_request_id, "term_months")
         if term_months <= term_limit:
             original = ctx.fact("credit_request", credit_request_id, "note_amount", default=None)
@@ -463,6 +466,21 @@ def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
         forms = _order_forms(ctx, request, collateral_link_id)
     except MissingFact:
         forms = None
+    if forms and not before_adoption:
+        completed = [ctx.flood_completion_date(request, building_id, form_id) for building_id, form_id in forms]
+        if all(type(day) is date for day in completed):
+            completed_adoption = ctx.policy_adoption(
+                "lender.d12.fresh_determination",
+                unit="none",
+                selector="event_date",
+                value_type="text",
+                as_of=max(completed),
+            )
+            before_adoption = (
+                completed_adoption.status == "before_adoption"
+                and ctx.binding_status() == "matched"
+                and completed_adoption.bundle_id == ctx.matched_release()
+            )
     proofs = []
     if forms:
         for building_id, form_id in forms:
@@ -602,7 +620,22 @@ def _flood_assessment(ctx: RuleContext, collateral_link_id: str) -> Result:
         )
     try:
         balance, balance_basis = _coverage_balance(ctx, request_id)
-        contents = contents_scope(ctx, request_id, buildings)
+        contents_unknown = False
+        try:
+            contents = contents_scope(ctx, request_id, buildings)
+        except MissingFact:
+            adoption = ctx.policy_adoption(
+                "lender.d12.fresh_determination", unit="none", selector="event_date", value_type="text"
+            )
+            if not (
+                ctx.fact("credit_request", request_id, "flood_contents_collateral", default=None) is None
+                and adoption.status == "before_adoption"
+                and ctx.binding_status() == "matched"
+                and adoption.bundle_id == ctx.matched_release()
+            ):
+                raise
+            contents = None
+            contents_unknown = True
     except MissingFact as missing:
         return Result(
             INDETERMINATE,
@@ -646,6 +679,8 @@ def _flood_assessment(ctx: RuleContext, collateral_link_id: str) -> Result:
     )
     if contents:
         details["contents"] = contents
+    elif contents_unknown:
+        details["contents_scope"] = "unknown"
     if escrow.missing:
         return Result(
             INDETERMINATE,

@@ -584,3 +584,73 @@ def record_seller_assurance(
             payload=payload,
             evidence=[document_id],
         )
+
+
+def current_completion_date(rt: Runtime, app: str, request: str, building: str, form: str, as_of: date) -> date | None:
+    """Return a current, scoped DL-26 completion date, without inferring an order."""
+    from los.deadlines.flood_duties import active_duties
+
+    zone_info = ZoneInfo(INSTITUTION_ZONE)
+    duties = [
+        d
+        for d in active_duties(rt, app)
+        if d.rule_id == "DL-26" and d.request_id == request and d.building_id == building
+    ]
+    if len(duties) != 1:
+        return None
+    matches = [
+        r
+        for r in deadlines_of(rt, app)
+        if r.cls == "M"
+        and r.deadline_rule_id == "DL-26"
+        and r.subject_id == request
+        and r.trigger_event_id == duties[0].trigger.event_id
+    ]
+    if len(matches) != 1:
+        return None
+    row = matches[0]
+    trigger = _trigger(rt, app, row)
+    if trigger is None:
+        return None
+    forms = _forms(rt, app, request, building, trigger.payload.get("epoch_event_id"))
+    for event in events_of(rt, app, "flood_determination_completed"):
+        payload = event.payload
+        if event.occurred_at.tzinfo is None or event.recorded_at.tzinfo is None:
+            continue
+        day = event.occurred_at.astimezone(zone_info).date()
+        if day > as_of or event.recorded_at.astimezone(zone_info).date() > as_of:
+            continue
+        if any(
+            payload.get(k) != v
+            for k, v in {
+                "deadline_id": row.deadline_id,
+                "trigger_event_id": row.trigger_event_id,
+                "credit_request_id": request,
+                "physical_building_id": building,
+                "flood_determination_id": form,
+            }.items()
+        ):
+            continue
+        for item in forms:
+            if item["flood_determination_id"] != form or event.evidence_document_ids != (item["evidence_document_id"],):
+                continue
+            if payload.get("evidence_document_id") == item["evidence_document_id"] and all(
+                payload.get(k) == item[k]
+                for k in ("sfhdf_fact_id", "zone_fact_id", "structure_fact_id", "document_type_fact_id")
+            ):
+                determination = rt.store.get("flood_determination", form, "determination_date")
+                sfhdf = rt.store.get("flood_determination", form, "sfhdf_document_id")
+                zone = rt.store.get("flood_determination", form, "in_sfha")
+                if determination is None or type(determination.value) is not date:
+                    continue
+                try:
+                    stamps = [datetime.fromisoformat(fact.collected_at) for fact in (determination, sfhdf, zone)]
+                    if any(stamp.tzinfo is None for stamp in stamps):
+                        continue
+                    observed = max(stamp.astimezone(zone_info).date() for stamp in stamps)
+                    act_day = max(determination.value, observed)
+                    if act_day <= as_of:
+                        return act_day
+                except (AttributeError, TypeError, ValueError):
+                    continue
+    return None

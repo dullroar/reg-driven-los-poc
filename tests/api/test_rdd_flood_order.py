@@ -241,7 +241,7 @@ def test_real_order_reaches_ar16_but_unavailable_legal_source_stays_held(api, tm
     from los.operations import open_session
     from los.rules.base import RuleContext, evaluate
     from los.rules.sources import DatabaseSource
-    from los.suite_data import _canonical, _sha, read_los_setting
+    from los.suite_data import _canonical, _sha, read_los_policy_adoption, read_los_setting
 
     later = NOW + timedelta(days=2, minutes=5)
     assert api.post("/clock", {"now": later.isoformat()}, "u-admin").status_code == 200
@@ -279,8 +279,14 @@ def test_real_order_reaches_ar16_but_unavailable_legal_source_stays_held(api, tm
     event_id = post(api, f"{APP}/flood-order-evidence", order)["event_id"]
     with open_session(api.db) as rt:
         before = rt.conn.total_changes
-        ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), rt.clock.today())
-        result = evaluate("AR-16", ctx, "s01-cl-1")
+        source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+        verified = evaluate("AR-16", RuleContext(source, rt.clock.today()), "s01-cl-1")
+        assert verified.outcome == "not_in_sfha" and verified.details["origination_proof"] == "recorded"
+        read_setting = source.setting
+        source.setting = lambda key, day, **kw: (
+            None if key == "fzd.coverage_minimum" else read_setting(key, day, **kw)
+        )
+        result = evaluate("AR-16", RuleContext(source, rt.clock.today()), "s01-cl-1")
         assert result.outcome == "indeterminate" and result.details["origination_proof"] == "recorded"
         assert result.details["flood_order_evidence"][0]["event_id"] == event_id
         assert "setting:fzd.coverage_minimum:verified_dated_row" in result.missing_facts
@@ -321,6 +327,9 @@ def test_real_order_reaches_ar16_but_unavailable_legal_source_stays_held(api, tm
         try:
             source = DatabaseSource(rt.conn, rt.catalog, rt.params)
             source.setting = lambda key, day, **kw: read_los_setting(rt.conn, key, day, root=tmp_path, **kw)
+            source.policy_adoption = lambda key, day, **kw: read_los_policy_adoption(
+                rt.conn, key, day, root=tmp_path, **kw
+            )
             source.binding_status = lambda: "matched"
             source.matched_release = lambda: bundle
             ctx = RuleContext(source, date(2027, 3, 3))
