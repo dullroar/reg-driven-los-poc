@@ -12,6 +12,7 @@ from typing import Any, Literal
 from los.calc.eir import allocate
 from los.db.connection import transaction
 from los.errors import FactError
+from los.rules.sources import DatabaseSource
 from los.runtime import Runtime
 from los.types import new_id
 
@@ -55,6 +56,23 @@ def _amount(value: Any) -> Decimal:
         return amount.quantize(Decimal("0.01"))
     except (InvalidOperation, ValueError):
         raise FactError("Cost amounts must be nonnegative whole cents.") from None
+
+
+def _allocation_policy(rt: Runtime) -> tuple[Any, int] | None:
+    day = rt.clock.today()
+    policy = rt.params.get("eir_allocation_method", day)
+    if policy is None:
+        return None
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    binding = source.binding_status()
+    if binding == "legacy":
+        return policy
+    if binding != "matched":
+        return None
+    released = source.setting(
+        "policy.native.eir_allocation_method", day, unit="none", selector="effective_date", value_type="text"
+    )
+    return policy if released is not None and released.value == policy[0] else None
 
 
 def _principal(rt: Runtime, request_id: str):
@@ -127,7 +145,7 @@ def _record_group(
     borrower_versions = _borrower_versions(rt, application_id, borrower_party_id)
     if borrower_versions is None:
         raise FactError("Select an applicant who signs the note for this application.")
-    policy = rt.params.get("eir_allocation_method", rt.clock.today())
+    policy = _allocation_policy(rt)
     if policy is None or policy[0] != "pro_rata_by_principal":
         raise FactError("The current EIR allocation policy is unavailable or unsupported.")
     normalized = []
@@ -313,7 +331,7 @@ def group_cost_shares(rt: Runtime, credit_request_id: str) -> GroupShares:
             return GroupShares(
                 "review", reason="The recorded borrower no longer signs for this application.", group_id=group_id
             )
-        policy = rt.params.get("eir_allocation_method", rt.clock.today())
+        policy = _allocation_policy(rt)
         if policy is None or policy[0] != snapshot["policy_method"] or policy[1] != row["policy_version_id"]:
             return GroupShares("review", reason="Allocation policy changed; recertify the group.", group_id=group_id)
         try:

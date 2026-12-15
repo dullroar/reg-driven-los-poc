@@ -30,7 +30,7 @@ from los.errors import ControlError, FactError, RestrictedError, WorkflowError
 from los.facts import Fact
 from los.reports import hmda_fig_property_values, hmda_fig_rows, hmda_fig_term_values, hmda_transmittal
 from los.reports.hmda_fig_format import render_guide
-from los.reports.hmda_fig_layout import Guide, load_guide
+from los.reports.hmda_fig_layout import Guide, load_scoped_guide, supported_year
 from los.reports.hmda_fig_monitoring import WITHHELD as WITHHELD
 from los.reports.hmda_fig_validation import validate_fig
 from los.reports.hmda_register_evidence import Evidence
@@ -834,7 +834,7 @@ def deferred_reasons(path: Path | None = None) -> dict[str, str]:
 @implements("080")
 def lar_text(rt: Runtime, year: str, rows: list[dict[str, Any]], *, withheld: bool) -> tuple[str, list[dict]]:
     """Return draft FIG text and field gaps without guessing another year's layout."""
-    guide = load_guide(rt.reference_dir, year)
+    guide = load_scoped_guide(rt, year)
     return _render(rt, guide, rows, withheld=withheld)
 
 
@@ -893,7 +893,7 @@ def lar_file(rt: Runtime, year: str, *, by: str, user_roles: Iterable[str], draf
         source = apply_cost_fields(rt, row, date(int(year), 12, 31), disclosure_not_required=disclosure_not_required)
         if source:
             cost_field_sources.append({"credit_request_id": row["credit_request_id"], **source})
-    guide = load_guide(rt.reference_dir, year)
+    guide = load_scoped_guide(rt, year)
     content, gaps = _render(rt, guide, rows, withheld=not allowed)
     # The configured transmittal LEI is not independent filing registration evidence.
     # The Farm Credit demonstration has no independently established exemption election.
@@ -906,7 +906,13 @@ def lar_file(rt: Runtime, year: str, *, by: str, user_roles: Iterable[str], draf
     rejected = bool(gaps or validation["findings"])
     is_draft = bool(draft or open_quarters or not allowed or not guide or pending or rejected)
     review = (
-        "unsupported_year" if not guide else "edits_pending" if pending else "checks_failed" if rejected else "checked"
+        ("source_unavailable" if supported_year(year) else "unsupported_year")
+        if not guide
+        else "edits_pending"
+        if pending
+        else "checks_failed"
+        if rejected
+        else "checked"
     )
     return {
         "year": year,

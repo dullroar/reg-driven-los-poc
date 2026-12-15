@@ -76,6 +76,12 @@ class DatabaseSource:
 
         return read_los_setting(self.conn, key, as_of, unit=unit, selector=selector, value_type=value_type)
 
+    def policy_adoption(self, key: str, as_of: date, *, unit: str, selector: str, value_type: str):
+        """Return a checked adoption state for one LOS lender-policy schedule."""
+        from los.suite_data import read_los_policy_adoption
+
+        return read_los_policy_adoption(self.conn, key, as_of, unit=unit, selector=selector, value_type=value_type)
+
     def national_baseline_status(self, name: str, rate_date: date, read: dict) -> str:
         """Compare the selected annual row and source with the bound release."""
         from los.params import release_evidence
@@ -276,6 +282,58 @@ class DatabaseSource:
             except (ValueError, TypeError, AttributeError):
                 continue
         return False
+
+    def flood_order_evidence(self, request_id: str, building_id: str, form_id: str, as_of: date) -> dict | None:
+        """Use the completion service's read-only verifier for this request and building."""
+        from types import SimpleNamespace
+
+        from los.deadlines.flood_duties import active_duties
+        from los.services.flood_completion import current_order_evidence
+
+        if type(as_of) is not date or not all(isinstance(x, str) and x for x in (request_id, building_id, form_id)):
+            return None
+        app = self.parent("credit_request", request_id, "application")
+        if app is None:
+            return None
+        rt = SimpleNamespace(conn=self.conn, store=self.facts, params=self.params, clock=self.params.clock)
+        try:
+            duties = [
+                d
+                for d in active_duties(rt, app)
+                if d.rule_id == "DL-26" and d.request_id == request_id and d.building_id == building_id
+            ]
+            if len(duties) != 1:
+                return None
+            rows = self.conn.execute(
+                "SELECT deadline_id FROM deadline WHERE application_id=? AND class='M' "
+                "AND deadline_rule_id='DL-26' AND trigger_event_id=? AND subject_id=?",
+                (app, duties[0].trigger.event_id, request_id),
+            ).fetchall()
+            if len(rows) != 1:
+                return None
+            evidence = current_order_evidence(rt, app, rows[0]["deadline_id"])
+            if not evidence or evidence["flood_determination_id"] != form_id:
+                return None
+            recorded = datetime.fromisoformat(evidence["recorded_at"])
+            if recorded.tzinfo is None or recorded.astimezone(ZoneInfo("America/Chicago")).date() > as_of:
+                return None
+            return evidence
+        except (sqlite3.Error, ValueError, TypeError, KeyError, AttributeError):
+            return None
+
+    def flood_completion_date(self, request_id: str, building_id: str, form_id: str, as_of: date) -> date | None:
+        from types import SimpleNamespace
+
+        from los.services.flood_completion import current_completion_date
+
+        app = self.parent("credit_request", request_id, "application")
+        if app is None:
+            return None
+        rt = SimpleNamespace(conn=self.conn, store=self.facts, params=self.params, clock=self.params.clock)
+        try:
+            return current_completion_date(rt, app, request_id, building_id, form_id, as_of)
+        except (sqlite3.Error, ValueError, TypeError, KeyError, AttributeError):
+            return None
 
     def children(self, parent_entity: str, parent_id: str, child_entity: str) -> Sequence[str]:
         self._check(parent_entity)

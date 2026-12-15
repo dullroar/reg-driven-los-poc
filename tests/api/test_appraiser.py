@@ -5,6 +5,7 @@ import json
 import pytest
 
 import los.services.valuation  # noqa: F401 - registers the loaders before the fixture loads the data
+from los.db.connection import connect
 
 OFFICER = "u-officer"
 APPRAISER = "u-appraiser"
@@ -65,6 +66,56 @@ def test_the_appraiser_completes_an_appraisal_and_cannot_read_the_credit_request
     ):
         refused = api.get(path, APPRAISER)
         assert (refused.status_code, refused.json()["error"]["code"]) == (403, "role"), path
+
+
+@pytest.mark.operation("valuations.complete")
+def test_completion_links_only_a_scoped_sourced_report_and_preserves_default(api):
+    valuation_id = order(api)
+    path = f"/valuations/{valuation_id}/complete"
+    other_app = api.post("/applications", {"channel": "in_person"}, OFFICER).json()["application_id"]
+
+    def report(app, hashed):
+        response = api.post(
+            "/documents",
+            {"document_type": "appraisal_report", "source": "Synthetic report", "application_id": app},
+            OFFICER,
+        )
+        assert response.status_code == 200, response.text
+        doc = response.json()["document_id"]
+        if hashed:
+            response = api.post(
+                f"/entities/document/{doc}/facts",
+                {"values": {"hash": "sha256:" + "a" * 64}, "source": "staff_observed"},
+                OFFICER,
+            )
+            assert response.status_code == 200, response.text
+        return doc
+
+    wrong_app = report(other_app, True)
+    missing_hash = report("s01-app-1", False)
+    valid = report("s01-app-1", True)
+    for doc in (wrong_app, missing_hash):
+        response = api.post(path, {"facts": RESULT, "document_id": doc}, APPRAISER)
+        assert (response.status_code, response.json()["error"]["code"]) == (422, "invalid_fact"), response.text
+    assert api.post(path, {"facts": RESULT, "document_id": valid}, "u-uw1").status_code == 403
+    response = api.post(path, {"facts": RESULT, "document_id": valid}, APPRAISER)
+    assert response.status_code == 200, response.text
+
+    default_id = order(api)
+    response = api.post(f"/valuations/{default_id}/complete", {"facts": RESULT}, APPRAISER)
+    assert response.status_code == 200, response.text
+    conn = connect(api.db)
+    try:
+        linked = conn.execute("SELECT * FROM valuation_version WHERE valuation_id=?", (valuation_id,)).fetchone()
+        default = conn.execute("SELECT * FROM valuation_version WHERE valuation_id=?", (default_id,)).fetchone()
+        assert linked["document_id"] == valid and json.loads(linked["document_versions_json"])["hash"]
+        event = conn.execute(
+            "SELECT evidence_document_ids FROM event WHERE event_id=?", (linked["event_id"],)
+        ).fetchone()
+        assert json.loads(event[0]) == [valid]
+        assert default["document_id"] is None and json.loads(default["document_versions_json"]) == {}
+    finally:
+        conn.close()
 
 
 @pytest.mark.operation("valuations.mine", "valuations.desk_item")

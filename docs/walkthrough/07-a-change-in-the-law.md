@@ -30,20 +30,23 @@ The same file holds the institution choices. They have the mark `P` and a decisi
 
 ### 2. The rule reads the parameter by name (AR-05, §5)
 
-The rule AR-05 does not hold the number. It asks the rule context for the parameter by its name, with `ctx.param("name")`. The conforming limit comes from an annual table. Its name holds the year of the rate set date, so a new year needs a new table row, not a code change.
+The rule AR-05 does not hold the number. It asks the rule context for the parameter by its name, with `ctx.param("name")`. The conforming limit comes from an annual table. Its name holds the year of the rate set date. The reader checks the selected date and the verified release; missing support holds the result.
 
 Source: `src/los/rules/ar05_hpml.py`
 
 ```python
-def _threshold(ctx: RuleContext, credit_request_id: str, first_lien: bool, rate_set_date: date) -> tuple[Decimal, str]:
+def _threshold(
+    ctx: RuleContext, credit_request_id: str, first_lien: bool, rate_set_date: date, collateral_id: str, pricing_id: str
+) -> tuple[Decimal, str]:
     """Return the spread threshold of 12 CFR 1026.35(a)(1) and a short name of the lien kind."""
     if not first_lien:
         return ctx.param("hpml_spread_subordinate"), "subordinate lien"
     year = rate_set_date.year
-    limit = ctx.param(f"conforming_limit.{year}.baseline_1_unit")  # check_rule_reads: ignore (annual table)
-    if _loan_amount(ctx, credit_request_id) > limit:
-        return ctx.param("hpml_spread_first_lien_jumbo"), "first lien jumbo"
-    return ctx.param("hpml_spread_first_lien_conforming"), "first lien conforming"
+    name = f"conforming_limit.{year}.baseline_1_unit"
+    limit = ctx.param(name, as_of=rate_set_date)  # check_rule_reads: ignore (annual table)
+    if ctx.national_baseline_status(name, rate_set_date) == "review":
+        raise MissingFact("parameter", name, "verified_release")
+    amount = _loan_amount(ctx, credit_request_id)
 ```
 
 Because the rule has no number in it, a new spread value does not change this function. The tests of the rule logic also stay valid.

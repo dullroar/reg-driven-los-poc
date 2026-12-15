@@ -1,7 +1,7 @@
 ---
 id: 09b-notice-policy
 status: pending
-depends_on: [07c-originator, 07f-setting-binding]
+depends_on: [07c-originator, 07f-setting-binding, 07p-continuity-overlay]
 touches:
   - src/los/rules/ar01_primary_purpose.py
   - src/los/rules/ar02_dwelling_flags.py
@@ -44,6 +44,17 @@ assertions or approve a missing setting.
 
 ## Resume notes
 
-The Reg B regime uses matched dated source rows for the completed-application and counteroffer periods and the business revenue threshold. The separate adverse-action period and all selected row, bundle, selector, unit and window provenance remain visible. Without an applicable legal row the rule holds its clock while retaining the independent written-reasons floor. A bound 2026 source and synthetic changed releases are tested. The 2027 D03 policy rows are shown separately and do not establish the unavailable 2027 legal clock.
+The isolated worker checkpoint is `2efce3b` on
+`step/rdd-origination/09b-notice-policy`. It checks supported
+dated Regulation B rows, D03 policy, historical callers and
+per-consumer proposed score notices. It preserves review for
+unproved actual delivery and legal timing.
 
-AR-18 keeps existing per-consumer notice routes available as proposals and exposes policy selection, unproved delivery and missing legal timing. Its existing outcome is also an operational route enum, so later consumers must not treat that enum alone as proof of a legal exception. Existing monitoring role protections and per-applicant refusal are tested without placing responses in the result. The original acceptance remains open for D03 decision and deadline writers, D04 queued cancellation and separate receipt/effect, and D23 written inquiry source and lawful marital inquiry evidence. D18 FCRA legal timing and VMI dwelling rows are Compliance-only snapshots; no 2027 LOS legal source is claimed. Step 10 owns the shared workflow, consent and calendar writers. The local exact gate passed 198 tests; the lead must run the exact host gate and both protected HTTP score notice and score-basis suites before promotion.
+## Resolution directives (2026-12-15)
+
+Unblocked by [07p-continuity-overlay](07p-continuity-overlay.md) and [regulatory-decisions.md](../reference/regulatory-decisions.md) Sections 1, 3, and 4.5:
+
+- Read `ecoa.*` (`12 CFR §§ 1002.9, 1002.14`), `vmi.dwelling.maximum_units` (`12 CFR § 1002.13`), `fcra.*` (`15 U.S.C. §§ 1681b, 1681m`, `12 CFR §§ 1022.70–1022.75`), `trid.*` (`12 CFR §§ 1026.19, 1026.2(a)(6)`), and `hmda.*` (`12 CFR Part 1003`) through `src/los/suite_data.py` with the continuity overlay (`ongoing`).
+- Apply the harmonized Regulation B business-day calendar per Section 4.5 (`authority_class: regulatory_alignment_policy`, aligned with `12 CFR § 1026.2(a)(6)` / `§ 1024.2`): creditor-open business days (D19 / OI-04) for `§ 1002.14(a)(2)` valuation notice after application, and specific business days (excluding Sundays and federal holidays) for `§ 1002.14(a)(1)` pre-consummation valuation delivery/waiver.
+- Apply `policy.native.ecoa_agency_name_address` (official FCA McLean address) and `policy.native.credit_bureau_*` / `hmda_*` demo-profile settings (`demo_identity: true`). Note any remaining shared-workflow writer changes for `10-controls` without blocking this policy step.
+- Reconcile from checkpoint `2efce3b` or current branch, run the exact gate, and mark this step done when green.

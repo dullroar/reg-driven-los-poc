@@ -55,4 +55,11 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The reader, walkthrough, executive and context checks passed. A clean
+local export installed its locked dependencies from the offline cache
+and prepared a synthetic database. The repository index links the
+[setup guide](../../../GETTING_STARTED.md), the executive artifacts and
+the released directory. Existing protected reader tests still expect
+setup commands in README and source references under the active plan
+path. The commands remain reachable in both guides, and the plan
+remains active.

@@ -1,7 +1,7 @@
 ---
 id: 09a-mortgage-policy
-status: blocked
-depends_on: [07c-originator, 07f-setting-binding]
+status: pending
+depends_on: [07c-originator, 07f-setting-binding, 07q-continuity-guidance]
 touches:
   - src/los/rules/ar05_hpml.py
   - src/los/rules/ar22_ability_to_repay.py
@@ -50,5 +50,11 @@ source. A positive D09 exception needs an actual dated independent
 review and scoped document evidence plus an authorized writer.
 D17 also needs independent reconciliation inputs and the supporting act.
 
-Preserve the exact gate and checkpoint. Resume the missing input,
-authority and positive active results before family acceptance.
+## Resolution directives (2026-12-15)
+
+Unblocked by [07p-continuity-overlay](07p-continuity-overlay.md) and [regulatory-decisions.md](../reference/regulatory-decisions.md) Sections 1, 2, 3, and 4.4:
+
+- Read `hpml.rate_spread_thresholds`, `hpml.resale_appraisal_conditions`, `atr.repayment.income_assets_evidence`, `atr.qm.portfolio.maximum_term_months` (`360`), `atr.qm.small_creditor.transfer_count` (`2000`), and `atr.qm.small_creditor.higher_priced_spread` (`3.5%`) through `src/los/suite_data.py` with the continuity overlay (`ongoing`).
+- Read cross-consumer 2027 published `atr.qm.annual_amounts` (`91 FR 80837`: `$143,215 / $85,929 / $28,643 / $17,902`), `atr.qm.points_fees_tiers` (`$4,296 / $1,432`), `atr.qm.rate_spread_tiers`, `hpml.appraisal.small_loan_exemption` (`$35,500`), `hpml.fhfa.national_one_unit` (`$855,400`), and `atr.qm.small_creditor.asset_threshold` (`$2,785,000,000` for pre-`2027-04-01` apps per Comment 35(b)(2)(iii)-1.iii.E; `$2,885,000,000` BLS CPI-W +3.6% extrapolation for general 2027) from the continuity overlay.
+- Apply `policy.native.hpml_small_creditor_escrow_exempt = false` (`2027-01-01..ongoing`, preserving 2026 historical OI-02 fixtures), D17 ongoing reconciliation tolerances (`0.05` pp DTI, `$0.50` residual), and the explicitly labeled Section 2 synthetic APOR schedule for March 2027 demo fixtures (retaining holds for missing/unverified APOR inputs).
+- Reconcile from checkpoint `f5ad337` or current branch, run the exact gate, and mark this step done when green.

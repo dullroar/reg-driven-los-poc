@@ -10,6 +10,7 @@ from los.operations.registry import Call, NotFound, operation
 from los.originator_evidence import strict_date, valid_identifier
 from los.services.intake import create_row
 from los.spec import implements
+from los.suite_data import read_los_policy_adoption
 from los.types import new_id
 
 
@@ -20,6 +21,23 @@ def _scope(call):
     if not row or row["application_id"] != call.path["application_id"]:
         raise NotFound("There is no credit request for this application.")
     return call.path["credit_request_id"]
+
+
+def _locked_correction_policy(rt):
+    """Select the policy for this correction act; preserve verified pre-adoption behavior."""
+    state = read_los_policy_adoption(
+        rt.conn,
+        "lender.d14.locked_amendment",
+        rt.clock.today(),
+        unit="none",
+        selector="event_date",
+        value_type="text",
+    )
+    return state.status == "before_adoption" or (
+        state.status == "active"
+        and state.selected is not None
+        and state.selected.value == "retain locked original and linked amendment proposal"
+    )
 
 
 def _basis(value, *, profile=False):
@@ -288,6 +306,8 @@ def correct(call: Call) -> dict:
                 raise WorkflowError("The evidence versions do not match the original correction.")
             result = {"correction_id": previous["correction_id"], "disposition": previous["disposition"]}
         else:
+            if hmda.is_locked(call.rt, quarter) and not _locked_correction_policy(call.rt):
+                raise WorkflowError("The dated locked-amendment policy is unavailable or needs review.")
             stored = conn.execute(
                 'SELECT r."row", l.sources FROM hmda_register_row r JOIN hmda_register_lineage l '
                 "USING (credit_request_id,quarter) WHERE r.credit_request_id=? AND r.application_id=? AND r.quarter=?",

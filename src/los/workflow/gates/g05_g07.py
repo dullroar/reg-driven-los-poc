@@ -407,11 +407,21 @@ def _flood_coverage_blockers(rt: Runtime, request_id: str, day: date, gate_id: s
             cap = _flood_money(building.get("cap")) if status == DESIGNATED else None
             if status == DESIGNATED and (cap is None or cap <= 0):
                 return blocked("a designated building has no insurable limit.")
+            category = building.get("nfip_limit_key")
             existing = buildings.get(building_id)
-            if existing and (existing["status"], existing["cap"]) != (status, cap):
+            if existing and (existing["status"], existing["cap"], existing["nfip_limit_key"]) != (
+                status,
+                cap,
+                category,
+            ):
                 return blocked("the same building has conflicting determinations.")
             if existing is None:
-                existing = buildings[building_id] = {"status": status, "cap": cap, "collaterals": set()}
+                existing = buildings[building_id] = {
+                    "status": status,
+                    "cap": cap,
+                    "nfip_limit_key": category,
+                    "collaterals": set(),
+                }
             collateral = building.get("collateral_id")
             if collateral not in collateral_by_link.values():
                 return blocked("a building is not linked to this credit request.")
@@ -435,7 +445,10 @@ def _flood_coverage_blockers(rt: Runtime, request_id: str, day: date, gate_id: s
     from los.rules.sources import DatabaseSource
 
     ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), day)
-    scope_buildings = [{"building_id": key, "status": value["status"]} for key, value in buildings.items()]
+    scope_buildings = [
+        {"building_id": key, "status": value["status"], "nfip_limit_key": value["nfip_limit_key"]}
+        for key, value in buildings.items()
+    ]
     try:
         contents = contents_scope(ctx, request_id, scope_buildings)
     except MissingFact:

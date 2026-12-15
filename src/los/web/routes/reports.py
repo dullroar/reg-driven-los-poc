@@ -589,6 +589,13 @@ async def hmda_file(request: Request, year: str, user: UserDep, draft: str = "")
         return _choose_page(
             request, user, error={"message": "No supported filing guide is available for this year."}, status_code=409
         )
+    if outcome.data["filing_review"] == "source_unavailable":
+        return _choose_page(
+            request,
+            user,
+            error={"message": "The filing guide source needs review before this file can be made."},
+            status_code=409,
+        )
     return Response(
         outcome.data["content"].encode("utf-8"),
         media_type="text/plain; charset=utf-8",

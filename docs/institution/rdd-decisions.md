@@ -8,7 +8,7 @@ legal conclusion. Counsel must confirm material legal readings before real use.
 The released `lender.*` records supply the atomic values and selectors; native
 reader migration remains held until each owning step proves it. Fixtures below
 are required future tests, not claims of executed tests.
-The [decision record](../../plans/rdd-origination/reference/lender-decisions.md)
+The [released decision record](../../suite_data/docs/lender.md)
 gives each choice and its source. The verified offline release stores its
 dated rows in [the LOS projection](../../suite_data/projections/los.json).
 

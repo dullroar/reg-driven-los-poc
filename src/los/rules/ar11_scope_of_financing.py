@@ -68,8 +68,12 @@ FOUR_PLACES = Decimal("0.0001")
 @rule("AR-11", subject="application", depends_on=("AR-10",), version="2", outcomes=OUTCOMES)
 @implements("AR-11", "085", "086", "087")
 def scope_of_financing(ctx: RuleContext, application_id: str) -> Result:
+    if ctx.binding_status() == "review":
+        raise MissingFact("setting", "binding", "matched_release")
     eligibility = ctx.outcome("AR-10", application_id)
     if eligibility.outcome == INDETERMINATE:
+        if ctx.binding_status() == "matched":
+            return _d15_request_screen(ctx, application_id)
         return Result(
             INDETERMINATE,
             details=_details(),
@@ -101,6 +105,10 @@ def scope_of_financing(ctx: RuleContext, application_id: str) -> Result:
             missing_facts=(f"determination:AR-10:{application_id}",),
         )
 
+    binding = ctx.binding_status()
+    if binding == "review":
+        raise MissingFact("setting", "binding", "matched_release")
+
     # An absent or Unknown attestation raises MissingFact: no credit until the underwriter attests.
     if ctx.fact("application", application_id, "speculation_attestation") == "N":
         return Result(
@@ -129,9 +137,16 @@ def scope_of_financing(ctx: RuleContext, application_id: str) -> Result:
     )
     if outside:
         rationale += " Allocations outside the scope: " + ", ".join(f"{pid} ({use})" for pid, use in outside) + "."
+    details = _details(permitted, [pid for pid, _ in outside], share)
+    if binding == "matched":
+        try:
+            screen = _d15_request_screen(ctx, application_id)
+            details["d15_review"] = {**screen.details, "missing_facts": list(screen.missing_facts)}
+        except MissingFact as error:
+            details["d15_review"] = {"status": "review_required", "missing_facts": [error.reference]}
     return Result(
         posture,
-        details=_details(permitted, [pid for pid, _ in outside], share),
+        details=details,
         rationale=rationale,
         cites=(FARMER_CITE,),
     )
@@ -150,6 +165,14 @@ def _details(
 
 def _rural_home_cap(ctx: RuleContext, application_id: str) -> Result:
     """Check the 15 percent portfolio cap of rural home loans (12 CFR 613.3030(d)(2))."""
+    if ctx.binding_status() == "matched":
+        key = "elig.rural_home.direct_lender_portfolio_cap"
+        row = ctx.setting(key, unit="percent", selector="event_date", value_type="decimal")
+        if row is None:
+            raise MissingFact("setting", key, "verified_dated_row")
+        rural_review = "review_required"
+    else:
+        rural_review = None
     new_amount = Decimal(0)
     for credit_request_id in ctx.children("application", application_id, "credit_request"):
         new_amount += _loan_amount(ctx, credit_request_id)
@@ -163,6 +186,8 @@ def _rural_home_cap(ctx: RuleContext, application_id: str) -> Result:
     total = existing + new_amount
     used_pct = (total * HUNDRED / base).quantize(FOUR_PLACES)
     details = _details(cap_used=str(used_pct))
+    if rural_review:
+        details["dated_rural_portfolio_reconciliation"] = rural_review
     # Compare by multiplication so that a division does not round the boundary.
     if total * HUNDRED > cap_pct * base:
         return Result(
@@ -256,3 +281,57 @@ def _agricultural_income_share(ctx: RuleContext, party_id: str) -> str:
     if total <= 0:
         return ""
     return str((agricultural / total).quantize(FOUR_PLACES))
+
+
+def _d15_request_screen(ctx: RuleContext, application_id: str) -> Result:
+    """Report an internal proceeds screen without asserting the separate legal eligibility."""
+    key = "lender.d15.request_proceeds_screen"
+    row = ctx.setting(key, unit="none", selector="event_date", value_type="text")
+    if row is None or row.value != "more than 50 percent agricultural request allocated proceeds":
+        raise MissingFact("setting", key, "supported_dated_row")
+    requests = ctx.children("application", application_id, "credit_request")
+    if len(requests) != 1:
+        raise MissingFact("application", application_id, "single_request_for_d15_screen")
+    request = requests[0]
+    allocations = ctx.children("credit_request", request, "purpose_allocation")
+    if not allocations:
+        raise MissingFact("credit_request", request, "purpose_allocation")
+    total, agricultural = Decimal(0), Decimal(0)
+    for allocation in allocations:
+        amount = ctx.fact("purpose_allocation", allocation, "amount")
+        purpose = ctx.fact("purpose_allocation", allocation, "purpose_class")
+        if (
+            not isinstance(amount, Decimal)
+            or amount < 0
+            or purpose not in ("agricultural", "business_commercial", "personal_family_household")
+        ):
+            raise MissingFact("purpose_allocation", allocation, "documented_amount_and_class")
+        total += amount
+        if purpose == "agricultural":
+            agricultural += amount
+    requested = ctx.fact("credit_request", request, "requested_amount")
+    if not isinstance(requested, Decimal) or total <= 0 or total != requested:
+        raise MissingFact("credit_request", request, "reconciled_allocation_amount")
+    evidence = {
+        k: getattr(row, k)
+        for k in ("bundle_id", "key", "row_id", "source", "as_of", "start", "end", "unit", "selector")
+    }
+    return Result(
+        INDETERMINATE,
+        details={
+            "d15_request_agricultural": str(agricultural),
+            "d15_request_total": str(total),
+            "d15_request_screen": "above_half" if agricultural * 2 > total else "review",
+            "d15_aggregate_credit": "unavailable",
+            "d15_second_approval": "review_required",
+            "settings": [evidence],
+        },
+        rationale=(
+            "This is an internal request-proceeds screen, not a legal eligibility determination. "
+            "Aggregate credit evidence needs review."
+        ),
+        missing_facts=(
+            f"application:{application_id}:documented_aggregate_credit",
+            f"application:{application_id}:d15_independent_second_approval",
+        ),
+    )

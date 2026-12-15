@@ -31,7 +31,7 @@ of each primary obligor. AR-10 is a dependency for the order of the engine only.
 """
 
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from los.clock import INSTITUTION_ZONE
@@ -62,6 +62,8 @@ class InvalidLoanDate(Exception):
 @rule("AR-14", subject="credit_request", depends_on=("AR-01", "AR-10"), version="4", outcomes=OUTCOMES)
 @implements("AR-14", "095", "096", "097", "098", "099", "100", "101", "102")
 def ybs(ctx: RuleContext, credit_request_id: str) -> Result:
+    if ctx.binding_status() == "review":
+        raise MissingFact("setting", "binding", "matched_release")
     try:
         application_id = ctx.parent("credit_request", credit_request_id, "application")
         transaction_date = _transaction_date(ctx, credit_request_id)
@@ -188,12 +190,38 @@ def _dated_flags(
             raise InvalidChronology(f"party:{party_id}:year_began_farming")
         ages.append(_age(born, transaction_date))
         years_farming.append(transaction_date.year - began)
-    young = bool(ages) and min(ages) <= dated.param("ybs_young_max_age")
-    beginning = bool(years_farming) and min(years_farming) <= dated.param("ybs_beginning_max_years")
+    binding = dated.binding_status()
+    if binding == "review":
+        raise MissingFact("setting", "binding", "matched_release")
+    if binding == "legacy":
+        young_limit = dated.param("ybs_young_max_age")
+        beginning_limit = dated.param("ybs_beginning_max_years")
+        income_limit = dated.param("ybs_small_max_income")
+    else:
+        selected = []
+        for key, unit, kind in (
+            ("policy.native.ybs_young_max_age", "year", "integer"),
+            ("policy.native.ybs_beginning_max_years", "year", "integer"),
+            ("policy.native.ybs_small_max_income", "USD", "decimal"),
+        ):
+            row = dated.setting(key, unit=unit, selector="origination_date", value_type=kind)
+            if row is None:
+                raise MissingFact("setting", key, "verified_dated_row")
+            selected.append(row)
+        young_limit, beginning_limit, income_limit = (row.value for row in selected)
+        if young_limit < 0 or beginning_limit < 0 or income_limit <= 0:
+            raise MissingFact("setting", "ybs.thresholds", "supported_values")
+    young = bool(ages) and min(ages) <= young_limit
+    beginning = bool(years_farming) and min(years_farming) <= beginning_limit
 
     # Do not deduct receipts without a common source ID (f02-review-rules-fca-shared-farm-income).
-    aggregate = sum((_gross_cash_farm_income(ctx, party_id) for party_id in obligors), Decimal(0))
-    income_limit = dated.param("ybs_small_max_income")
+    aggregate = sum(
+        (
+            _gross_cash_farm_income(ctx, party_id, transaction_date if binding == "matched" else None)
+            for party_id in obligors
+        ),
+        Decimal(0),
+    )
     eligible_small = any(
         ctx.fact("party", party_id, "party_kind") == "individual" or ctx.fact("party", party_id, "closely_held") == "Y"
         for party_id in farmer_obligors
@@ -203,6 +231,59 @@ def _dated_flags(
         raise HistoricEntityPolicyReview
 
     outcome = YBS if (young or beginning or small) else NOT_YBS
+    if binding == "matched":
+        guidance = dated.setting(
+            "ybs.fca.small_income_guidance", unit="none", selector="origination_date", value_type="object"
+        )
+        guidance_amount = None
+        if guidance is not None and isinstance(guidance.value, dict):
+            value = guidance.value
+            if value.get("measure") == "gross_cash_farm_income" and value.get("operator") == "lt":
+                try:
+                    amount = Decimal(value["amount_usd"])
+                    if amount.is_finite() and amount > 0:
+                        guidance_amount = amount
+                except (KeyError, TypeError, ValueError, InvalidOperation):
+                    pass
+        guidance_matches = guidance_amount is not None
+        return Result(
+            outcome,
+            details={
+                "scope_status": "included",
+                "small_income_guidance": "matched" if guidance_matches else "review_required",
+                "small_income_guidance_row": guidance.row_id if guidance is not None else None,
+                "local_threshold_matches_guidance": guidance_matches and income_limit == guidance_amount,
+                "transaction_date": transaction_date.isoformat(),
+                "young": young,
+                "beginning": beginning,
+                "small": small,
+                "aggregate_income": str(aggregate),
+                "qualifying_party_ids": sorted(tested),
+                "primary_obligor_party_ids": sorted(obligors),
+                "joined_evidence_status": "review_required",
+                "joined_evidence_missing": [
+                    "ybs:normal_year_and_source_identity:verified", "ybs:experience_start_date:verified"
+                ],
+                "candidate_young": young,
+                "candidate_beginning": beginning,
+                "candidate_small": small,
+                "candidate_income": str(aggregate),
+                "experience_basis": "calendar_year_approximation",
+                "income_basis": "latest_period_end_not_after_origination_unverified_normal_year",
+                "settings": [
+                    {
+                        key: getattr(row, key)
+                        for key in ("bundle_id", "key", "row_id", "source", "as_of", "start", "end", "unit", "selector")
+                    }
+                    for row in selected + ([guidance] if guidance is not None else [])
+                ],
+            },
+            rationale=(
+                "The candidate flags are a local screen. Precise experience and signed normal-year "
+                "source evidence need review."
+            ),
+            cites=CITES,
+        )
     return Result(
         outcome,
         details={
@@ -304,13 +385,21 @@ def _influential_owners(ctx: RuleContext, entity_id: str, on: date) -> list[str]
     return owners
 
 
-def _gross_cash_farm_income(ctx: RuleContext, party_id: str) -> Decimal:
+def _gross_cash_farm_income(ctx: RuleContext, party_id: str, on: date | None = None) -> Decimal:
     """Return the income from the newest statement that can carry income."""
     statements = [
         statement_id
         for statement_id in ctx.children("party", party_id, "financial_statement")
         if ctx.fact("financial_statement", statement_id, "statement_type", default=None) != "balance_sheet"
     ]
+    if on is not None:
+        statements = [
+            statement_id
+            for statement_id in statements
+            if (end := ctx.fact("financial_statement", statement_id, "period_end", default=None)) is not None
+            and isinstance(end, date)
+            and end <= on
+        ]
     if not statements:
         raise MissingFact("party", party_id, "financial_statement")
     newest = statements[0]

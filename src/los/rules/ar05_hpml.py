@@ -113,7 +113,7 @@ def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
             rationale=(
                 f"The rate spread {rate_spread} is below the {lien_kind} threshold {threshold}, "
                 "so the loan is not a higher-priced mortgage loan. "
-                "This result is provisional until the executed principal is checked at consummation."
+                "This determination is provisional until the executed principal is checked at consummation."
             ),
             cites=DEFINITION_CITES,
         )
