@@ -675,7 +675,7 @@ def select_approved_local_parameter(
     The caller supplies the earliest relevant observed instant and checks its own scope.
     This never changes the release or authorizes a different consumer to use the value.
     """
-    from los.params import release_evidence
+    from los.params import LOADER_USER, release_evidence
     from los.types import decode
 
     review = LocalParameterSelection("review")
@@ -739,6 +739,7 @@ def select_approved_local_parameter(
             or not isinstance(change["approved_by"], str)
             or not change["approved_by"].strip()
             or change["approved_by"] == change["proposed_by"]
+            or LOADER_USER in (change["proposed_by"], change["approved_by"])
             or not change["source"].strip()
         ):
             return review

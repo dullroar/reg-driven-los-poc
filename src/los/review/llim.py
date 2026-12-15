@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 
 from los.clock import INSTITUTION_ZONE
 from los.review.snapshot import _instant, _ref
-from los.suite_data import read_los_setting
+from los.suite_data import read_los_setting, select_approved_local_parameter
 from los.workflow.events import events_of
 
 
@@ -57,14 +57,12 @@ def limit_case(rt, application, request, request_ref, now, secret):
         native_date = rt.params.get("lending_limit_base_as_of", day)
         if not native_base or not native_date or str(native_date[0]) != base_date.value:
             return None
+        local = select_approved_local_parameter(
+            rt.conn, name="lending_limit_base", as_of=day, baseline=base, observed_at=now
+        )
+        if local.status == "local_unpublished" and (local.value, local.version) == native_base:
+            return {"domain": "llim", "state": "stale", "reason": "stale"}, []
         if native_base[0] != base.value:
-            from los import suite_data
-
-            selector = getattr(suite_data, "select_approved_local_parameter", None)
-            if selector is not None:
-                local = selector(rt.conn, name="lending_limit_base", as_of=day, baseline=base, observed_at=origin.value)
-                if local.status == "local_unpublished" and local.value == native_base[0]:
-                    return {"domain": "llim", "state": "stale", "reason": "stale"}, []
             return None
         case = {
             "review_date": now.astimezone(zone).date().isoformat(),

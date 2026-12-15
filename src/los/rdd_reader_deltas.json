@@ -152,14 +152,14 @@
       "tuples": 94
     },
     {
-      "focused_test": "tests/rules/test_ar15.py",
-      "occurrences": 124,
+      "focused_test": "tests/controls/test_ic7_local_release.py",
+      "occurrences": 146,
       "path": "src/los/rules/ar15_lending_limit.py",
-      "reason": "Baseline reader changes await independent source and behavior review.",
-      "sha256": "4af18c1b37c565c00d05d81453a08d570dd691c2b00546d05da3675120af61aa",
-      "source_step": "baseline source commit 01921d65",
+      "reason": "Baseline AR-15 readers and the independently approved local base await reader coverage review.",
+      "sha256": "9ef14c4afea5ac18b3322cac86b93475f151bb924be88613f9c5e6c302dccece",
+      "source_step": "baseline 01921d65; bound IC-7 repair",
       "status": "held",
-      "tuples": 85
+      "tuples": 100
     },
     {
       "focused_test": "tests/rules/test_ar16.py",
