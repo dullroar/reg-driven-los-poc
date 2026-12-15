@@ -7,7 +7,9 @@ import json
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal
+from zoneinfo import ZoneInfo
 
+from los.clock import INSTITUTION_ZONE
 from los.errors import LosError
 from los.runtime import Runtime
 from los.workflow.events import events_of
@@ -261,10 +263,12 @@ def _policy(rt: Runtime, app: str, request: str, building: str, aliases: set[str
 
             links = rt.conn.execute("SELECT id FROM collateral_link WHERE credit_request_id=?", (request,)).fetchall()
             current = [determinations.current(rt.conn, "AR-16", link[0]) for link in links]
+            if event.occurred_at.utcoffset() is None or event.recorded_at.utcoffset() is None:
+                continue
             adoption = read_los_policy_adoption(
                 rt.conn,
                 "lender.d12.fresh_determination",
-                event.occurred_at.date(),
+                max(event.occurred_at, event.recorded_at).astimezone(ZoneInfo(INSTITUTION_ZONE)).date(),
                 unit="none",
                 selector="event_date",
                 value_type="text",
@@ -274,6 +278,7 @@ def _policy(rt: Runtime, app: str, request: str, building: str, aliases: set[str
                 and event.payload.get("deadline_rule_id") == "DL-28"
                 and type(event.payload.get("deadline_id")) is int
                 and event.occurred_at <= rt.clock.now()
+                and event.recorded_at <= rt.clock.now()
                 and adoption.status == "before_adoption"
                 and current
                 and all(
