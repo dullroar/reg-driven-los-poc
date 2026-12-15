@@ -1,7 +1,7 @@
 ---
 id: 09a-mortgage-policy
 status: pending
-depends_on: [07c-originator, 07f-setting-binding, 07p-continuity-overlay]
+depends_on: [07c-originator, 07f-setting-binding, 07q-continuity-guidance]
 touches:
   - src/los/rules/ar05_hpml.py
   - src/los/rules/ar22_ability_to_repay.py

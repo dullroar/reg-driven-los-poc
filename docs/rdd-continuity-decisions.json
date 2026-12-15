@@ -2825,5 +2825,56 @@
     "extrapolation_method": "Constant synthetic extension of the published anchor; no drift.",
     "counsel_review_required_before_production": true,
     "rationale": "Offline synthetic benchmark. Missing product and stale-date checks remain required."
+  },
+  {
+    "key": "ybs.fca.small_income_guidance",
+    "row_id": "continuity-ybs-guidance-2024",
+    "effective_start": "2024-01-01",
+    "effective_end": "ongoing",
+    "value": {
+      "accrual_fallback": "when cash basis information is unavailable",
+      "amount_usd": "350000",
+      "measure": "gross_cash_farm_income",
+      "operator": "lt"
+    },
+    "authority_class": "regulatory_alignment_policy",
+    "citation": "FCA Bookletter BL-040 revised 2023-12-29",
+    "source_url": "https://ww3.fca.gov/readingrm/Handbook/FCA%20Bookletters/BL-040%20REVISED.pdf",
+    "verified_snapshot_date": "2026-12-13",
+    "extrapolation_method": "None; offline demonstration policy extends the pinned source value.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Farm Credit Administration; lender adoption remains separate. FCA BL-040 revised 2023-12-29, YBS definitions and footnote 2. From 2024 the measure changes from gross sales to gross cash farm income. This bounded record does not establish later amendments."
+  },
+  {
+    "key": "hvcre.fca.implementation_guidance",
+    "row_id": "continuity-hvcre-fca-guidance-2026",
+    "effective_start": "2026-01-01",
+    "effective_end": "ongoing",
+    "value": {
+      "implementation_date": "2026-01-01",
+      "material_change": "reevaluate as new exposure when conditions in footnote 1 apply",
+      "prior_loans": "not subject to HVCRE risk weight"
+    },
+    "authority_class": "regulatory_alignment_policy",
+    "citation": "Extending implementation date of the final rule on high-volatility commercial real estate (HVCRE) exposures",
+    "source_url": "https://ww3.fca.gov/readingrm/infomemo/Lists/InformationMemorandums/Attachments/303/ImplementationDateHVCREFinalRuleInfoMemo.pdf",
+    "verified_snapshot_date": "2026-12-13",
+    "extrapolation_method": "None; offline demonstration policy extends the pinned source value.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Farm Credit Administration; preserve the 2025 rule exclusion and separate implementation date. FCA informational memorandum 2024-10-16, page 1 and footnote 1. Retain the separate 2025 rule exclusion. The statement on changes after the implementation date requires exact-day review."
+  },
+  {
+    "key": "trid.presumed_receipt.after_mailing",
+    "row_id": "continuity-trid-presumed-receipt-snapshot",
+    "effective_start": "2026-12-10",
+    "effective_end": "ongoing",
+    "value": "3",
+    "authority_class": "regulatory_alignment_policy",
+    "citation": "Supplement I to 12 CFR part 1026",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-10/title-12.xml?part=1026&appendix=Supplement%20I%20to%20Part%201026",
+    "verified_snapshot_date": "2026-12-12",
+    "extrapolation_method": "None; offline demonstration policy extends the pinned source value.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Consumer Financial Protection Bureau interpretation; actual delivery and contrary receipt evidence remain separate. 12 CFR 1026.19(e)(1)(iv) and (f)(1)(iii), with comments. For the specified non-personal delivery, receipt is presumed three precise business days after delivery or mailing, subject to contrary evidence. HPML uses a distinct creditor business-day rule. Snapshot only."
   }
 ]
