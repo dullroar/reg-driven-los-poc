@@ -498,3 +498,16 @@ def test_d16_actual_base_date_selection_and_missing_source(farm, monkeypatch):  
         monkeypatch.setattr(DatabaseSource, "setting", altered)
         ctx = RuleContext(DatabaseSource(farm.conn, farm.catalog, farm.params), day)
         assert any("lending_limit_base_as_of" in item for item in _d16_review(ctx, APP)["missing_facts"])
+
+
+def test_brr_missing_secondary_market_facts_preserves_request_scope(farm):  # noqa: F811
+    """Missing sale facts do not establish the separate secondary-market exemption."""
+    from los.rules.fca_rights_scope import decision_scope
+    from los.rules.sources import DatabaseSource
+    from tests.reports.test_reports import APP, CR, _determine, _fact
+
+    assert DatabaseSource(farm.conn, farm.catalog, farm.params).binding_status() == "matched"
+    _determine(farm, "AR-10", APP, "farmer_rancher_aquatic")
+    assert decision_scope(farm, APP, CR).state == "covered"
+    _fact(farm, "credit_request", CR, "fca_lending_authority", "rural_home_613_3030")
+    assert decision_scope(farm, APP, CR).state == "excluded"
