@@ -16,7 +16,10 @@ touches:
   - src/los/rules/flood_escrow_projection.py
   - src/los/flood_facts.py
   - src/los/services/valuation.py
+  - src/los/suite_data.py
   - tests/rules/test_collateral_policy_rdd.py
+  - tests/test_rdd_setting_reader.py
+  - docs/rdd-continuity-decisions.json
   - docs/rdd-collateral-policy.csv
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_collateral_policy_rdd.py tests/rules/test_ar13.py tests/rules/test_ar13_income_capacity.py tests/rules/test_ar16.py tests/rules/test_ar19.py tests/rules/test_a04_flood_escrow_projection.py
@@ -69,3 +72,9 @@ Unblocked by [07p-continuity-overlay](07p-continuity-overlay.md) and [regulatory
 - Read `cev.fca.*` (`12 CFR § 614.4260`: `$250k`/`$1M`), `hvcre.*` (`12 CFR §§ 628.2, 628.32(j)`: `2025-01-01` rule date, `2026-01-01` FCA enforcement extension per Oct 16, 2024 Info Memo, `150%` risk weight), `fzd.*` (`$5k`/1-yr small-loan, NFIP maxima, `$1B` small-lender cutoff, 10-day Interagency Flood Q&A notice benchmark), and `policy.native.flood_escrow_lender_profile` (`$2.45B >= $1B`, escrow required) through the continuity overlay.
 - Apply D08 synthetic demo board adoption `BRD-2026-CEV-01` (`2026-01-01..ongoing`), Interagency Flood Q&A Multiple Buildings allocation with exact cent reconciliation, and D11/D12/D25 rules without blocking for a new Foundation release.
 - Reconcile from checkpoint `493ce80e1a9631765edf6764b9643ab5d513b7bb` or current branch, run the exact gate plus the protected flood HTTP test (`test_known_siblings_open_during_separate_origination_hold`), and mark this step done when green.
+
+### Separate CEV inputs
+
+Admit `cev.fca.income_capacity_threshold` locally from the exact pinned source and the existing continuity record. Use it for the separate § 614.4265(c) test. Keep the transaction-value appraisal threshold and the income-capacity threshold as separate inputs, even when the values agree.
+
+Add the dated `BRD-2026-CEV-01` synthetic board adoption to the local catalog and attach its provenance when evaluating the demonstration policy. Keep any distinct bank approval and evaluator acts subject to recorded evidence. The catalog amendment leaves the Foundation files unchanged.
