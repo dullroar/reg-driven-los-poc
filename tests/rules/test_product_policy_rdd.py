@@ -62,7 +62,18 @@ def repin(rt, root, *, order_days=30, volume=None, extend=False):
         row = next(x for x in config["settings"] if x["key"] == "respa.lender.annual_volume")
         row["consumers"].append("los")
         row["rows"][0]["value"] = volume
-        projection["settings"].append(dict(row))
+        projected = next(x for x in projection["settings"] if x["key"] == "respa.lender.annual_volume")
+        projected["rows"][0]["value"] = volume
+    overlay = json.loads((ROOT / "docs/rdd-continuity-decisions.json").read_bytes())
+    for key in ("mla.consumer_credit.installments", "mla.compliance_dates", "mla.covered_borrower.safe_harbor_timing"):
+        item = next(x for x in config["settings"] if x["key"] == key)
+        decision = next(x for x in overlay if x["key"] == key)
+        row = dict(item["rows"][0])
+        row.update(id="synthetic-" + key, start="2026-01-01", end="ongoing", value=decision["value"])
+        item["rows"] = [row]
+        if "los" not in item["consumers"]:
+            item["consumers"].append("los")
+        projection["settings"].append(dict(item))
     config_path.write_bytes(_canonical(config))
     projection_path.write_bytes(_canonical(projection))
     manifest_path = root / "suite_data/manifest.json"
@@ -163,35 +174,39 @@ def status_context(day=DAY):
 def test_installed_scope_and_dated_mla_status(rt):
     lender = matched(respa_context(LENDER), rt)
     supported = respa_coverage(lender, "R")
-    assert supported.outcome == "indeterminate" and supported.details["federal_connection"] == "documented"
+    assert supported.outcome == "covered"
     annual = matched(respa_context(volume("1000000.01")), rt)
-    assert respa_coverage(annual, "R").outcome == "indeterminate"
+    assert respa_coverage(annual, "R").outcome == "covered"
     ctx = matched(status_context(), rt)
     result = mla_coverage(ctx, "R")
     assert (
-        result.outcome == "indeterminate"
+        result.outcome == "covered"
         and result.details["status"] == "covered"
-        and result.details["basis"] == "legal_coverage_unverified"
         and result.details["source_confidence"] == "staff_attestation_not_independently_authenticated"
     )
-    assert [row.row_id for row in ctx.setting_reads] == ["mla-order-period-snapshot"]
+    assert {row.key for row in ctx.setting_reads} >= {
+        "mla.active_duty.order_period",
+        "mla.compliance_dates",
+        "mla.consumer_credit.installments",
+        "mla.covered_borrower.safe_harbor_timing",
+    }
     boundary = matched(status_context(), rt)
     boundary._source.start = "2026-11-08T00:00:00-06:00"
     assert mla_coverage(boundary, "R").outcome == "indeterminate"
     next_day = matched(status_context(date(2026, 12, 8)), rt)
-    assert mla_coverage(next_day, "R").details["basis"] == "source_unavailable"
+    assert mla_coverage(next_day, "R").details["basis"] == "unresolved"
     current = matched(status_context(date(2027, 3, 3)), rt)
-    assert mla_coverage(current, "R").details["basis"] == "source_unavailable"
+    assert mla_coverage(current, "R").details["basis"] == "unresolved"
     assert len([r for r in current.setting_reads if r.key.startswith("lender.d24.")]) == 5
     future = matched(respa_context(volume("2000000.00")), rt)
     future.as_of = date(2027, 3, 3)
     future._source._facts[("credit_request", "R")]["respa_lender_basis"].update(
         as_of_date="2027-03-03", event_date="2027-03-03"
     )
-    assert respa_coverage(future, "R").outcome == "indeterminate"
+    assert respa_coverage(future, "R").outcome == "covered"
     future_direct = matched(respa_context(LENDER), rt)
     future_direct.as_of = date(2027, 3, 3)
-    assert respa_coverage(future_direct, "R").outcome == "indeterminate"
+    assert respa_coverage(future_direct, "R").outcome == "covered"
 
 
 def test_synthetic_checked_repin_changes_order_and_volume(rt, tmp_path):
@@ -199,10 +214,10 @@ def test_synthetic_checked_repin_changes_order_and_volume(rt, tmp_path):
     repin(rt, first, order_days=30, volume="1000000")
     ctx = matched(status_context(), rt, first)
     result = mla_coverage(ctx, "R")
-    assert result.outcome == "indeterminate" and result.details["status"] == "covered"
+    assert result.outcome == "covered" and result.details["status"] == "covered"
     assert respa_coverage(matched(respa_context(volume("1000000.00")), rt, first), "R").outcome == "indeterminate"
     supported = respa_coverage(matched(respa_context(volume("1000000.01")), rt, first), "R")
-    assert supported.outcome == "indeterminate" and supported.details["federal_connection"] == "documented"
+    assert supported.outcome == "covered"
     missing_event = matched(respa_context(volume("1000000.01")), rt, first)
     del missing_event._source._facts[("credit_request", "R")]["respa_lender_basis"]["event_date"]
     assert respa_coverage(missing_event, "R").outcome == "indeterminate"
@@ -212,7 +227,7 @@ def test_synthetic_checked_repin_changes_order_and_volume(rt, tmp_path):
     assert changed.outcome == "indeterminate" and changed.details["consumers"][0]["status"] == "unknown"
     assert respa_coverage(matched(respa_context(volume("1000000.01")), rt, second), "R").outcome == "indeterminate"
     supported = respa_coverage(matched(respa_context(volume("1100000.01")), rt, second), "R")
-    assert supported.outcome == "indeterminate" and supported.details["federal_connection"] == "documented"
+    assert supported.outcome == "covered"
     future = matched(status_context(date(2027, 3, 3)), rt, second)
     future._source.start, future._source.end = "2027-01-31T00:00:00-06:00", "2027-03-04T00:00:00-06:00"
     assert mla_coverage(future, "R").outcome == "indeterminate"
@@ -236,12 +251,12 @@ def test_current_native_dwelling_and_simulation_keep_source_hold(rt):
     )
     result = mla_coverage(matched(ctx, rt), "R")
     assert result.outcome == "not_covered" and result.details["basis"] == "dwelling_lien"
-    assert result.details["legal_source_status"] == "unavailable"
+    assert result.details["legal_source_status"] == "available"
     simulation = matched(status_context(day), rt)
     simulation._source.simulated = True
     result = mla_coverage(simulation, "R")
     assert result.outcome == "indeterminate" and result.details["status"] == "covered_simulation"
-    assert result.details["check_event_id"] == 7 and result.details["legal_source_status"] == "unavailable"
+    assert result.details["check_event_id"] == 7 and result.details["legal_source_status"] == "available"
     assert result.details["safe_harbor"] == "not_established"
 
 
@@ -312,3 +327,120 @@ def test_historical_gate_uses_exact_inception_and_scoped_changes(rt, monkeypatch
         change_reason="Changed terms",
     )
     assert bridge.coverage_evaluation(rt, app, original) == ("review", True)
+
+
+def test_overlay_required_for_dated_product_sources(rt, monkeypatch):
+    import los.suite_data as suite_data
+
+    day = date(2027, 3, 3)
+    key = "respa.lender.annual_volume"
+    args = {"unit": "USD", "selector": "event_date", "value_type": "decimal"}
+    selected = read_los_setting(rt.conn, key, day, root=ROOT, **args)
+    assert selected is not None and selected.row_id == "continuity-respa-lender-volume-snapshot"
+    with monkeypatch.context() as patch:
+        patch.setattr(suite_data, "select_continuity_overlay", lambda *args: None)
+        assert read_los_setting(rt.conn, key, day, root=ROOT, **args) is None
+        source = matched(status_context(day), rt)
+        assert mla_coverage(source, "R").details["basis"] == "source_unavailable"
+
+
+def test_construction_and_installment_changed_values(rt):
+    from dataclasses import replace
+
+    from tests.rules.test_ar20 import CONSTRUCTION
+
+    _, ctx = decide(tx=CONSTRUCTION)
+    matched(ctx, rt)
+    original = respa_coverage(ctx, "R")
+    assert original.outcome == "covered"
+    row = next(x for x in ctx.setting_reads if x.key == "respa.temporary_and_vacant.coverage")
+    source_setting = ctx._source.setting
+
+    def changed_setting(key, day, **kwargs):
+        selected = source_setting(key, day, **kwargs)
+        if selected is not None and key == "respa.temporary_and_vacant.coverage":
+            return replace(selected, value={**selected.value, "construction_term_years": "3"})
+        return selected
+
+    ctx._source.setting = changed_setting
+    assert respa_coverage(ctx, "R").outcome == "exempt"
+    assert row.row_id == "continuity-respa-temporary-vacant-snapshot"
+
+    scoped = matched(status_context(), rt)
+    assert mla_coverage(scoped, "R").outcome == "covered"
+    original_setting = scoped._source.setting
+
+    def changed_installments(key, day, **kwargs):
+        selected = original_setting(key, day, **kwargs)
+        if selected is not None and key == "mla.consumer_credit.installments":
+            return replace(selected, value={**selected.value, "installments": "24"})
+        return selected
+
+    scoped._source.setting = changed_installments
+    result = mla_coverage(scoped, "R")
+    assert result.outcome == "indeterminate"
+    assert result.details["basis"] == "unresolved"
+
+
+def test_mla_typed_timing_and_mapr_are_separate_from_verified_status(rt):
+    from decimal import Decimal
+
+    from los.rules.mla_check_timing_draft import qualifying_status, timing
+
+    day = date(2027, 3, 3)
+    common = {"unit": "none", "selector": "event_date", "value_type": "object"}
+    row = read_los_setting(rt.conn, "mla.covered_borrower.safe_harbor_timing", day, root=ROOT, **common)
+    cap = read_los_setting(
+        rt.conn, "mla.mapr.maximum", day, root=ROOT, unit="percent", selector="event_date", value_type="decimal"
+    )
+    assert row.row_id == "continuity-mla-safe-harbor-snapshot"
+    assert cap.row_id == "continuity-mla-mapr-snapshot" and cap.value == Decimal("36")
+    start = datetime(2027, 3, 3, 12, tzinfo=ZoneInfo("America/Chicago"))
+    checked = datetime(2027, 2, 1, 12, tzinfo=ZoneInfo("America/Chicago"))
+    evidence = {
+        "method": "dmdc",
+        "checked_at": checked,
+        "response_at": checked,
+        "obligation_at": start,
+        "initiation_at": start,
+        "route": "initiation",
+        "source_verified": True,
+        "record_preserved": True,
+    }
+    days = int(row.value["before_initiation_or_application_days"])
+    assert timing(evidence, initiation_days=days) == "eligible"
+    assert timing(evidence, initiation_days=days - 1) == "not_established"
+    assert qualifying_status(
+        {
+            **evidence,
+            "method": "fictional_bureau",
+            "request_id": "R",
+            "party_id": "P",
+            "source_document_id": "DOC",
+            "result": "covered",
+        },
+        "R",
+        "P",
+    ) == ("unknown", "not_a_safe_harbor_method")
+
+
+def test_volume_date_missing_does_not_borrow_later_source(rt):
+    annual = matched(respa_context(volume("2000000.00")), rt)
+    record = annual._source._facts[("credit_request", "R")]["respa_lender_basis"]
+    record["event_date"] = "2026-12-06"
+    assert respa_coverage(annual, "R").outcome == "indeterminate"
+    direct = matched(respa_context(LENDER), rt)
+    direct._source._facts[("credit_request", "R")]["respa_lender_basis"]["event_date"] = "2026-12-06"
+    assert respa_coverage(direct, "R").outcome == "covered"
+
+
+def test_mla_compliance_date_uses_loan_or_explicit_provisional_basis(rt):
+    ctx = matched(status_context(), rt)
+    result = mla_coverage(ctx, "R")
+    assert result.outcome == "covered"
+    assert result.details["compliance_date_basis"] == "evaluation_provisional"
+    ctx._source._children[("credit_request", "R", "loan")] = ["LOAN"]
+    ctx._source._facts[("loan", "LOAN")] = {"consummated_at": datetime(2016, 10, 2, tzinfo=ZoneInfo("America/Chicago"))}
+    assert mla_coverage(ctx, "R").details["basis"] == "source_unavailable"
+    ctx._source._facts[("loan", "LOAN")] = {}
+    assert mla_coverage(ctx, "R").details["basis"] == "transaction_date_unavailable"

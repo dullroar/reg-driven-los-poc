@@ -108,22 +108,21 @@ def respa_coverage(ctx: RuleContext, request: str) -> Result:
     if binding == "matched":
         lender_day = respa_transaction.iso_date(lender.get("event_date")) if lender else None
         evidence_day = respa_transaction.iso_date(lender.get("as_of_date")) if lender else None
-        selected = (
+        volume_row = (
             ctx.setting(
                 "respa.lender.annual_volume", unit="USD", selector="event_date", value_type="decimal", as_of=lender_day
             )
             if lender_day and evidence_day and lender_day <= evidence_day <= ctx.as_of
             else None
         )
-        if selected is None:
-            selected = ctx.setting(
+        support_row = volume_row
+        if support_row is None:
+            support_row = ctx.setting(
                 "respa.lender.annual_volume", unit="USD", selector="event_date", value_type="decimal"
             )
-        if selected is None or selected.value < 0:
+        if support_row is None or support_row.value < 0:
             return _review(request, "respa_lender_basis", "The dated lender source needs review.")
-        kwargs["volume_limit"] = (
-            selected.value if lender_day and evidence_day and lender_day <= evidence_day <= ctx.as_of else None
-        )
+        kwargs["volume_limit"] = volume_row.value if volume_row is not None and volume_row.value >= 0 else None
     if lender is None or respa_lender.qualifies(lender, request, contract=contract, **kwargs) is not True:
         return _review(request, "respa_lender_basis", "A qualifying lender or funding connection needs evidence.")
     trid = ctx.outcome("AR-04", request).outcome

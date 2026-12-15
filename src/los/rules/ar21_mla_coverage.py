@@ -1,6 +1,6 @@
 """Conservative C05 draft: support a proved narrow dwelling lien, hold other scope in review."""
 
-from datetime import datetime, time, timedelta
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from los.rules import mla_asset_purchase_draft, mla_personal_scope, respa_property, respa_transaction
@@ -129,21 +129,66 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
             cites=("32 CFR 232.3(f)(1)",),
         )
     installment_threshold = 4
+    compliance_day = ctx.as_of
+    compliance_date_basis = "evaluation_provisional"
+    loans = ctx.children("credit_request", request, "loan")
+    if loans:
+        dates = set()
+        for loan in loans:
+            actual = ctx.fact("loan", loan, "consummated_at", default=None)
+            if not isinstance(actual, datetime) or actual.tzinfo is None or actual.utcoffset() is None:
+                return Result(
+                    INDETERMINATE,
+                    details={"basis": "transaction_date_unavailable"},
+                    rationale="Loan date needs review.",
+                )
+            dates.add(actual.astimezone(ZoneInfo("America/Chicago")).date())
+        if len(dates) != 1 or next(iter(dates)) > ctx.as_of:
+            return Result(
+                INDETERMINATE, details={"basis": "transaction_date_unavailable"}, rationale="Loan date needs review."
+            )
+        compliance_day = dates.pop()
+        compliance_date_basis = "actual_consummation"
+    else:
+        expected = ctx.fact("credit_request", request, "expected_closing_date", default=None)
+        if expected is not None:
+            if type(expected) is not date:
+                return Result(
+                    INDETERMINATE,
+                    details={"basis": "transaction_date_unavailable"},
+                    rationale="Loan date needs review.",
+                )
+            compliance_day = expected
+            compliance_date_basis = "expected_closing_provisional"
     if binding == "matched":
         installments = ctx.setting(
-            "mla.consumer_credit.installments", unit="none", selector="event_date", value_type="object"
+            "mla.consumer_credit.installments",
+            unit="none",
+            selector="event_date",
+            value_type="object",
+            as_of=compliance_day,
         )
-        compliance = ctx.setting("mla.compliance_dates", unit="none", selector="event_date", value_type="object")
+        compliance = ctx.setting(
+            "mla.compliance_dates", unit="none", selector="event_date", value_type="object", as_of=compliance_day
+        )
         safe_harbor = ctx.setting(
-            "mla.covered_borrower.safe_harbor_timing", unit="none", selector="event_date", value_type="object"
+            "mla.covered_borrower.safe_harbor_timing",
+            unit="none",
+            selector="event_date",
+            value_type="object",
+            as_of=compliance_day,
         )
         try:
             definition = installments.value
-            if definition["installments_operator"] != "gt" or definition["alternative"] != "finance_charge":
+            if (
+                definition["installments_operator"] != "gt"
+                or definition["alternative"] != "finance_charge"
+                or compliance.value["event"] != "consummated_or_account_established"
+            ):
                 raise ValueError
             installment_threshold = int(definition["installments"])
             effective = datetime.fromisoformat(compliance.value["general_date"]).date()
-            if installment_threshold < 0 or ctx.as_of < effective:
+            if installment_threshold < 0 or compliance_day < effective:
                 raise ValueError
             timing = safe_harbor.value
             if int(timing["before_initiation_or_application_days"]) < 0 or int(timing["firm_offer_response_days"]) < 0:
@@ -285,7 +330,13 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
         if actual:
             return Result(
                 "covered",
-                details={**actual, "consumers": consumers, "transaction_event_id": tx["id"]},
+                details={
+                    **actual,
+                    "consumers": consumers,
+                    "transaction_event_id": tx["id"],
+                    "compliance_date": compliance_day.isoformat(),
+                    "compliance_date_basis": compliance_date_basis,
+                },
                 rationale="Staff documented a covered consumer using the institution's own method.",
                 cites=("32 CFR 232.3(g)", "32 CFR 232.5(a)"),
             )
