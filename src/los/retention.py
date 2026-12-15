@@ -241,11 +241,11 @@ def _years(rt: Runtime, rule: Rule, as_of: date) -> int:
     return int(found[0])
 
 
-def _independent_anchor_proof(ctx: RuleContext, rule: Rule) -> bool:
+def _independent_anchor_proof(conn, ctx: RuleContext, rule: Rule) -> bool:
     """Prove the narrow expired-snapshot case without treating it as an active table."""
     from los.suite_data import verified_expired_retention_anchor_snapshot
 
-    if not verified_expired_retention_anchor_snapshot(ctx._source.conn, ctx.as_of):
+    if not verified_expired_retention_anchor_snapshot(conn, ctx.as_of):
         return False
     required = {
         "lender.d21.class_retention": "select schedule by record class and actual trigger",
@@ -279,7 +279,7 @@ def _class_date(rt: Runtime, rule: Rule, application_id: str) -> tuple[bool, dat
             if ctx.binding_status() != "matched" or rule.runs_from != expected_anchor or rule.unit != expected_unit:
                 return True, None
             if selected is None:
-                independent_anchor = _independent_anchor_proof(ctx, rule)
+                independent_anchor = _independent_anchor_proof(rt.conn, ctx, rule)
                 if not independent_anchor:
                     return True, None
             else:

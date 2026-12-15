@@ -703,7 +703,8 @@ def _read_los_setting(
     value_type: str,
     root: Path | None = None,
     policy_schedule: bool = False,
-) -> SelectedSetting | PolicyAdoption | None:
+    _retention_expired_proof: bool = False,
+) -> SelectedSetting | PolicyAdoption | bool | None:
     """Read a matched, admitted LOS row. Fail closed if any binding or evidence is unavailable.
 
     Hash the bound manifest and the exact two selected projection files on every read. Do not cache
@@ -913,6 +914,50 @@ def _read_los_setting(
             windows.sort(key=lambda window: window[0])
             if any(a[1] is None or b[0] < a[1] for a, b in zip(windows, windows[1:], strict=False)):
                 return None
+            if _retention_expired_proof:
+                expected = [
+                    {
+                        "record_type": "credit_review_file",
+                        "native_runs_from": "final_disposition",
+                        "period_parameter": "retention_policy_years_after_payoff",
+                        "runtime_anchor": "committee_decision_made",
+                    },
+                    {
+                        "record_type": "appraisal_exemption",
+                        "native_runs_from": "payoff",
+                        "period_parameter": "retention_policy_years_after_payoff",
+                        "runtime_anchor": "loan_ownership_ended",
+                    },
+                    {
+                        "record_type": "origination_snapshot",
+                        "native_runs_from": "payoff",
+                        "period_parameter": "retention_policy_years_after_payoff",
+                        "runtime_anchor": "loan_ownership_ended",
+                    },
+                ]
+                if (
+                    key != "policy.native.retention_class_anchors"
+                    or policy_schedule
+                    or source_only
+                    or local
+                    or (lock["bundle_id"] == _CONTINUITY_BUNDLE and lock["foundation_revision"] == _CONTINUITY_REVISION)
+                    or len(item["rows"]) != 1
+                    or len(windows) != 1
+                    or windows[0][1] is None
+                    or windows[0][1] <= windows[0][0]
+                    or windows[0][1] > as_of
+                    or item["rows"][0].get("id") != "native-retention-classes-snapshot"
+                    or item["rows"][0].get("start") != "2026-12-13"
+                    or item["rows"][0].get("end") != "2026-12-14"
+                    or item["rows"][0].get("status") != "known"
+                    or item["rows"][0].get("value") != expected
+                ):
+                    return None
+                current = conn.execute(
+                    "SELECT r.bundle_id, r.lock_json FROM rdd_binding b JOIN rdd_release r ON r.bundle_id=b.bundle_id "
+                    "WHERE b.singleton=1"
+                ).fetchone()
+                return True if current is not None and tuple(current) == tuple(bound) else None
             return continuity()
         rows = [
             r
@@ -1056,74 +1101,16 @@ def install_release(root: Path, bundle: Path, expected_revision: str, expected_l
 
 
 def verified_expired_retention_anchor_snapshot(conn: sqlite3.Connection, as_of: date) -> bool:
-    """Prove the exact known anchor snapshot is expired in a non-overlay release.
-
-    This does not select an active anchor. It supports a separate D21 proof only.
-    """
-    if type(as_of) is not date:
-        return False
-    key = "policy.native.retention_class_anchors"
-    root = Path(__file__).resolve().parents[2]
-    args = {"unit": "none", "selector": "recorded_date", "value_type": "table", "root": root}
-    expected = [
-        {
-            "record_type": "credit_review_file",
-            "native_runs_from": "final_disposition",
-            "period_parameter": "retention_policy_years_after_payoff",
-            "runtime_anchor": "committee_decision_made",
-        },
-        {
-            "record_type": "appraisal_exemption",
-            "native_runs_from": "payoff",
-            "period_parameter": "retention_policy_years_after_payoff",
-            "runtime_anchor": "loan_ownership_ended",
-        },
-        {
-            "record_type": "origination_snapshot",
-            "native_runs_from": "payoff",
-            "period_parameter": "retention_policy_years_after_payoff",
-            "runtime_anchor": "loan_ownership_ended",
-        },
-    ]
-    try:
-        bound = conn.execute(
-            "SELECT r.bundle_id, r.lock_json FROM rdd_binding b JOIN rdd_release r ON r.bundle_id=b.bundle_id "
-            "WHERE b.singleton=1"
-        ).fetchone()
-        if bound is None:
-            return False
-        lock = verify_release(root)
-        if lock != json.loads(bound[1]) or lock["bundle_id"] != bound[0]:
-            return False
-        if lock["bundle_id"] == _CONTINUITY_BUNDLE and lock["foundation_revision"] == _CONTINUITY_REVISION:
-            return False
-        if _read_los_setting(conn, key, as_of, **args) is not None:
-            return False
-        config = _json((root / "suite_data/config/lending.json").read_bytes())
-        projection = _json((root / "suite_data/projections/los.json").read_bytes())
-        sources = [item for item in config["settings"] if item.get("key") == key]
-        readers = [item for item in projection["settings"] if item.get("key") == key]
-        if len(sources) != 1 or len(readers) != 1 or sources[0]["rows"] != readers[0]["rows"]:
-            return False
-        rows = sources[0]["rows"]
-        if (
-            len(rows) != 1
-            or rows[0].get("status") != "known"
-            or rows[0].get("id") != "native-retention-classes-snapshot"
-        ):
-            return False
-        start, end = date.fromisoformat(rows[0]["start"]), date.fromisoformat(rows[0]["end"])
-        if end <= start or end > as_of or rows[0].get("value") != expected:
-            return False
-        snapshot = _read_los_setting(conn, key, start, **args)
-        if snapshot is None or snapshot.bundle_id != bound[0] or snapshot.value != expected:
-            return False
-        if verify_release(root) != lock:
-            return False
-        current = conn.execute(
-            "SELECT r.bundle_id, r.lock_json FROM rdd_binding b JOIN rdd_release r ON r.bundle_id=b.bundle_id "
-            "WHERE b.singleton=1"
-        ).fetchone()
-        return current is not None and tuple(current) == tuple(bound)
-    except (OSError, ValueError, TypeError, KeyError, AttributeError, sqlite3.Error):
-        return False
+    """Prove only the exact expired known snapshot under a non-overlay binding."""
+    return (
+        _read_los_setting(
+            conn,
+            "policy.native.retention_class_anchors",
+            as_of,
+            unit="none",
+            selector="recorded_date",
+            value_type="table",
+            _retention_expired_proof=True,
+        )
+        is True
+    )
