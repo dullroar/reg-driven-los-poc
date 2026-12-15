@@ -649,19 +649,12 @@ def _parameter_values(request: Request, name: str) -> list[Any]:
     return [version["value"] for version in outcome.data["versions"]]
 
 
-def _parameter_now(request: Request, name: str) -> Any:
-    outcome = operate(request, "parameters.list")
-    if not outcome.ok:
-        raise _fail(outcome)
-    return next((item["value"] for item in outcome.data["items"] if item["parameter"] == name), "Not recorded")
-
-
 def _credit_reports_page(request: Request, application_id: str, party_id: str, *, posted=None, outcome=None):
     overview = _overview(request, application_id)
     party = next((p for p in overview["parties"] if p["party_id"] == party_id), None)
     if party is None:
         raise HTTPException(status_code=404, detail="The party is not on the application.")
-    listed = operate(request, "credit_reports.list", path={"party_id": party_id})
+    listed = operate(request, "credit_reports.list", path={"party_id": party_id}, query={"simulator_range": "true"})
     if not listed.ok:
         raise _fail(listed)
     groups = [
@@ -683,8 +676,7 @@ def _credit_reports_page(request: Request, application_id: str, party_id: str, *
         is_final=overview["is_final"],
         reports=listed.data["items"],
         simulator_names=_parameter_values(request, "credit_bureau_name"),
-        score_min=_parameter_now(request, "credit_bureau_score_min"),
-        score_max=_parameter_now(request, "credit_bureau_score_max"),
+        simulator_range=listed.data["simulator_range"],
         groups=groups,
     )
 

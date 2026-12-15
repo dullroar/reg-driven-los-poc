@@ -130,6 +130,18 @@ def _parameter(rt: Runtime, name: str):
     return found[0]
 
 
+def simulator_range(rt: Runtime) -> tuple[int, int]:
+    """Return today's checked fictional simulator range."""
+    from los.rules.sources import DatabaseSource
+
+    matched = DatabaseSource(rt.conn, rt.catalog, rt.params).binding_status() != "legacy"
+    low = _parameter(rt, "credit_bureau_score_min")
+    high = _parameter(rt, "credit_bureau_score_max")
+    if matched and (type(low) is not int or type(high) is not int or low < 0 or high < low or high > 999):
+        raise FactError("The fictional bureau score range needs review.")
+    return low, high
+
+
 def _subject(rt: Runtime, party_id: str, application_id: str) -> str:
     """Return the tax ID of the party. Refuse a party that the bureau does not report on."""
     on_application = rt.conn.execute(
@@ -183,10 +195,7 @@ def pull_report(
     from los.rules.sources import DatabaseSource
 
     matched = DatabaseSource(rt.conn, rt.catalog, rt.params).binding_status() != "legacy"
-    low = _parameter(rt, "credit_bureau_score_min")
-    high = _parameter(rt, "credit_bureau_score_max")
-    if matched and (type(low) is not int or type(high) is not int or low < 0 or high < low or high > 999):
-        raise FactError("The fictional bureau score range needs review.")
+    low, high = simulator_range(rt)
     result = score_tax_id(tax_id, rt.reference_dir, low=low, high=high)
     if matched and not result.factors:
         raise FactError("The fictional bureau score has no configured factor band.")

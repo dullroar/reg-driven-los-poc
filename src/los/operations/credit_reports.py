@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from los.errors import FactError
 from los.operations.applications import current_values
 from los.operations.registry import Call, NotFound, operation
 from los.services import credit_bureau
@@ -124,4 +125,12 @@ def list_reports(call: Call) -> dict:
                 "scores": scores,
             }
         )
-    return {"items": items}
+    result = {"items": items}
+    if call.query.get("simulator_range") == "true":
+        try:
+            low, high = credit_bureau.simulator_range(rt)
+        except FactError:
+            result["simulator_range"] = None
+        else:
+            result["simulator_range"] = {"low": low, "high": high}
+    return result
