@@ -83,10 +83,10 @@
     },
     {
       "focused_test": "tests/rules/test_mortgage_policy_rdd.py",
-      "occurrences": 273,
+      "occurrences": 275,
       "path": "src/los/rules/ar05_hpml.py",
       "reason": "Checked HPML thresholds, pricing evidence and actual principal boundaries.",
-      "sha256": "4e061770a04dbbb0fbbcebf6956ff9dce7aa83e53c0416f70ea59b74c602ba64",
+      "sha256": "ed8dadcb8f37726159fad1469961ffeb80dde1295932f33dfcccc4d0fa454747",
       "source_step": "09a-mortgage-policy",
       "status": "verified",
       "tuples": 146
