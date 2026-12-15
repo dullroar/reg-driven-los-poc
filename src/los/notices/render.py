@@ -305,8 +305,29 @@ def notice_of_action_data(
     }
 
 
+def incomplete_cure_days(rt: Runtime, day) -> int:
+    """Select the institution's cure period for the date of the written notice."""
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_setting
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() == "legacy":
+        found = rt.params.get("incomplete_cure_days", day)
+        value = int(found[0]) if found else None
+    elif source.binding_status() == "matched":
+        row = read_los_setting(
+            rt.conn, "policy.native.incomplete_cure_days", day, unit="day", selector="event_date", value_type="integer"
+        )
+        value = row.value if row else None
+    else:
+        value = None
+    if type(value) is not int or value <= 0:
+        raise FactError("The dated incompleteness cure period needs review.", spec_ids=("N-02",))
+    return value
+
+
 @implements("N-02")
-def incomplete_notice_data(rt: Runtime, items_needed: list[str]) -> dict[str, Any]:
+def incomplete_notice_data(rt: Runtime, items_needed: list[str], *, as_of=None) -> dict[str, Any]:
     """Build the data of N-02: the information needed and the period (parameter `incomplete_cure_days`)."""
     items = [item.strip() for item in items_needed if item and item.strip()]
     if not items:
@@ -314,7 +335,7 @@ def incomplete_notice_data(rt: Runtime, items_needed: list[str]) -> dict[str, An
     return {
         "creditor_name": _param(rt, "institution_name"),
         "items_needed": items,
-        "cure_days": _param(rt, "incomplete_cure_days"),
+        "cure_days": incomplete_cure_days(rt, as_of or rt.clock.today()),
     }
 
 

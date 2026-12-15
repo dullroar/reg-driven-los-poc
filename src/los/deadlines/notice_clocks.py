@@ -236,10 +236,13 @@ def incompleteness_cure_due(rt: Runtime, application_id: str, rule: DeadlineRule
         return None
     if response_day is not None:
         return Computed(response_day)
-    found = rt.params.get("incomplete_cure_days", event_day(trigger))
-    if found is None:
+    from los.notices.render import incomplete_cure_days
+
+    try:
+        days = incomplete_cure_days(rt, event_day(trigger))
+    except (FactError, TypeError, ValueError):
         return None
-    return Computed(add_days(event_day(trigger), int(found[0]), CD, rt.calendars))
+    return Computed(add_days(event_day(trigger), days, CD, rt.calendars))
 
 
 @deadline("DL-11")

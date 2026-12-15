@@ -94,11 +94,12 @@ def send_incompleteness_notice(
     """
     if method == "oral":
         raise ControlError("N-02 requires written delivery.", spec_ids=("N-02",))
-    data = content.n02_data(rt, application_id, sent_at)
-    ids = _send(rt, application_id, "N-02", data, by=by, method=method, sent_at=sent_at)
-    record_event(
-        rt, application_id, INCOMPLETENESS_EVENT, by=by, occurred_at=sent_at, payload={"communication_ids": ids}
-    )
+    when = sent_at or rt.clock.now()
+    if when.tzinfo is None or when.utcoffset() is None:
+        raise FactError("The send time needs a time zone.")
+    data = content.n02_data(rt, application_id, when)
+    ids = _send(rt, application_id, "N-02", data, by=by, method=method, sent_at=when)
+    record_event(rt, application_id, INCOMPLETENESS_EVENT, by=by, occurred_at=when, payload={"communication_ids": ids})
     return ids
 
 

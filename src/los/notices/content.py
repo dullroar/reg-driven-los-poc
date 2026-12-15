@@ -67,8 +67,8 @@ def n02_data(rt: Runtime, application_id: str, sent_at: datetime | None = None) 
     marked = last_event(rt, application_id, "state_changed")
     reason = str(marked.payload.get("reason", "")) if marked is not None else ""
     items = reason.removeprefix(_MISSING_PREFIX).split("; ") if reason.startswith(_MISSING_PREFIX) else []
-    data = incomplete_notice_data(rt, items)
     sent_day = (sent_at or rt.clock.now()).astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+    data = incomplete_notice_data(rt, items, as_of=sent_day)
     data["respond_by"] = add_days(sent_day, int(data["cure_days"]), "CD", rt.calendars)
     return data
 
