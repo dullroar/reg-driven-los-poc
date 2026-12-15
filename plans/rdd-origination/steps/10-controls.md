@@ -24,6 +24,7 @@ touches:
   - src/los/web/templates/applications/credit_reports.html
   - src/los/suite_data.py
   - src/los/rules/base.py
+  - src/los/rules/ar19_hvcre.py
   - scripts/check_rdd_coverage.py
   - src/los/rdd_reader_deltas.json
   - scripts/project_rdd.py
@@ -37,6 +38,7 @@ touches:
   - tests/test_calendars.py
   - tests/test_retention.py
   - tests/api/operation_roles.d/rdd-d11-timing.csv
+  - tests/api/test_rdd_d11_timing.py
 lane: none
 gate: python3 scripts/check_rdd_coverage.py --strict && python3 scripts/project_rdd.py --check && python3 scripts/check_parameters.py && python3 scripts/dev.py test tests/test_rdd_controls.py tests/test_calendars.py tests/test_retention.py tests/api/test_operation_roles.py
 requirements: [R1]
@@ -129,5 +131,6 @@ Apply [07p-continuity-overlay](07p-continuity-overlay.md) and Section 5 of [regu
 - Use the existing territory review fact history and application document operation to record a scoped D05 zero-peer search and its independent sign-off. Document the evidence fields in the existing fact operation. Keep separate board, notice, concurrence, and reviewer evidence requirements.
 - Pass the matched release binding and date to the office-closure calendar at runtime construction. Migrate the role catalog at its reference loader. Keep the operation permission registry and actor-specific delegation checks in force.
 - Check an awarded HPML small-loan appraisal exemption against the checked annual amount at actual consummation in `workflow/gates/g05_g07.py`. Keep the independent executed principal and current evidence checks.
+- Select the HVCRE risk weight at the verified exposure date in AR-19 and at booking. Require the dated risk-weight source for a matched HVCRE loan and keep separately authorized classifications and booked snapshots intact.
 - Display the current fictional bureau score bounds through the credit report reader. Preserve the ordinary report list and the ranges stored on earlier reports. The screen needs an explicit review state when its checked simulator range is unavailable.
 - Complete the step so `python3 scripts/check_rdd_coverage.py --strict` and the full gate exit 0 without waiting for a new Foundation release.
