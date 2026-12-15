@@ -6,7 +6,7 @@ from datetime import date
 
 from los.db.connection import transaction
 from los.errors import FactError
-from los.operations.registry import Call, NotFound, operation
+from los.operations.registry import Call, NotFound, operation, unavailable_role_review
 from los.originator_evidence import strict_date, valid_identifier
 from los.services.intake import create_row
 from los.spec import implements
@@ -266,7 +266,6 @@ def profiles(call: Call) -> dict:
     "/applications/{application_id}/credit-requests/{credit_request_id}/originator-corrections",
     summary="Review an originator evidence correction",
     roles=("compliance",),
-    unavailable_role_review="The locked-amendment policy or dated role catalog needs review.",
     body={
         "quarter": "Text",
         "action_date": "Date",
@@ -280,6 +279,7 @@ def profiles(call: Call) -> dict:
         "reason": "Text",
     },
 )
+@unavailable_role_review("The locked-amendment policy or dated role catalog needs review.")
 def correct(call: Call) -> dict:
     """Approve a sourced correction by an independent compliance user. A locked row only gets a pending proposal.
 

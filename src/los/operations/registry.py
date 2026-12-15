@@ -108,6 +108,18 @@ _MODULES_LOADED = False
 _MODULES_LOCK = threading.RLock()
 
 
+def unavailable_role_review(message: str) -> Callable[[Callable[[Call], Any]], Callable[[Call], Any]]:
+    """Declare a fail-closed policy-review response for a native candidate role."""
+    if not isinstance(message, str) or not message.strip():
+        raise ValueError("A policy-review reason is required.")
+
+    def mark(handler: Callable[[Call], Any]) -> Callable[[Call], Any]:
+        handler.__dict__["_unavailable_role_review"] = message
+        return handler
+
+    return mark
+
+
 def operation(
     name: str,
     method: str,
@@ -117,7 +129,6 @@ def operation(
     roles: tuple[str, ...] = (),
     public: bool = False,
     body: dict[str, str] | None = None,
-    unavailable_role_review: str = "",
 ) -> Callable[[Callable[[Call], Any]], Callable[[Call], Any]]:
     """Register a handler as an operation. Write each argument as plain text: a script reads the source.
 
@@ -135,7 +146,7 @@ def operation(
             dict(body or {}),
             handler,
             name in READ_ONLY_POSTS,
-            unavailable_role_review,
+            getattr(handler, "_unavailable_role_review", ""),
         )
         return handler
 
