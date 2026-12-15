@@ -72,6 +72,7 @@ def lending_limit(ctx: RuleContext, application_id: str) -> Result:
     binding = ctx.binding_status()
     if binding == "review":
         raise MissingFact("setting", "binding", "matched_release")
+    local_override = None
     if binding == "legacy":
         base = ctx.param("lending_limit_base")
         limit = _share_of(base, ctx.param("lending_limit_pct"))
@@ -123,23 +124,44 @@ def lending_limit(ctx: RuleContext, application_id: str) -> Result:
         limit = _share_of(base, limit_row.value)
         native_base = ctx.param("lending_limit_base")
         if Decimal(native_base) != base:
-            return Result(
-                INDETERMINATE,
-                details={
-                    "settings": [_setting_evidence(r) for r in ctx.setting_reads],
-                    "candidate_base": str(base),
-                    "native_base": str(native_base),
-                    "legal_threshold": "unavailable",
-                    "internal_warning": "unavailable",
-                    "portfolio_reconciliation": "review_required",
-                },
-                rationale="The approved native base must match the dated release base.",
-                missing_facts=(f"application:{application_id}:portfolio_reconciliation",),
-            )
+            selected = ctx.approved_local_parameter("lending_limit_base", base_row)
+            if (
+                selected is not None
+                and selected.status == "local_unpublished"
+                and selected.value == native_base
+                and str(selected.version) == ctx.params_read["lending_limit_base"]
+                and isinstance(selected.value, Decimal)
+                and selected.value.is_finite()
+                and selected.value > 0
+            ):
+                base = selected.value
+                limit = _share_of(base, limit_row.value)
+                local_override = {
+                    "status": "local_unpublished",
+                    "release_base": str(base_row.value),
+                    "local_base": str(base),
+                    "parameter_version": selected.version,
+                    "change_id": selected.change_id,
+                }
+            else:
+                return Result(
+                    INDETERMINATE,
+                    details={
+                        "settings": [_setting_evidence(r) for r in ctx.setting_reads],
+                        "candidate_base": str(base),
+                        "native_base": str(native_base),
+                        "legal_threshold": "unavailable",
+                        "internal_warning": "unavailable",
+                        "portfolio_reconciliation": "review_required",
+                    },
+                    rationale="The approved native base must match the dated release base.",
+                    missing_facts=(f"application:{application_id}:portfolio_reconciliation",),
+                )
 
     review_details = (
         {
             "settings": [_setting_evidence(r) for r in ctx.setting_reads],
+            "local_parameter_override": local_override,
             "portfolio_reconciliation": "review_required",
             "portfolio_reconciliation_missing": f"application:{application_id}:portfolio_reconciliation",
         }
