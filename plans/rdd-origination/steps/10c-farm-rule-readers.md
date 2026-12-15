@@ -5,7 +5,6 @@ depends_on: [08-farm-values]
 touches:
   - scripts/check_rdd_coverage.py
   - src/los/rdd_reader_deltas.json
-  - src/los/rules/ar10_eligibility_class.py
   - src/los/rules/ar11_scope_of_financing.py
   - src/los/rules/ar12_territory.py
   - src/los/rules/ar14_ybs.py
@@ -40,6 +39,7 @@ complete the dated readers and source tests in `tests/rules/test_rdd_farm_rule_r
    - Keep the origination scope. Prove that missing secondary-market designation and sale facts do not exclude an otherwise covered producer request. Preserve the separate rural-home exclusion. Record `brr.secondary_market.designation_period` as a verified boundary at the controls join. Use the independent Compliance evaluator for the synthetic proof at 179 and 180 elapsed days and for actual sale.
 2. **ELIG & Rural Home Cap (`src/los/rules/ar10_eligibility_class.py`, `src/los/rules/ar11_scope_of_financing.py`):**
    - Complete checked dated reader proofs (active, mutated value, missing/out-of-window hold, preserving legal scope caveats) for `elig.farm_related_service.income_share`, `elig.processing_marketing.direct_extension`, `elig.processing_marketing.ownership`, `elig.rural_area.population`, `elig.rural_home.direct_lender_portfolio_cap`, `policy.native.outstanding_loans_prior_fye`, and `policy.native.rural_home_loans_outstanding`.
+   - Use the existing AR-10 readers for the four eligibility checks. Prove the dated selection and holds through the rule evaluator.
    - Bind D15 scope/evidence policy checks in `ar11_scope_of_financing.py` for `lender.d15.coverage_separation`, `lender.d15.measure_evidence`, `lender.d15.other_needs_cap`, and `lender.d15.repayment_source_verification` (noting that `lender.d15.part_time_approval` remains owned by `10-controls` in `src/los/workflow/gates/g01_g04.py`). Require explicit review holds when measure, repayment-source, or cap evidence is missing or policy is unavailable; never reuse this screen as Reg Z or HMDA coverage.
 3. **TERR (`src/los/rules/ar12_territory.py`):**
    - Bind and test `lender.d05.dated_charter`, `lender.d05.each_peer_notice_concurrence`, `lender.d05.peer_search_scope`, `lender.d05.policy_authorization`, and `lender.d05.silence_is_not_concurrence` at the evaluation date. Require dated charter evidence, peer notice or affirmative written concurrence (never treating silence as concurrence), peer search scope, and board policy authorization; hold when evidence or active policy is missing while keeping pre-adoption and legacy fixtures intact.
