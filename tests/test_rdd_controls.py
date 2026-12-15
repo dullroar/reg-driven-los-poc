@@ -1367,3 +1367,46 @@ def test_fictional_bureau_legacy_parameters_remain_available(rt):
     result = pull(rt, party, app)
     score = values(rt, "credit_score", result.credit_score_id)
     assert (score["score"], score["range_low"], score["range_high"], score["model_version"]) == (720, 300, 850, "1.0")
+
+
+def test_scorecard_uses_same_checked_bureau_model_and_holds_missing(rt, monkeypatch):
+    from dataclasses import replace
+
+    from los.services import scorecard
+    from los.suite_data import read_los_setting
+    from tests.services import test_scorecard as fixture
+
+    rt.clock.set(at(2027, 3, 3))
+    fixture.srt.__wrapped__(rt)
+    old = fixture.pull(rt, "P1")
+    fixture.pull(rt, "P2")
+    assert scorecard.evaluate(rt, fixture.APP).recommendation.result == "decline"
+
+    def changed(conn, key, day, **kwargs):
+        selected = read_los_setting(conn, key, day, **kwargs)
+        return (
+            replace(selected, value="2.0")
+            if selected and key == "policy.native.credit_bureau_score_version"
+            else selected
+        )
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    assert scorecard.evaluate(rt, fixture.APP).recommendation.result == "not_scored"
+    new = fixture.pull(rt, "P1")
+    fixture.pull(rt, "P2")
+    result = scorecard.evaluate(rt, fixture.APP)
+    assert result.recommendation.result == "decline"
+    assert result.borrowers[0].credit_score_id == new.credit_score_id != old.credit_score_id
+    fixture.fact(rt, "credit_score", new.credit_score_id, "model_name", "Unknown", source="third_party")
+    assert scorecard.evaluate(rt, fixture.APP).recommendation.result == "not_scored"
+    for name in ("credit_bureau_score_name", "credit_bureau_score_version"):
+        monkeypatch.setattr(
+            suite_data,
+            "read_los_setting",
+            lambda conn, key, day, name=name, **kw: (
+                None if key == "policy.native." + name else changed(conn, key, day, **kw)
+            ),
+        )
+        result = scorecard.evaluate(rt, fixture.APP)
+        assert result.recommendation.result == "not_scored"
+        assert all(b.score is None for b in result.borrowers)
