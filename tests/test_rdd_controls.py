@@ -1141,3 +1141,104 @@ def test_g05_small_loan_checked_actual_date_and_changed_source(grt, monkeypatch)
     assert "G05_HPML_PRINCIPAL_REVIEW" not in codes()
     altered(None)
     assert "G05_HPML_DUTY_UNVERIFIED" in codes()
+
+
+def test_d05_empty_scoped_peer_roster_requires_signoff(grt):  # noqa: F811
+    from los.services.facts import record_facts
+    from los.workflow.events import record_event
+    from los.workflow.gates.g05_g07 import _territory_review_blocker
+    from tests.workflow.test_gates_g05_g07 import APP, REQUEST, _determine, _fact, _row
+
+    rt = grt
+    _row(rt, "document", "D05-SEARCH")
+    record_event(rt, APP, "application_document_recorded", by="setup", payload={"document_id": "D05-SEARCH"})
+    rt.conn.execute(
+        "INSERT INTO app_user (user_id, display_name, roles) VALUES ('d05-reviewer', 'Reviewer', '[\"compliance\"]')"
+    )
+    _fact(rt, "credit_request", REQUEST, "product_id", "term_real_estate")
+    _determine(rt, "AR-12", APP, "concurrence_required", operations_counties=["19153"], record_on_file=True)
+    review = {
+        "application_id": APP,
+        "credit_request_id": REQUEST,
+        "borrower_party_id": "P1",
+        "credit_form": "closed_end",
+        "product_id": "term_real_estate",
+        "counties": ["19153"],
+        "institution_ids": [],
+        "institutions_complete": True,
+        "reviewed_by": "d05-reviewer",
+        "reviewed_at": "2027-02-28T12:00:00+00:00",
+        "concurrences": {},
+    }
+    record_facts(
+        rt,
+        "application",
+        APP,
+        {"territory_review": review},
+        by="d05-reviewer",
+        source="document",
+        supporting_document_id="D05-SEARCH",
+    )
+    result = _territory_review_blocker(rt, APP, rt.clock.today())
+    assert result and result.code == "G05_TERRITORY_NO_PEER_SIGNOFF_REVIEW"
+    assert "independent" in result.text
+
+
+def test_d15_current_and_recorded_approval_boundary(grt, monkeypatch):  # noqa: F811
+    from los.workflow.events import record_event
+    from los.workflow.gates import g05_g07
+    from los.workflow.gates.g01_g04 import ar11_scope_blockers
+    from tests.workflow.test_gates_g05_g07 import APP, REQUEST, _determine, _fact, _row
+
+    rt = grt
+    _determine(rt, "AR-11", APP, "part_time", purpose_allocation_ids_outside_scope=[])
+    fact = rt.store.get("credit_request", REQUEST, "requested_amount")
+    rt.conn.execute(
+        "UPDATE determination SET facts_read=? WHERE rule_id='AR-11' AND superseded_at IS NULL",
+        (json.dumps({f"credit_request:{REQUEST}:requested_amount": str(fact.fact_id)}),),
+    )
+    _row(rt, "credit_decision", "D15-APPROVAL", application_id=APP)
+    rt.store.set(
+        "credit_decision", "D15-APPROVAL", "decision", "approve", source="staff_observed", collected_by="u-appr"
+    )
+    rt.store.set(
+        "credit_decision", "D15-APPROVAL", "decided_at", rt.clock.now(), source="staff_observed", collected_by="u-appr"
+    )
+    record_event(
+        rt,
+        APP,
+        "EV-10",
+        by="u-appr",
+        payload={
+            "decision_id": "D15-APPROVAL",
+            "decision": "approve",
+            "state": "approved",
+            "approved_request_ids": [REQUEST],
+        },
+    )
+    assert g05_g07._current_approval_day(rt, APP, [REQUEST]) == date(2027, 3, 1)
+    rt.clock.advance(days=8)
+
+    def d15_codes(day):
+        return {b.code for b in ar11_scope_blockers(rt, APP, "G05", as_of=day) if "_D15_" in b.code}
+
+    assert d15_codes(g05_g07._current_approval_day(rt, APP, [REQUEST])) == set()
+    assert d15_codes(rt.clock.today()) == {"G05_D15_SECOND_APPROVAL_REVIEW", "G05_D15_STRESS_WORKSHEET_REVIEW"}
+    assert {b.code for b in ar11_scope_blockers(rt, APP, "G03") if "_D15_" in b.code} == {
+        "G03_D15_SECOND_APPROVAL_REVIEW",
+        "G03_D15_STRESS_WORKSHEET_REVIEW",
+    }
+    with monkeypatch.context() as patch:
+        patch.setattr(g05_g07, "events_of", lambda *args: [])
+        assert g05_g07._current_approval_day(rt, APP, [REQUEST]) is None
+        assert d15_codes(rt.clock.today())
+    from los.workflow.terms import record_terms
+    from tests.workflow.test_gates_g05_g07 import TERMS
+
+    record_terms(rt, REQUEST, "executed", {**TERMS, "amount": "400001.00"}, by="u-closer")
+    assert g05_g07._current_approval_day(rt, APP, [REQUEST]) is None
+    record_terms(rt, REQUEST, "executed", TERMS, by="u-closer")
+    assert g05_g07._current_approval_day(rt, APP, [REQUEST]) == date(2027, 3, 1)
+    _fact(rt, "credit_request", REQUEST, "requested_amount", Decimal("400001"))
+    assert g05_g07._current_approval_day(rt, APP, [REQUEST]) is None
+    assert d15_codes(rt.clock.today())
