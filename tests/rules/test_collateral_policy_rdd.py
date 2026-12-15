@@ -25,6 +25,24 @@ def release(rt, tmp_path):
 
     def attach(ctx):
         def setting(key, day, **kwargs):
+            if key == "cev.fca.income_capacity_threshold":
+                from los.suite_data import SelectedSetting
+
+                # This synthetic repin changes the appraisal threshold only.
+                # Preserve a separate, explicit income threshold for this fixture.
+                return SelectedSetting(
+                    key,
+                    "synthetic-income-threshold",
+                    matched(),
+                    day.isoformat(),
+                    "event_date",
+                    "USD",
+                    "decimal",
+                    Decimal("250000"),
+                    "synthetic test fixture",
+                    "2026-12-07",
+                    "2026-12-08",
+                )
             return read_los_setting(rt.conn, key, day, root=tmp_path, **kwargs)
 
         def matched():
@@ -235,3 +253,50 @@ def test_large_flood_loan_does_not_need_origination_date_to_reject_small_loan_ex
     ctx._source._facts[("credit_request", "CR1")]["note_amount"] = Decimal("5000.00")
     with pytest.raises(MissingFact, match="flood_escrow_transaction_date"):
         _exemption(ctx, "C1", "CR1")
+
+
+def test_cev_income_threshold_is_independent_of_appraisal_threshold(rt):
+    from dataclasses import replace
+
+    day = date(2027, 3, 3)
+    bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+
+    def run(income_override=None):
+        ctx = test_ar13.context(value="260000")
+        ctx.as_of = day
+        ctx._source.binding_status = lambda: "matched"
+        ctx._source.matched_release = lambda: bundle
+
+        def setting(key, when, **kwargs):
+            selected = read_los_setting(rt.conn, key, when, root=ROOT, **kwargs)
+            if key == "cev.fca.income_capacity_threshold" and income_override is not None:
+                return replace(selected, value=income_override)
+            return selected
+
+        ctx._source.setting = setting
+        return evaluate("AR-13", ctx, "CL1")
+
+    original = run()
+    assert original.outcome == "appraisal_licensed_or_certified"
+    assert "collateral_link:CL1:income_capacity_basis" in original.missing_facts
+    changed = run(Decimal("300000"))
+    assert changed.outcome == original.outcome
+    assert "collateral_link:CL1:income_capacity_basis" not in changed.missing_facts
+    assert changed.details["income_capacity_documentation_required"] is False
+
+
+def test_hvcre_2027_guidance_and_definition_from_matched_release(rt):
+    day = date(2027, 3, 3)
+    bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+    ctx = test_ar19.context(
+        as_of=day, credit_request={"expected_closing_date": day, "requested_amount": Decimal("499999.99")}
+    )
+    ctx._source.binding_status = lambda: "matched"
+    ctx._source.matched_release = lambda: bundle
+    ctx._source.setting = lambda key, when, **args: read_los_setting(rt.conn, key, when, root=ROOT, **args)
+    result = evaluate("AR-19", ctx, "CR1")
+    assert result.outcome == "not_hvcre" and result.details["exclusion"] == "small_loan"
+    evidence = {row["key"]: row["row_id"] for row in result.details["setting_evidence"]}
+    assert evidence["lender.d25.guidance_adoption_date"] == "d25-guidance-adoption-date"
+    assert evidence["hvcre.fca.implementation_guidance"] == "continuity-hvcre-fca-guidance-2026"
+    assert evidence["hvcre.definition.conditions"] == "continuity-hvcre-definition-snapshot"

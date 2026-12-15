@@ -97,8 +97,23 @@ def collateral_evaluation_type(ctx: RuleContext, collateral_link_id: str) -> Res
     else:
         outcome = VALUATION
 
+    income_threshold = licensed
+    if selected is not None:
+        income_setting = ctx.setting(
+            "cev.fca.income_capacity_threshold", unit="USD", selector="event_date", value_type="decimal"
+        )
+        if (
+            income_setting is None
+            or ctx.binding_status() != "matched"
+            or income_setting.bundle_id != ctx.matched_release()
+            or not isinstance(income_setting.value, Decimal)
+            or not income_setting.value.is_finite()
+            or income_setting.value < 0
+        ):
+            raise MissingFact("setting", "cev.fca.income_capacity_threshold", "verified_dated_row")
+        income_threshold = income_setting.value
     income_documentation, income_reason, income_missing = income_capacity_duty(
-        ctx, collateral_link_id, applicable=value > licensed
+        ctx, collateral_link_id, applicable=value > income_threshold
     )
 
     exemption_basis = ""

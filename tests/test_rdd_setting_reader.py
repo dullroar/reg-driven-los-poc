@@ -556,3 +556,14 @@ def test_unknown_value_omission_allows_typed_continuity(rt):
         rt.conn, "policy.native.lending_limit_base", date(2027, 8, 1), root=ROOT,
         unit="USD", selector="event_date", value_type="decimal",
     ) is None
+
+
+def test_cev_income_threshold_local_admission_is_typed_and_pin_bound(rt, released_copy):
+    key = "cev.fca.income_capacity_threshold"
+    args = dict(selector="event_date", unit="USD", value_type="decimal")
+    day = date(2027, 3, 3)
+    result = read_los_setting(rt.conn, key, day, root=ROOT, **args)
+    assert result is not None and result.value == Decimal("250000")
+    assert result.row_id == "continuity-cev-income-capacity-snapshot"
+    assert read_los_setting(rt.conn, key, day, root=ROOT, **{**args, "unit": "none"}) is None
+    assert read_los_setting(rt.conn, key, day, root=released_copy, **args) is None
