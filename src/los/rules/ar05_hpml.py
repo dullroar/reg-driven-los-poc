@@ -101,6 +101,19 @@ def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
         raise MissingFact("pricing_terms", pricing_id, "comparable_apor_evidence")
     first_lien = ctx.fact("collateral_link", link_id, "lien_position") <= 1
     threshold, lien_kind = _threshold(ctx, credit_request_id, first_lien, rate_set_date, collateral_id, pricing_id)
+    source_row = next((row for row in reversed(ctx.setting_reads) if row.key == "hpml.rate_spread_thresholds"), None)
+    threshold_receipt = (
+        {
+            "bundle_id": source_row.bundle_id,
+            "row_id": source_row.row_id,
+            "as_of": source_row.as_of,
+            "pricing_id": pricing_id,
+            "link_id": link_id,
+            "threshold": str(threshold),
+        }
+        if source_row is not None
+        else None
+    )
 
     if rate_spread < threshold:
         return Result(
@@ -108,6 +121,7 @@ def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
             details=_details(
                 rate_spread=str(rate_spread),
                 threshold=str(threshold),
+                threshold_receipt=threshold_receipt,
                 principal_dwelling_collateral_id=collateral_id,
             ),
             rationale=(
@@ -173,6 +187,7 @@ def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
         details=_details(
             rate_spread=str(rate_spread),
             threshold=str(threshold),
+            threshold_receipt=threshold_receipt,
             escrow_required=escrow_required,
             escrow_exemption=escrow_exemption,
             appraisal_required=appraisal_required,
@@ -613,6 +628,7 @@ def _details(
     second_appraisal_status: str = "not_required",
     second_appraisal_reason: str = "",
     principal_dwelling_collateral_id: str = "",
+    threshold_receipt: dict | None = None,
 ) -> dict[str, Any]:
     """Give every outcome the same keys, because gates, screens and reports read them."""
     return {
@@ -626,4 +642,5 @@ def _details(
         "second_appraisal_status": second_appraisal_status,
         "second_appraisal_reason": second_appraisal_reason,
         "principal_dwelling_collateral_id": principal_dwelling_collateral_id,
+        **({"threshold_receipt": threshold_receipt} if threshold_receipt is not None else {}),
     }
