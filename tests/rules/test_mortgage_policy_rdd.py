@@ -402,3 +402,18 @@ def test_income_authority_checked_by_factor_review(rt, monkeypatch):
     ctx._source.setting = changed
     with pytest.raises(FactError, match="dated income"):
         atr._check_factors(ctx, "R", review, calculation, {"d"})
+
+
+def test_missing_closing_uses_checked_threshold_only_for_large_loan(rt):
+    from los.rules.ar05_hpml import _appraisal_exemption
+    from los.rules.base import MissingFact
+
+    day = date(2027, 3, 3)
+    large = matched(hpml_context(day), rt)
+    large._source._facts[("credit_request", "CR1")].pop("expected_closing_date")
+    assert _appraisal_exemption(large, "CR1", "C1", day) == ""
+    small = matched(hpml_context(day), rt)
+    small._source._facts[("credit_request", "CR1")].pop("expected_closing_date")
+    small._source._facts[("credit_request", "CR1")]["requested_amount"] = Decimal("1")
+    with pytest.raises(MissingFact):
+        _appraisal_exemption(small, "CR1", "C1", day)

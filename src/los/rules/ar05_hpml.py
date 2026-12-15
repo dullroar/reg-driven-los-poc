@@ -415,6 +415,26 @@ def _appraisal_exemption(ctx: RuleContext, credit_request_id: str, collateral_id
         # With no usable date, a large loan can proceed only within the published
         # current and following-year horizon. G-05 rechecks any saved exemption.
         closing = ctx.fact("credit_request", credit_request_id, "expected_closing_date", default=None)
+        if (not isinstance(closing, date) or closing < rate_set_date) and _binding(ctx) == "matched":
+            as_of = max(rate_set_date, ctx.as_of)
+            current = ctx.setting(
+                "hpml.appraisal.small_loan_exemption",
+                unit="USD",
+                selector="consummation_date",
+                value_type="decimal",
+                as_of=as_of,
+            )
+            following = ctx.setting(
+                "hpml.appraisal.small_loan_exemption",
+                unit="USD",
+                selector="consummation_date",
+                value_type="decimal",
+                as_of=date(as_of.year + 1, 1, 1),
+            )
+            if current is not None:
+                ceiling = max(current.value, following.value if following is not None else current.value)
+                if _loan_amount(ctx, credit_request_id) > ceiling:
+                    small_loan_error = None
         if (not isinstance(closing, date) or closing < rate_set_date) and _binding(ctx) != "matched":
             try:
                 year = max(rate_set_date.year, ctx.as_of.year)
