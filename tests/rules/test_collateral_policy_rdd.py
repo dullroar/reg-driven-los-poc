@@ -363,3 +363,37 @@ def test_hvcre_property_ltv_uses_dated_category_and_holds_missing_or_changed_sou
         return replace(row, value=values)
 
     assert run(lower).outcome == "hvcre"
+
+
+def test_post_adoption_contents_requires_bound_building_category(rt):
+    from los.rules.ar16_flood import contents_scope
+    from los.rules.base import MissingFact
+    from los.suite_data import read_los_policy_adoption
+
+    day = date(2027, 3, 3)
+    ctx = test_ar16.context(
+        as_of=day,
+        credit_request={
+            "flood_contents_collateral": {
+                "pledged": True,
+                "building_id": "B1",
+                "nfip_limit": "100000",
+                "insurable_value": "80000",
+                "reference": "synthetic",
+            }
+        },
+    )
+    bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+    ctx._source.binding_status = lambda: "matched"
+    ctx._source.matched_release = lambda: bundle
+    ctx._source.setting = lambda key, when, **args: read_los_setting(rt.conn, key, when, root=ROOT, **args)
+    ctx._source.policy_adoption = lambda key, when, **args: read_los_policy_adoption(
+        rt.conn, key, when, root=ROOT, **args
+    )
+    building = {"building_id": "B1", "status": "designated_loan"}
+    with pytest.raises(MissingFact):
+        contents_scope(ctx, "CR1", [building])
+    assert contents_scope(ctx, "CR1", [{**building, "nfip_limit_key": "residential_1_4_building"}]) == {
+        "building_id": "B1",
+        "cap": "80000.00",
+    }
