@@ -720,6 +720,73 @@ def _hpml_principal_matches(rt: Runtime, request_id: str, actual: Any, cutoff: d
         return False
 
 
+def _current_approval_day(rt: Runtime, application_id: str, requests: list[str]) -> date | None:
+    """Use an actual current approval only when its terms and scope still match."""
+    from los.workflow.terms import current_terms
+
+    events = events_of(rt, application_id, "EV-10")
+    if not events or not requests:
+        return None
+    event = events[-1]
+    if (
+        event.occurred_at.utcoffset() is None
+        or event.recorded_at.utcoffset() is None
+        or event.occurred_at > rt.clock.now()
+        or event.recorded_at > rt.clock.now()
+        or event.payload.get("state") != "approved"
+        or event.payload.get("approved_request_ids") != sorted(requests)
+    ):
+        return None
+    decision_id = event.payload.get("decision_id")
+    if (
+        not isinstance(decision_id, str)
+        or not rt.conn.execute(
+            "SELECT 1 FROM credit_decision WHERE id=? AND application_id=?", (decision_id, application_id)
+        ).fetchone()
+    ):
+        return None
+    decision = rt.store.get("credit_decision", decision_id, "decision")
+    decided = rt.store.get("credit_decision", decision_id, "decided_at")
+    if (
+        not decision
+        or decision.value != event.payload.get("decision")
+        or not decided
+        or decided.value != event.occurred_at
+    ):
+        return None
+    for request in requests:
+        approved = current_terms(rt, request, "approved")
+        executed = current_terms(rt, request, "executed")
+        row = rt.conn.execute(
+            "SELECT recorded_at, recorded_by FROM term_set WHERE credit_request_id=? AND stage='approved' "
+            "ORDER BY term_set_id DESC LIMIT 1",
+            (request,),
+        ).fetchone()
+        if not approved or approved != executed or not row or row["recorded_by"] != event.recorded_by:
+            return None
+        try:
+            if datetime.fromisoformat(row["recorded_at"]) != event.recorded_at:
+                return None
+        except (TypeError, ValueError):
+            return None
+    scope = determinations.current(rt.conn, "AR-11", application_id)
+    if scope is None or scope.outcome != "part_time":
+        return None
+    for key, version in scope.facts_read.items():
+        parts = key.split(":", 2)
+        if len(parts) != 3:
+            return None
+        fact = rt.store.get(*parts)
+        if fact is None or str(fact.fact_id) != str(version):
+            return None
+        try:
+            if datetime.fromisoformat(fact.collected_at) > event.recorded_at:
+                return None
+        except (TypeError, ValueError):
+            return None
+    return event.occurred_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+
+
 def _hpml_appraisal_blockers(rt: Runtime, application_id: str, closing: date, cutoff: datetime | None) -> list[Blocker]:
     """Check modeled second-appraisal evidence against each actual request result."""
     blockers = []
@@ -1228,7 +1295,8 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
             )
     from los.workflow.gates.g01_g04 import ar11_scope_blockers
 
-    blockers.extend(ar11_scope_blockers(rt, application_id, "G05", as_of=consummation_date))
+    approval_day = _current_approval_day(rt, application_id, ids)
+    blockers.extend(ar11_scope_blockers(rt, application_id, "G05", as_of=approval_day or consummation_date))
     for credit_request_id in ids:
         blockers.extend(_flood_coverage_blockers(rt, credit_request_id, consummation_date, "G-05"))
     blockers.extend(_stock_blockers(rt, ids))
