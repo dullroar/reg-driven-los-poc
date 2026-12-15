@@ -419,11 +419,34 @@ def hpml_copy_waiting(rt: Runtime, application_id: str, rule: DeadlineRule, trig
 
 @deadline("DL-18")
 @implements("DL-18")
-def decision_notice_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
-    """Prompt notice: the parameter in days, and never later than the DL-08 or DL-12 date (the earlier)."""
+def decision_notice_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    """Keep the existing FCA notice clock separate from the institutional D01 targets."""
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_setting
+
     start = event_day(trigger)
-    found = rt.params.get("prompt_decision_notice_days", start)
-    count = int(found[0]) if found is not None else 30
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() == "legacy":
+        found = rt.params.get("prompt_decision_notice_days", start)
+        count = int(found[0]) if found is not None else 30
+    else:
+        row = read_los_setting(
+            rt.conn,
+            "policy.native.prompt_decision_notice_days",
+            start,
+            unit="day",
+            selector="event_date",
+            value_type="integer",
+        )
+        if (
+            source.binding_status() != "matched"
+            or row is None
+            or row.bundle_id != source.matched_release()
+            or type(row.value) is not int
+            or row.value < 0
+        ):
+            return None
+        count = row.value
     due = add_days(start, count, CD, rt.calendars)
     marks = ",".join("?" for _ in NOTICE_CAP_RULES)
     rows = rt.conn.execute(

@@ -749,3 +749,159 @@ def test_d22_active_nonstock_pricing_remains_available(rt):
     result = pricing.assess_current_eir(rt, request)
     assert result.status == "current" and result.local_stock == ()
     assert result.local_origination[0].amount == Decimal("100.00")
+
+
+def test_d13_reporter_scope_changes_actual_year_job(rt, monkeypatch):
+    from los.services import daily
+    from tests.services.test_d13_setting import _events, _setup
+
+    _setup(rt)
+    original = daily.read_los_policy_adoption
+
+    def missing(conn, key, day, **kwargs):
+        return (
+            suite_data.PolicyAdoption("review")
+            if key == "lender.d13.reporter_scope"
+            else original(conn, key, day, **kwargs)
+        )
+
+    monkeypatch.setattr(daily, "read_los_policy_adoption", missing)
+    assert daily.run_daily(rt).hmda_year_policy_review == 1
+    assert not _events(rt)
+    monkeypatch.setattr(daily, "read_los_policy_adoption", original)
+    assert daily.run_daily(rt).hmda_year_policy_review == 0
+    assert len(_events(rt)) == 1
+    assert daily.run_daily(rt).hmda_year_policy_review == 0
+    assert len(_events(rt)) == 1
+
+
+def test_d14_policy_distinguishes_action_and_correction_dates(rt, monkeypatch):
+    from los.operations import originators
+    from tests.test_rdd_retention_committee import at
+
+    rt.clock.set(at(2027, 3, 3))
+    assert originators._correction_policy(rt, date(2027, 3, 1))
+    assert originators._correction_policy(rt, date(2027, 3, 3))
+    original = originators.read_los_policy_adoption
+
+    def missing(conn, key, day, **kwargs):
+        return (
+            suite_data.PolicyAdoption("review")
+            if key == "lender.d14.independent_correction"
+            else original(conn, key, day, **kwargs)
+        )
+
+    monkeypatch.setattr(originators, "read_los_policy_adoption", missing)
+    assert not originators._correction_policy(rt, date(2027, 3, 1))
+
+
+def test_d01_worklist_records_target_and_scoped_dispatch_without_changing_legal_clock(rt, monkeypatch):
+    from los.notices.render import notice_of_action_data
+    from los.notices.send import send_notice
+    from los.reports.worklists import work_lists
+    from los.workflow.events import record_event
+    from tests.notices import test_n01_n03 as n01
+
+    rt.clock.set(at(2027, 3, 3))
+    app = n01.app_rt.__wrapped__(rt)
+    app.store.set("application", n01.APP, "status", "underwriting", source="system_derived", collected_by="u1")
+    n01.put(app, "application", n01.APP, "assigned_csr_user_id", "u1")
+    record_event(app, n01.APP, "EV-04", by="u1")
+    app.clock.set(at(2027, 3, 5))
+    n01.put(app, "credit_decision", n01.DECISION, "decision", "counteroffer")
+    record_event(app, n01.APP, "EV-10", by="u1", payload={"decision_id": n01.DECISION, "decision": "counteroffer"})
+    app.clock.set(at(2027, 3, 6))
+    data = notice_of_action_data(app, n01.APP, n01.DECISION)
+    send_notice(
+        app,
+        n01.APP,
+        "N-01",
+        recipient_party_ids=["P1"],
+        method="us_mail",
+        by="u1",
+        data=data,
+        event_details={"decision_id": n01.DECISION, "decision": "counteroffer"},
+    )
+
+    def status():
+        rows = work_lists(app, {"user_id": "u1", "roles": ["customer_service_rep"], "party_id": None})[0]["rows"]
+        return next(row["prompt_notice_control"] for row in rows if row["application_id"] == n01.APP)
+
+    result = status()
+    assert result["decision_target"] == "met" and result["outer_control"] == "met"
+    assert result["target_due"] == "2027-03-18" and result["outer_due"] == "2027-04-02"
+    assert result["dispatch"] == "escalate"
+    record_event(app, n01.APP, "committee_decision_made", by="u1", payload={"upheld": True})
+    assert status()["committee_dispatch"] == "review_unlinked_notice"
+    original = suite_data.read_los_policy_adoption
+
+    def changed(conn, key, day, **kw):
+        row = original(conn, key, day, **kw)
+        return (
+            replace(row, selected=replace(row.selected, value=1)) if key == "lender.d01.decision_target_days" else row
+        )
+
+    monkeypatch.setattr(suite_data, "read_los_policy_adoption", changed)
+    assert status()["decision_target"] == "late"
+    monkeypatch.setattr(
+        suite_data,
+        "read_los_policy_adoption",
+        lambda conn, key, day, **kw: (
+            suite_data.PolicyAdoption("review")
+            if key == "lender.d01.outer_control_days"
+            else original(conn, key, day, **kw)
+        ),
+    )
+    assert status()["decision_target"] == "review"
+
+
+def test_hmda_demo_identity_requires_explicit_draft_profile(rt):
+    from los.reports.hmda_transmittal import profile
+
+    assert "lei" not in profile(rt, "2027")
+    draft = profile(rt, "2027", include_demo_identity=True)
+    assert draft["lei"] == "DEMO00FARMCREDIT0000"
+    assert all(value and value != "Unknown" for value in draft.values())
+
+
+def test_d01_same_day_dispatch_and_missing_legal_parameter_hold(rt, monkeypatch):
+    from los.deadlines.engine import load_rules
+    from los.deadlines.notice_clocks import decision_notice_due
+    from los.notices.render import notice_of_action_data
+    from los.notices.send import send_notice
+    from los.reports.worklists import work_lists
+    from los.workflow.events import record_event
+    from tests.notices import test_n01_n03 as n01
+
+    rt.clock.set(at(2027, 3, 3))
+    app = n01.app_rt.__wrapped__(rt)
+    app.store.set("application", n01.APP, "status", "underwriting", source="system_derived", collected_by="u1")
+    n01.put(app, "application", n01.APP, "assigned_csr_user_id", "u1")
+    record_event(app, n01.APP, "EV-04", by="u1")
+    n01.put(app, "credit_decision", n01.DECISION, "decision", "counteroffer")
+    decision = record_event(
+        app, n01.APP, "EV-10", by="u1", payload={"decision_id": n01.DECISION, "decision": "counteroffer"}
+    )
+    data = notice_of_action_data(app, n01.APP, n01.DECISION)
+    send_notice(
+        app,
+        n01.APP,
+        "N-01",
+        recipient_party_ids=["P1"],
+        method="us_mail",
+        by="u1",
+        data=data,
+        event_details={"decision_id": n01.DECISION, "decision": "counteroffer"},
+    )
+    row = work_lists(app, {"user_id": "u1", "roles": ["customer_service_rep"], "party_id": None})[0]["rows"][0]
+    assert row["prompt_notice_control"]["dispatch"] == "same_day"
+    rule = next(rule for rule in load_rules(app.reference_dir) if rule.spec_id == "DL-18")
+    assert decision_notice_due(app, n01.APP, rule, decision) is not None
+    _mutate(monkeypatch, "policy.native.prompt_decision_notice_days", lambda row: None)
+    assert decision_notice_due(app, n01.APP, rule, decision) is None
+    assert (
+        work_lists(app, {"user_id": "u1", "roles": ["customer_service_rep"], "party_id": None})[0]["rows"][0][
+            "prompt_notice_control"
+        ]["dispatch"]
+        == "same_day"
+    )

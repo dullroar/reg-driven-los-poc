@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -179,6 +180,113 @@ class _Reader:
         found = min(dated, key=lambda item: (item.due_at, item.deadline_id), default=None)
         return self.deadline(found) if found else None
 
+    def prompt_notice_control(self, application_id: str) -> dict[str, Any]:
+        """Summarize D01 institution targets separately from legal deadlines."""
+        from los.deadlines.fca_notice_evidence import decision_notice_recipients, written_notice_sends
+        from los.rules.sources import DatabaseSource
+        from los.suite_data import read_los_policy_adoption
+        from los.workflow.events import events_of
+
+        result: dict[str, Any] = {
+            "decision_target": "review",
+            "dispatch": "review",
+            "committee_dispatch": "not_applicable",
+        }
+        source = DatabaseSource(self.rt.conn, self.rt.catalog, self.rt.params)
+        if source.binding_status() != "matched":
+            return result
+        now = self.rt.clock.now()
+        complete = [
+            event
+            for event in events_of(self.rt, application_id, "EV-04")
+            if event.occurred_at <= now and event.recorded_at <= now
+        ]
+        decisions = [
+            event
+            for event in events_of(self.rt, application_id, "EV-10")
+            if event.occurred_at <= now and event.recorded_at <= now
+        ]
+        committee = [
+            event
+            for event in events_of(self.rt, application_id, "committee_decision_made")
+            if event.occurred_at <= now and event.recorded_at <= now
+        ]
+        result["evidence_present"] = bool(complete or decisions or committee)
+        if committee:
+            result["committee_dispatch"] = "review_unlinked_notice"
+        if not complete:
+            return result
+        completion = max(complete, key=lambda event: (event.occurred_at, event.event_id))
+        completion_day = completion.occurred_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+        policy = [
+            read_los_policy_adoption(
+                self.rt.conn, key, completion_day, unit="day", selector="event_date", value_type="integer"
+            )
+            for key in ("lender.d01.decision_target_days", "lender.d01.outer_control_days")
+        ]
+        if not all(
+            row.status == "active"
+            and row.selected is not None
+            and row.bundle_id == source.matched_release()
+            and type(row.selected.value) is int
+            and row.selected.value >= 0
+            for row in policy
+        ):
+            result["decision_target"] = (
+                "before_adoption" if all(row.status == "before_adoption" for row in policy) else "review"
+            )
+            return result
+        target, outer = (row.selected.value for row in policy)
+        if target > outer:
+            return result
+        result["target_due"] = (completion_day + timedelta(days=target)).isoformat()
+        result["outer_due"] = (completion_day + timedelta(days=outer)).isoformat()
+        later = [
+            event
+            for event in decisions
+            if (event.occurred_at, event.event_id) >= (completion.occurred_at, completion.event_id)
+        ]
+        if not later:
+            result["decision_target"] = (
+                "late" if self.rt.clock.today() > completion_day + timedelta(days=target) else "pending"
+            )
+            result["outer_control"] = (
+                "late" if self.rt.clock.today() > completion_day + timedelta(days=outer) else "pending"
+            )
+            return result
+        decision = min(later, key=lambda event: (event.occurred_at, event.event_id))
+        decision_day = decision.occurred_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+        result["decision_target"] = "met" if decision_day <= completion_day + timedelta(days=target) else "late"
+        result["outer_control"] = "met" if decision_day <= completion_day + timedelta(days=outer) else "late"
+        dispatch_policy = [
+            read_los_policy_adoption(
+                self.rt.conn, key, decision_day, unit="none", selector="event_date", value_type="text"
+            )
+            for key in ("lender.d01.decision_day_dispatch", "lender.d01.next_day_escalation")
+        ]
+        if not all(
+            row.status == "active"
+            and row.selected is not None
+            and row.bundle_id == source.matched_release()
+            and row.selected.value == value
+            for row, value in zip(dispatch_policy, ("same decision day", "next day"), strict=True)
+        ):
+            return result
+        decision_id = decision.payload.get("decision_id")
+        recipients = decision_notice_recipients(self.rt, application_id, decision)
+        if not isinstance(decision_id, str) or not recipients:
+            return result
+        sends = written_notice_sends(self.rt, application_id, decision_id)
+        if not all(
+            party in sends and sends[party].occurred_at <= now and sends[party].recorded_at <= now
+            for party in recipients
+        ):
+            result["dispatch"] = "escalate" if self.rt.clock.today() > decision_day else "pending"
+            return result
+        sent_day = max(sends[party].occurred_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date() for party in recipients)
+        result["dispatch"] = "same_day" if sent_day == decision_day else "escalate"
+        return result
+
     def assigned(self, attribute: str, final_too: bool = False) -> list[str]:
         """The applications where the acting user has this assignment: the open ones, or all of them."""
         return [
@@ -216,8 +324,24 @@ def _representative(read: _Reader) -> list[Row]:
             for item in read.open_legal_deadlines(application_id)
             if item.deadline_rule_id in read.notice_rules
         ]
-        if missing or tasks or notices:
-            rows.append(read.row(application_id, missing_items=missing, open_tasks=tasks, notices_due=notices))
+        prompt = read.prompt_notice_control(application_id)
+        if (
+            missing
+            or tasks
+            or notices
+            or prompt.get("dispatch") in {"pending", "same_day", "escalate"}
+            or prompt.get("decision_target") in {"pending", "late"}
+            or (prompt.get("decision_target") == "review" and prompt.get("evidence_present"))
+        ):
+            rows.append(
+                read.row(
+                    application_id,
+                    missing_items=missing,
+                    open_tasks=tasks,
+                    notices_due=notices,
+                    prompt_notice_control=prompt,
+                )
+            )
     return rows
 
 
@@ -399,6 +523,7 @@ SECTIONS = (
             ("missing_items", "Missing items"),
             ("open_tasks", "Open tasks"),
             ("notices_due", "Notices due"),
+            ("prompt_notice_control", "Prompt notice control"),
         ),
         _representative,
     ),
