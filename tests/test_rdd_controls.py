@@ -1287,3 +1287,83 @@ def test_trid_receipt_clock_tracks_checked_source_and_missing_holds(rt, monkeypa
 
     result = consummation_gate(rt, app, consummation_date=date(2027, 3, 15))
     assert "DL-05_SOURCE_REVIEW" in {blocker.code for blocker in result.blockers}
+
+
+def test_fictional_bureau_uses_bound_range_and_model_before_writing(rt, monkeypatch):
+    from dataclasses import replace
+
+    from los.errors import FactError
+    from los.suite_data import read_los_setting
+    from tests.services.test_credit_bureau import applicant, counts, pull, values
+
+    rt.clock.set(at(2027, 3, 3))
+    app, party = applicant(rt, "000-00-0720")
+    original = read_los_setting
+    changes = {
+        "policy.native.credit_bureau_score_min": 400,
+        "policy.native.credit_bureau_score_max": 700,
+        "policy.native.credit_bureau_score_version": "2.0",
+    }
+
+    def altered(conn, key, day, **kwargs):
+        selected = original(conn, key, day, **kwargs)
+        return replace(selected, value=changes[key]) if selected and key in changes else selected
+
+    monkeypatch.setattr(suite_data, "read_los_setting", altered)
+    result = pull(rt, party, app)
+    score = values(rt, "credit_score", result.credit_score_id)
+    assert (score["score"], score["range_low"], score["range_high"], score["model_version"]) == (518, 400, 700, "2.0")
+    before = counts(rt)
+    for missing in changes:
+        monkeypatch.setattr(
+            suite_data,
+            "read_los_setting",
+            lambda conn, key, day, missing=missing, **kw: None if key == missing else altered(conn, key, day, **kw),
+        )
+        with pytest.raises(FactError, match="verified dated value"):
+            pull(rt, party, app)
+        assert counts(rt) == before
+    monkeypatch.setattr(suite_data, "read_los_setting", altered)
+    changes["policy.native.credit_bureau_score_min"] = 701
+    with pytest.raises(FactError, match="score range"):
+        pull(rt, party, app)
+    assert counts(rt) == before
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "tax_id", "expected_score", "expected_version"),
+    [
+        ("credit_bureau_score_min", 400, "000-00-0001", 401, "1.0"),
+        ("credit_bureau_score_max", 700, "000-00-0720", 619, "1.0"),
+        ("credit_bureau_score_version", "2.0", "000-00-0720", 720, "2.0"),
+    ],
+)
+def test_fictional_bureau_each_bound_setting_changes_record(
+    rt, monkeypatch, name, value, tax_id, expected_score, expected_version
+):
+    from dataclasses import replace
+
+    from los.suite_data import read_los_setting
+    from tests.services.test_credit_bureau import applicant, pull, values
+
+    rt.clock.set(at(2027, 3, 3))
+    app, party = applicant(rt, tax_id)
+
+    def altered(conn, key, day, **kwargs):
+        selected = read_los_setting(conn, key, day, **kwargs)
+        return replace(selected, value=value) if selected and key == "policy.native." + name else selected
+
+    monkeypatch.setattr(suite_data, "read_los_setting", altered)
+    result = pull(rt, party, app)
+    score = values(rt, "credit_score", result.credit_score_id)
+    assert (score["score"], score["model_version"]) == (expected_score, expected_version)
+
+
+def test_fictional_bureau_legacy_parameters_remain_available(rt):
+    from tests.services.test_credit_bureau import applicant, pull, values
+
+    rt.conn.execute("DELETE FROM rdd_binding")
+    app, party = applicant(rt)
+    result = pull(rt, party, app)
+    score = values(rt, "credit_score", result.credit_score_id)
+    assert (score["score"], score["range_low"], score["range_high"], score["model_version"]) == (720, 300, 850, "1.0")

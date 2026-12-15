@@ -89,7 +89,16 @@ def score_tax_id(tax_id: str, reference_dir: str | Path, *, low: int = SCORE_MIN
 
 
 def _parameter(rt: Runtime, name: str):
-    if name in {"credit_bureau_name", "credit_bureau_address", "credit_bureau_phone", "credit_bureau_score_name"}:
+    integer_names = {"credit_bureau_score_min", "credit_bureau_score_max"}
+    checked_names = {
+        "credit_bureau_name",
+        "credit_bureau_address",
+        "credit_bureau_phone",
+        "credit_bureau_score_name",
+        "credit_bureau_score_version",
+        *integer_names,
+    }
+    if name in checked_names:
         from los.rules.sources import DatabaseSource
         from los.suite_data import read_los_setting
 
@@ -99,14 +108,19 @@ def _parameter(rt: Runtime, name: str):
                 rt.conn,
                 "policy.native." + name,
                 rt.clock.today(),
-                unit="none",
+                unit="count" if name in integer_names else "none",
                 selector="effective_date",
-                value_type="text",
+                value_type="integer" if name in integer_names else "text",
             )
             if (
                 selected is None
                 or source.binding_status() != "matched"
                 or selected.bundle_id != source.matched_release()
+                or (name in integer_names and type(selected.value) is not int)
+                or (
+                    name not in integer_names
+                    and (not isinstance(selected.value, str) or not selected.value.strip() or selected.value == UNKNOWN)
+                )
             ):
                 raise FactError(f"The parameter '{name}' has no verified dated value.")
             return selected.value
@@ -166,9 +180,16 @@ def pull_report(
             for link in links
         ):
             raise FactError("The fictional indicator requires a primary applicant on this application.")
+    from los.rules.sources import DatabaseSource
+
+    matched = DatabaseSource(rt.conn, rt.catalog, rt.params).binding_status() != "legacy"
     low = _parameter(rt, "credit_bureau_score_min")
     high = _parameter(rt, "credit_bureau_score_max")
+    if matched and (type(low) is not int or type(high) is not int or low < 0 or high < low or high > 999):
+        raise FactError("The fictional bureau score range needs review.")
     result = score_tax_id(tax_id, rt.reference_dir, low=low, high=high)
+    if matched and not result.factors:
+        raise FactError("The fictional bureau score has no configured factor band.")
     report = {
         "cra_name": _parameter(rt, "credit_bureau_name"),
         "cra_address": _parameter(rt, "credit_bureau_address"),
