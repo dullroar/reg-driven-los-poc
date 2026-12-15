@@ -20,7 +20,7 @@ FIELDS = ("kind", "key", "path", "reader", "test", "status", "owner", "reason", 
 MAPPING = Path("docs/rdd-mapping.csv")
 READER_DELTAS = Path("src/los/rdd_reader_deltas.json")
 # A receipt change is a reviewed code change, never an automatic scan result.
-READER_DELTAS_SHA256 = "737df2d8281286f2eb0fedcd0b25a22d4388515e9dbbc8255aea6e50fc65356a"
+READER_DELTAS_SHA256 = "fc6e387df3bb87fbd82980f9fbd14e802c14eb3ca4857a0978ce7f9b8d160501"
 
 
 def _rows(path: Path) -> list[dict[str, str]]:

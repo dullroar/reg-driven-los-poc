@@ -42,21 +42,21 @@
       "tuples": 88
     },
     {
-      "focused_test": "tests/deadlines/test_a14_flood_sibling_recur.py",
-      "occurrences": 30,
+      "focused_test": "tests/test_rdd_controls.py",
+      "occurrences": 85,
       "path": "src/los/deadlines/flood_sibling_evidence.py",
-      "reason": "Scoped building policy and notice receipts preserve current evidence.",
-      "sha256": "6db50d3c481e36d9d6b3bcb96032a444545b148ccb1a7a7148c4411a79e6918d",
+      "reason": "D11 uses scoped authenticated borrower or seller notice evidence and dated shorter-interval review.",
+      "sha256": "f466c9dd5e7f90d361bf79eaf74b617ad3152a1f25813adee093c6a48ad78edd",
       "source_step": "09d-protected-replay",
       "status": "verified",
-      "tuples": 26
+      "tuples": 60
     },
     {
       "focused_test": "tests/test_rdd_controls.py",
-      "occurrences": 128,
+      "occurrences": 126,
       "path": "src/los/deadlines/notice_clocks.py",
-      "reason": "D01 and D19 dated rights and notice clocks preserve actual evidence and event scope; focused control and deadline suites pass.",
-      "sha256": "529bd20c20689f57ad9e56ab504dabfe78b571f97bba565105da324e55c1b459",
+      "reason": "D01, D19 and incompleteness clocks preserve dated source selection, actual notice evidence and stated response date.",
+      "sha256": "0eddab432be4b4b17060de28203e505a443abe6db8aed762e5a499ef6f6ca2af",
       "source_step": "10-controls",
       "status": "verified",
       "tuples": 72
