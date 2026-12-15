@@ -215,13 +215,12 @@ def _dated_flags(
     beginning = bool(years_farming) and min(years_farming) <= beginning_limit
 
     # Do not deduct receipts without a common source ID (f02-review-rules-fca-shared-farm-income).
-    aggregate = sum(
-        (
-            _gross_cash_farm_income(ctx, party_id, transaction_date if binding == "matched" else None)
-            for party_id in obligors
-        ),
-        Decimal(0),
-    )
+    income_values = [
+        _gross_cash_farm_income(ctx, party_id, transaction_date if binding == "matched" else None)
+        for party_id in obligors
+    ]
+    aggregate = sum((value for value, _ in income_values), Decimal(0))
+    undated_proxy = any(proxy for _, proxy in income_values)
     eligible_small = any(
         ctx.fact("party", party_id, "party_kind") == "individual" or ctx.fact("party", party_id, "closely_held") == "Y"
         for party_id in farmer_obligors
@@ -262,14 +261,21 @@ def _dated_flags(
                 "primary_obligor_party_ids": sorted(obligors),
                 "joined_evidence_status": "review_required",
                 "joined_evidence_missing": [
-                    "ybs:normal_year_and_source_identity:verified", "ybs:experience_start_date:verified"
+                    "ybs:normal_year_and_source_identity:verified",
+                    "ybs:experience_start_date:verified",
+                    *(["ybs:completed_year_period:verified"] if undated_proxy else []),
                 ],
                 "candidate_young": young,
                 "candidate_beginning": beginning,
                 "candidate_small": small,
                 "candidate_income": str(aggregate),
                 "experience_basis": "calendar_year_approximation",
-                "income_basis": "latest_period_end_not_after_origination_unverified_normal_year",
+                "income_basis": (
+                    "sole_undated_statement_unverified_proxy"
+                    if undated_proxy
+                    else "latest_period_end_not_after_origination_unverified_normal_year"
+                ),
+                "income_completed_year_evidence": "review_required" if undated_proxy else "selected_dated_statement",
                 "settings": [
                     {
                         key: getattr(row, key)
@@ -385,21 +391,28 @@ def _influential_owners(ctx: RuleContext, entity_id: str, on: date) -> list[str]
     return owners
 
 
-def _gross_cash_farm_income(ctx: RuleContext, party_id: str, on: date | None = None) -> Decimal:
-    """Return the income from the newest statement that can carry income."""
+def _gross_cash_farm_income(ctx: RuleContext, party_id: str, on: date | None = None) -> tuple[Decimal, bool]:
+    """Return income and whether it is a sole undated local proxy."""
     statements = [
         statement_id
         for statement_id in ctx.children("party", party_id, "financial_statement")
         if ctx.fact("financial_statement", statement_id, "statement_type", default=None) != "balance_sheet"
     ]
+    undated_proxy = False
     if on is not None:
+        all_statements = statements
         statements = [
             statement_id
-            for statement_id in statements
+            for statement_id in all_statements
             if (end := ctx.fact("financial_statement", statement_id, "period_end", default=None)) is not None
             and isinstance(end, date)
             and end <= on
         ]
+        if not statements and len(all_statements) == 1:
+            only = all_statements[0]
+            if ctx.fact("financial_statement", only, "period_end", default=None) is None:
+                statements = [only]
+                undated_proxy = True
     if not statements:
         raise MissingFact("party", party_id, "financial_statement")
     newest = statements[0]
@@ -410,7 +423,7 @@ def _gross_cash_farm_income(ctx: RuleContext, party_id: str, on: date | None = N
             period_end = ctx.fact("financial_statement", statement_id, "period_end")
             if period_end > newest_end:
                 newest, newest_end = statement_id, period_end
-    return ctx.fact("financial_statement", newest, "gross_cash_farm_income")
+    return ctx.fact("financial_statement", newest, "gross_cash_farm_income"), undated_proxy
 
 
 def _age(born: date, on: date) -> int:

@@ -413,3 +413,82 @@ def test_hvcre_new_origination_on_implementation_day_uses_guidance(rt):
     evidence = {row["key"]: row["row_id"] for row in result.details["setting_evidence"]}
     assert evidence["hvcre.fca.implementation_guidance"] == "hvcre-fca-guidance-2026"
     assert evidence["hvcre.definition.conditions"] == "continuity-hvcre-definition-snapshot"
+
+
+def test_hvcre_undated_candidate_is_separate_from_origination(rt):
+    from dataclasses import replace
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    day = date(2027, 3, 3)
+    bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+
+    def context():
+        ctx = test_ar19.context(
+            as_of=day, credit_request={"expected_closing_date": None, "borrower_contributed_capital": Decimal("600000")}
+        )
+        ctx._source.binding_status = lambda: "matched"
+        ctx._source.matched_release = lambda: bundle
+        ctx._source.setting = lambda key, when, **args: read_los_setting(rt.conn, key, when, root=ROOT, **args)
+        return ctx
+
+    ctx = context()
+    result = evaluate("AR-19", ctx, "CR1")
+    assert result.outcome == "not_hvcre" and result.details["exclusion"] == "contributed_capital"
+    assert result.details["origination_date_basis"] == "unverified_evaluation_proxy"
+    assert result.details["origination_date_review"] == "review_required"
+    assert result.details["candidate_terms_relationship"] == "review_required"
+    assert "transaction_date" not in result.details
+
+    ctx = context()
+    fact = ctx._source._facts[("credit_request", "CR1")]
+    fact["hvcre_capital_evidence"] = {**fact["hvcre_capital_evidence"], "loan_amount": "1999999"}
+    assert evaluate("AR-19", ctx, "CR1").outcome == "indeterminate"
+
+    ctx = context()
+    setting = ctx._source.setting
+
+    def lower_ltv(key, when, **kwargs):
+        row = setting(key, when, **kwargs)
+        if row is not None and key == "hvcre.appendix_a.ltv_limits":
+            values = [dict(value) for value in row.value]
+            next(x for x in values if x["category"] == "commercial_multifamily_other_nonresidential_construction")[
+                "percent"
+            ] = "40"
+            return replace(row, value=values)
+        return row
+
+    ctx._source.setting = lower_ltv
+    assert evaluate("AR-19", ctx, "CR1").outcome == "indeterminate"
+
+    ctx = context()
+    ctx._source._children[("credit_request", "CR1", "loan")] = ["L1"]
+    ctx._source._facts[("loan", "L1")] = {"consummated_at": datetime(2028, 1, 1, tzinfo=ZoneInfo("America/Chicago"))}
+    result = evaluate("AR-19", ctx, "CR1")
+    assert result.outcome == "indeterminate"
+    assert "credit_request:CR1:consistent_origination_date" in result.missing_facts
+
+
+def test_hvcre_prefers_actual_loan_date_and_holds_inconsistent_dates(rt):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    day = date(2027, 3, 4)
+    bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+    ctx = test_ar19.context(
+        as_of=day, credit_request={"expected_closing_date": day, "borrower_contributed_capital": Decimal("600000")}
+    )
+    ctx._source.binding_status = lambda: "matched"
+    ctx._source.matched_release = lambda: bundle
+    ctx._source.setting = lambda key, when, **args: read_los_setting(rt.conn, key, when, root=ROOT, **args)
+    ctx._source._children[("credit_request", "CR1", "loan")] = ["L1"]
+    ctx._source._facts[("loan", "L1")] = {"consummated_at": datetime(2027, 3, 3, tzinfo=ZoneInfo("America/Chicago"))}
+    result = evaluate("AR-19", ctx, "CR1")
+    assert result.outcome == "not_hvcre", result
+    assert result.details["transaction_date"] == "2027-03-03"
+    assert result.details["origination_date_basis"] == "actual_consummation"
+    ctx._source._children[("credit_request", "CR1", "loan")].append("L2")
+    ctx._source._facts[("loan", "L2")] = {"consummated_at": datetime(2027, 3, 2, tzinfo=ZoneInfo("America/Chicago"))}
+    result = evaluate("AR-19", ctx, "CR1")
+    assert result.outcome == "indeterminate"
+    assert "credit_request:CR1:consistent_origination_date" in result.missing_facts
