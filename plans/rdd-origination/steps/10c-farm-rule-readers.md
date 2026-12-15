@@ -88,3 +88,10 @@ lending-limit test retains a proved lower bound when the two receipts proofs
 are missing. The D07 synthetic rows can be selected for an active date.
 The policy adoption reader cannot establish a pre-adoption date for those
 rows. Keep the result under review when there is no applicable source.
+
+Candidate `6ca1096d` (`candidate/rdd-origination-10c-ic7`) adds the IC-7 D16
+local-release test on top of the reconciled farm readers and passes `dev.py lint`.
+Reconcile and merge `10c` onto `plan/rdd-origination` after the baseline repair
+batch in [10-controls](10-controls.md) passes `scripts/dev.py check`, carrying
+`6ca1096d`'s local-release test so `10d` (`edcd4a2c`) and `10e` (`8f7d5256`)
+merge cleanly in order.
