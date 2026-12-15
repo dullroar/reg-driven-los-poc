@@ -85,7 +85,6 @@ class Calendars:
                     raise ValueError("The dated office closures are malformed.") from None
                 return frozenset(dates)
 
-            reader()
         return cls(holidays=holidays, office_closed=native_closed, closure_reader=reader)
 
     def closed_dates(self):

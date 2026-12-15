@@ -28,6 +28,12 @@ from los.rdd_continuity import load_continuity_overlay, select_continuity_overla
 _CONTINUITY_BUNDLE = "656d8deccb9890f80864420ed8385ad3e949b64575066018edac330c0fe849c5"
 _CONTINUITY_REVISION = "af2ac41293de11b5ca9efdbb37f753f1e1826935"
 _CONTINUITY_DIGEST = "db78e14ab3f3080bdafda2966de126c34d1d20c9848595aad8bde68f61fb3909"
+_TRUSTED_CONTINUITY_ROOT = Path(__file__).resolve().parents[2]
+_SCOPED_CONTINUITY_CONTRACTS = {
+    "policy.native.role_catalog": "e1dfb4600cb0f7ae4987576319a1f3bf3e2cb20eac4d76bdc443361b6db28101",
+    "policy.native.office_closures": "b084fdfe42fbfdaa142a35bb3bd49abb8d73744011929d3c658371f1e8ef5764",
+}
+_SCOPED_CONTINUITY_FIELDS = ("key", "selector", "unit", "type", "scope", "kind", "rows")
 _SOURCE_ONLY = frozenset(
     {
         "atr.qm.annual_amounts",
@@ -791,12 +797,24 @@ def _read_los_setting(
             return None
 
         def continuity() -> SelectedSetting | None:
-            if policy_schedule or lock["foundation_revision"] != _CONTINUITY_REVISION or bound[0] != _CONTINUITY_BUNDLE:
+            if policy_schedule or lock["foundation_revision"] != _CONTINUITY_REVISION:
                 return None
-            path = root / "docs/rdd-continuity-decisions.json"
+            overlay_root = root
+            if bound[0] != _CONTINUITY_BUNDLE:
+                expected = _SCOPED_CONTINUITY_CONTRACTS.get(key)
+                if (
+                    expected is None
+                    or local
+                    or source_only
+                    or _sha(_canonical({name: item[name] for name in _SCOPED_CONTINUITY_FIELDS})) != expected
+                    or _sha(_canonical({name: authority[name] for name in _SCOPED_CONTINUITY_FIELDS})) != expected
+                ):
+                    return None
+                overlay_root = _TRUSTED_CONTINUITY_ROOT
+            path = overlay_root / "docs/rdd-continuity-decisions.json"
             _regular(path)
             row = select_continuity_overlay(
-                load_continuity_overlay(root, expected_digest=_CONTINUITY_DIGEST), key, as_of
+                load_continuity_overlay(overlay_root, expected_digest=_CONTINUITY_DIGEST), key, as_of
             )
             if row is None or row["value"] == "Unknown":
                 return None
