@@ -1215,6 +1215,17 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
             blockers.append(
                 Blocker("DL-41_NOT_MET", f"The MLA disclosure for '{party}' on '{request}' needs evidence.", "DL-41")
             )
+    from los.deadlines.engine import TRID_CLOCK_REVIEW
+
+    for deadline in deadlines_of(rt, application_id):
+        if deadline.status == "open" and deadline.note == TRID_CLOCK_REVIEW:
+            blockers.append(
+                Blocker(
+                    f"{deadline.deadline_rule_id}_SOURCE_REVIEW",
+                    f"The dated clock for {deadline.deadline_rule_id} needs review.",
+                    deadline.deadline_rule_id,
+                )
+            )
     waiting = [r for r in _rules(rt) if r.spec_id in ("DL-02", "DL-05")]
     recorded_waits = {
         d.deadline_rule_id

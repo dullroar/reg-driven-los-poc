@@ -1242,3 +1242,48 @@ def test_d15_current_and_recorded_approval_boundary(grt, monkeypatch):  # noqa: 
     _fact(rt, "credit_request", REQUEST, "requested_amount", Decimal("400001"))
     assert g05_g07._current_approval_day(rt, APP, [REQUEST]) is None
     assert d15_codes(rt.clock.today())
+
+
+def test_trid_receipt_clock_tracks_checked_source_and_missing_holds(rt, monkeypatch):
+    from los.deadlines.engine import TRID_CLOCK_REVIEW, deadlines_of, sync
+    from los.workflow.events import record_event
+
+    app = "TRID-CHECKED"
+    rt.conn.execute(
+        "INSERT INTO application (id, created_at, created_by) VALUES (?, ?, 'u1')", (app, rt.clock.now().isoformat())
+    )
+    rt.conn.execute(
+        "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, evaluated_at)"
+        " VALUES ('AR-04', '1', 'application', ?, 'covered', ?)",
+        (app, rt.clock.now().isoformat()),
+    )
+    record_event(rt, app, "EV-14", by="u1", occurred_at=at(2027, 3, 9))
+
+    def row():
+        return next(item for item in deadlines_of(rt, app) if item.deadline_rule_id == "DL-05")
+
+    assert row().due_at == date(2027, 3, 12)
+    original = suite_data.read_los_setting
+
+    def changed(conn, key, day, **kwargs):
+        value = original(conn, key, day, **kwargs)
+        if key == "deadline.dl_05.row_6" and value is not None:
+            return replace(value, value={**value.value, "clock": "4 business days"})
+        return value
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    sync(rt, app)
+    assert row().due_at == date(2027, 3, 13)
+
+    def missing(conn, key, day, **kwargs):
+        return None if key == "deadline.dl_05.row_6" else original(conn, key, day, **kwargs)
+
+    monkeypatch.setattr(suite_data, "read_los_setting", missing)
+    sync(rt, app)
+    assert row().status == "open"
+    assert row().due_at is None
+    assert row().note == TRID_CLOCK_REVIEW
+    from los.workflow.gates.g05_g07 import consummation_gate
+
+    result = consummation_gate(rt, app, consummation_date=date(2027, 3, 15))
+    assert "DL-05_SOURCE_REVIEW" in {blocker.code for blocker in result.blockers}
