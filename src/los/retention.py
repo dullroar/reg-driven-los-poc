@@ -244,6 +244,32 @@ def _years(rt: Runtime, rule: Rule, as_of: date) -> int:
 def _class_date(rt: Runtime, rule: Rule, application_id: str) -> tuple[bool, date | None]:
     """Return `(applies, date)` for one class. `date` is `None` when the record must stay."""
     unit = rule.unit
+    governed = {
+        "credit_review_file": ("final_disposition", "years", "committee_decision_made"),
+        "appraisal_exemption": ("payoff", "life_of_loan_plus_years", "loan_ownership_ended"),
+        "origination_snapshot": ("payoff", "life_of_loan_plus_years", "loan_ownership_ended"),
+    }
+    if rule.record_type in governed:
+        ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), rt.clock.today())
+        if ctx.binding_status() != "legacy":
+            selected = ctx.setting(
+                "policy.native.retention_class_anchors", unit="none", selector="recorded_date", value_type="table"
+            )
+            expected_anchor, expected_unit, event_name = governed[rule.record_type]
+            try:
+                matches = [item for item in selected.value if item["record_type"] == rule.record_type]
+                if (
+                    ctx.binding_status() != "matched"
+                    or len(matches) != 1
+                    or rule.runs_from != expected_anchor
+                    or rule.unit != expected_unit
+                    or matches[0]["native_runs_from"] != rule.runs_from
+                    or matches[0]["period_parameter"] != rule.period_value
+                    or matches[0]["runtime_anchor"] != event_name
+                ):
+                    return True, None
+            except (AttributeError, TypeError, KeyError):
+                return True, None
     if rule.record_type == "credit_review_file" and (rule.runs_from != "final_disposition" or unit != "years"):
         ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), rt.clock.today())
         if ctx.binding_status() != "legacy":

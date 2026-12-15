@@ -262,12 +262,55 @@ def _check_separation(rt: Runtime, application_id: str, decider: str) -> None:
     check_duty_pair(rt, application_id, ORDER_VALUATION_VS_DECIDE, valuation, decider)
 
 
+def _checked_role_wide(rt: Runtime, row, on: date):
+    """Restrict role-wide authority with the selected institutional table."""
+    if row["user_id"]:
+        return dict(row)
+    from los.rules.base import RuleContext
+    from los.rules.sources import DatabaseSource
+
+    ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), on)
+    if ctx.binding_status() == "legacy":
+        return dict(row)
+    if ctx.binding_status() != "matched":
+        return None
+    selected = ctx.setting(
+        "policy.native.role_wide_delegations", unit="none", selector="recorded_date", value_type="table"
+    )
+    try:
+        entries = [item for item in selected.value if item["delegation_id"] == row["delegation_id"]]
+        if len(entries) != 1:
+            return None
+        item = entries[0]
+        if item["actor_scope"] != "role_wide" or item["role"] != row["role"]:
+            return None
+        if item["can_approve_exceptions"] not in ("true", "false"):
+            return None
+        maximum = Decimal(item["max_exposure"])
+        grade = int(item["weakest_risk_rating"])
+        if not maximum.is_finite() or maximum < 0 or not 1 <= grade <= 14:
+            return None
+        start, end = item["native_effective_from"], item["native_effective_to"]
+        if (start and date.fromisoformat(start) > on) or (end and date.fromisoformat(end) < on):
+            return None
+        result = dict(row)
+        result["max_exposure"] = str(min(maximum, Decimal(row["max_exposure"])))
+        result["weakest_risk_rating"] = min(grade, row["weakest_risk_rating"])
+        result["can_approve_exceptions"] = (
+            bool(row["can_approve_exceptions"]) and item["can_approve_exceptions"] == "true"
+        )
+        return result
+    except (AttributeError, KeyError, TypeError, ValueError, InvalidOperation):
+        return None
+
+
 def _eligible_delegations(rt: Runtime, user_id: str, rating: int, *, exceptions: bool) -> list[dict[str, Any]]:
     """Delegations matching the actor and all conditions other than exposure."""
     roles = _roles_of(rt, user_id)
     today = rt.clock.now().date().isoformat()
     approved_grades = {c.code for c in rt.catalog.codes("credit_decision.risk_rating")}
     rows = rt.conn.execute("SELECT * FROM delegation").fetchall()
+    rows = [checked for row in rows if (checked := _checked_role_wide(rt, row, rt.clock.today())) is not None]
     return [
         dict(row)
         for row in rows
@@ -756,6 +799,9 @@ def decisions_without_delegation(rt: Runtime) -> list[str]:
             ):
                 raise ValueError("inconsistent decision evidence")
             decision_day = event.occurred_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date().isoformat()
+            delegation = _checked_role_wide(rt, delegation, date.fromisoformat(decision_day))
+            if delegation is None:
+                raise ValueError("unverified role-wide delegation")
             user_row = rt.conn.execute("SELECT roles FROM app_user WHERE user_id = ?", (user,)).fetchone()
             roles = json.loads(user_row["roles"]) if user_row else []
             within = (

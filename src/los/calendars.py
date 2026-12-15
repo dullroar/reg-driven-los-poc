@@ -43,9 +43,10 @@ class Calendars:
 
     holidays: dict[date, date] = field(default_factory=dict)
     office_closed: frozenset[date] = frozenset()
+    closure_reader: object = field(default=None, repr=False, compare=False)
 
     @classmethod
-    def from_reference(cls, reference_dir: str | Path) -> "Calendars":
+    def from_reference(cls, reference_dir: str | Path, *, conn=None, as_of=None) -> "Calendars":
         base = Path(reference_dir)
         holidays: dict[date, date] = {}
         with (base / "holidays.csv").open(newline="", encoding="utf-8") as handle:
@@ -57,7 +58,38 @@ class Calendars:
         with (base / "office_closed.csv").open(newline="", encoding="utf-8") as handle:
             for row in csv.DictReader(handle):
                 closed.add(date.fromisoformat(row["date"]))
-        return cls(holidays=holidays, office_closed=frozenset(closed))
+        native_closed = frozenset(closed)
+        reader = None
+        if conn is not None and as_of is not None:
+
+            def reader():
+                from los.suite_data import read_los_setting
+
+                if conn.execute("SELECT 1 FROM rdd_binding WHERE singleton=1").fetchone() is None:
+                    return native_closed
+                selected = read_los_setting(
+                    conn,
+                    "policy.native.office_closures",
+                    as_of() if callable(as_of) else as_of,
+                    unit="none",
+                    selector="recorded_date",
+                    value_type="table",
+                )
+                if selected is None or not isinstance(selected.value, list):
+                    raise ValueError("The dated office closures are unavailable.")
+                try:
+                    dates = {date.fromisoformat(row["date"]) for row in selected.value}
+                    if len(dates) != len(selected.value):
+                        raise ValueError("duplicate closure")
+                except (TypeError, ValueError, KeyError):
+                    raise ValueError("The dated office closures are malformed.") from None
+                return frozenset(dates)
+
+            reader()
+        return cls(holidays=holidays, office_closed=native_closed, closure_reader=reader)
+
+    def closed_dates(self):
+        return self.closure_reader() if self.closure_reader is not None else self.office_closed
 
     @property
     def observed_days(self) -> frozenset[date]:
@@ -69,7 +101,7 @@ def is_business_day(day: date, calendar: str, calendars: Calendars) -> bool:
     if calendar == CD:
         return True
     if calendar == BD_G:
-        return day.weekday() < 5 and day not in calendars.observed_days and day not in calendars.office_closed
+        return day.weekday() < 5 and day not in calendars.observed_days and day not in calendars.closed_dates()
     if calendar == BD_P:
         # Regulation Z comment 2(a)(6)-2: a Saturday counts; an observed-holiday Friday counts.
         return day.weekday() != 6 and day not in calendars.holidays
