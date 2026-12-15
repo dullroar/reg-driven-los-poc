@@ -323,6 +323,41 @@ def _authorize_read(
         raise RestrictedError(
             f"Only the role '{READ_ROLE}' reads monitoring information. The attempt is logged.", spec_ids=("MI-2",)
         )
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_policy_adoption
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    binding = source.binding_status()
+    permitted = binding == "legacy"
+    if binding == "matched":
+        policy = read_los_policy_adoption(
+            rt.conn,
+            "lender.d23.restricted_monitoring",
+            rt.clock.today(),
+            unit="none",
+            selector="event_date",
+            value_type="text",
+        )
+        permitted = policy.bundle_id == source.matched_release() and (
+            policy.status == "before_adoption"
+            or (
+                policy.status == "active"
+                and policy.selected is not None
+                and policy.selected.value == "only existing authorized route; log access"
+            )
+        )
+    if not permitted:
+        _log(
+            rt,
+            action="read",
+            application_id=application_id,
+            party_id=party_id,
+            by=by,
+            user_roles=roles,
+            allowed=False,
+            reason="The dated restricted monitoring policy needs review.",
+        )
+        raise RestrictedError("The dated restricted monitoring policy needs review.", spec_ids=("MI-2",))
     _log(
         rt,
         action="read",

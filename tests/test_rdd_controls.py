@@ -2308,3 +2308,42 @@ def test_hvcre_2025_source_dates_are_informational_and_stay_held(rt, monkeypatch
     ):
         missing = run(key)
         assert missing.outcome == "indeterminate" and "rule_effective_date" not in missing.details
+
+
+@pytest.mark.parametrize("mutation", ["missing", "changed"])
+def test_d23_restricted_reader_keeps_roles_and_logs_policy_review(rt, monkeypatch, mutation):
+    from los import monitoring
+    from los.errors import RestrictedError
+    from tests.test_monitoring import mrt, requested
+
+    database = mrt.__wrapped__(rt)
+    requested(database)
+    database.clock.set(at(2027, 3, 3))
+    monitoring.record(
+        database,
+        "APP1",
+        "P1",
+        {"sex": "female", "collection_context": {"channel": "mail", "present": False}},
+        by="officer",
+        user_roles=["loan_officer"],
+    )
+    assert monitoring.read(database, "APP1", "P1", by="comp", user_roles=["compliance"])
+    monitoring.authorize_lineage_read(database, "APP1", "P1", by="comp", user_roles=["compliance"])
+    original = suite_data.read_los_policy_adoption
+
+    def altered(conn, key, day, **kwargs):
+        row = original(conn, key, day, **kwargs)
+        if key == "lender.d23.restricted_monitoring":
+            if mutation == "missing":
+                return suite_data.PolicyAdoption("review")
+            return replace(row, selected=replace(row.selected, value="unsupported"))
+        return row
+
+    monkeypatch.setattr(suite_data, "read_los_policy_adoption", altered)
+    for method in (monitoring.read, monitoring.authorize_lineage_read):
+        with pytest.raises(RestrictedError, match="policy needs review"):
+            method(database, "APP1", "P1", by="comp", user_roles=["compliance"])
+        assert not monitoring.access_log_of(database, "APP1")[-1].allowed
+        with pytest.raises(RestrictedError, match="Only the role"):
+            method(database, "APP1", "P1", by="under", user_roles=["underwriter"])
+        assert not monitoring.access_log_of(database, "APP1")[-1].allowed
