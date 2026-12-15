@@ -872,6 +872,7 @@ def test_hmda_demo_identity_requires_explicit_draft_profile(rt):
         "contact_city",
         "contact_state",
         "contact_zip",
+        "federal_agency",
     }
     assert unavailable.isdisjoint(normal) and unavailable.isdisjoint(draft)
 
