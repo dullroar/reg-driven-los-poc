@@ -9,6 +9,7 @@
     "ecoa-statute-701": "2e29648cc33586a8ee7c84196f8e20772bc5a9f09e3422d3c42fab5342c13784",
     "fca-bl-040-revision-2023-12-29": "9a68c1731d85c208bc9e2bec1f438e3e3336478285f442ec213f61d403a02ced",
     "fca-hvcre-implementation-memo-2024-10-16": "ca038b2165257323e5f60dcc8013ecae42a6897076478d4a970d3c61b0b8c5be",
+    "fcra-15-1681b-2024": "8cc32d288b9f6eb937d0677be0005bf48f2275638982b36c7594ae8430d265de",
     "federal-holidays-6103": "6909183aef19c2e16b1540ff3058f3a1bbb2c5ca13f249dee494f059604ea28f",
     "fhfa-county-2026": "37bcc60143ee4f58ea2be1f6467122a99df7ba4ef71a11ff3c1cfe1fa81f2fd6",
     "fhfa-county-2027": "e51647a55f183588a8c6848daf6e25affb0b36f9d9695ebe9efad51573e5398c",
@@ -4057,6 +4058,22 @@
       "status": "acquired",
       "supersedes": [],
       "url": "https://www.govinfo.gov/content/pkg/FR-2026-01-26/html/2026-01368.htm"
+    },
+    {
+      "aliases": [],
+      "citation": "15 USC 1681b, 2024 U.S. Code edition",
+      "format": "html",
+      "issue_date": "unknown",
+      "issuer": "U.S. Government Publishing Office",
+      "legal_effective_date": "unknown",
+      "path": "uscode-2024-15-1681b.html",
+      "request_id": "fcra-15-1681b-2024",
+      "retrieval_date": "2026-12-14",
+      "rights": "Local archive and verification only for this release. Retain federal attribution and third-party and agency-mark rights.",
+      "sha256": "8cc32d288b9f6eb937d0677be0005bf48f2275638982b36c7594ae8430d265de",
+      "status": "acquired",
+      "supersedes": [],
+      "url": "https://www.govinfo.gov/content/pkg/USCODE-2024-title15/html/USCODE-2024-title15-chap41-subchapIII-sec1681b.htm"
     }
   ],
   "version": 1

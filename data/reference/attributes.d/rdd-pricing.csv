@@ -1,3 +1,5 @@
 entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
 credit_request,hpml_limit_evidence,Record,,D,AR-05,5 AR-05,HPML county limit evidence,Selected FHFA county and unit limit for the rate date.
 pricing_terms,apor_comparable_term_months,Int,,D,AR-05,5 AR-05,APOR comparison term,The priced term in months used to select the comparable APOR product.
+credit_request,hpml_escrow_exception_assessment,Record,,M,AR-05,5 AR-05,HPML escrow exception assessment,Document an explicitly selected exception and its request-scoped source assessment. This record does not establish legal eligibility.
+credit_request,hpml_escrow_exception_approval,Record,,M,AR-05,5 AR-05,HPML escrow exception evidence review,Record independent review of an exact assessment version. This record does not grant an exception.

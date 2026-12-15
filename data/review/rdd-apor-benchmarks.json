@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "endpoint": "https://ffiec.cfpb.gov/public/rateSpread",
+  "documentation": "https://ffiec.cfpb.gov/documentation/api/rate-spread/",
+  "table_date_basis": "Monday of the lock week per published guidance; the query returns no table date",
+  "observations": [
+    {
+      "rate_set_date": "2026-10-07",
+      "table_date": "2026-10-05",
+      "amortization_type": "fixed",
+      "term_years": 30,
+      "apor": "7.370",
+      "retrieved_at": "2026-12-14T14:49:19+00:00",
+      "request": {
+        "actionTakenType": 1,
+        "loanTerm": 30,
+        "amortizationType": "FixedRate",
+        "apr": 10.0,
+        "lockInDate": "2026-10-07",
+        "reverseMortgage": 2
+      },
+      "response_sha256": "3d14a61af24b0e6324ee205c4964c5fe45472e901dd6b2bdb92d9bae620ce94a",
+      "raw_response": "{\"rateSpread\":\"2.630\"}"
+    },
+    {
+      "rate_set_date": "2026-12-10",
+      "table_date": "2026-12-07",
+      "amortization_type": "fixed",
+      "term_years": 30,
+      "apor": "7.280",
+      "retrieved_at": "2026-12-14T14:49:19+00:00",
+      "request": {
+        "actionTakenType": 1,
+        "loanTerm": 30,
+        "amortizationType": "FixedRate",
+        "apr": 10.0,
+        "lockInDate": "2026-12-10",
+        "reverseMortgage": 2
+      },
+      "response_sha256": "fb033ccb6319128e7dbd6c03efa5e8b910f156a1fd1ca1fac9d96191c4734b77",
+      "raw_response": "{\"rateSpread\":\"2.720\"}"
+    }
+  ]
+}

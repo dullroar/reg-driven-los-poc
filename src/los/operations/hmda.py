@@ -52,8 +52,9 @@ def hmda_lar_file(call: Call) -> dict:
     file. `content` is pipe-delimited with the transmittal first. An open quarter requires `draft=true` (409 otherwise).
     An open snapshot, withheld values, gaps, failed checks or unrun published syntactical or validity edits keep the
     output draft. `locked` and `redacted` are separate from review. `filing_review` is `unsupported_year`,
-    `edits_pending`, `checks_failed`, or `checked` for the named local checks only. An unsupported year returns empty
-    content and zero lines. This is not platform validation or a submission. 422 `invalid_fact` for a text that is not
+    `source_unavailable`, `edits_pending`, `checks_failed`, or `checked` for the named local checks only. An
+    unsupported year or unavailable source returns empty content and zero lines. This is not platform validation or a
+    submission. 422 `invalid_fact` for a text that is not
     a year. A user without the role compliance gets no monitoring value, and cannot make a draft of an open quarter
     with rows (403, on the access log)."""
     return hmda.lar_file(

@@ -69,6 +69,11 @@ Run `python3 scripts/build_indexes.py` after any change to a memory, a plan or a
 
 ## This project
 
+The shared release directory is `suite_data/contracts/directory.json`: 18
+entries and a separate policy auditor. It is distinct from the legacy LOS
+dashboard groups. Start reader setup at `GETTING_STARTED.md`; see
+`docs/rdd-demo-assumptions.md` for scoped synthetic evidence and release limits.
+
 ### Tools
 
 - Run every project tool through `python3 scripts/dev.py`: `check` (lint and all tests), `test [paths]`, `fmt`, `lint`, `los [args]`, `run -- <command>`. The script calls `uv` with the locked dependencies. Do not call `uv`, `pip` or `pytest` directly. Do not change `pyproject.toml` or `uv.lock`: a new dependency is an operator action.

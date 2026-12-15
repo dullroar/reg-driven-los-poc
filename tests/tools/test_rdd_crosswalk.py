@@ -34,16 +34,26 @@ def test_original_los_seeds_keep_native_identity_and_baseline_status():
         assert native_ids
         for native_id in re.findall(r"[A-Z]{1,3}-R?\d+[a-z]?|\d{3}", native_ids.group(1)):
             assert native_id in row[1]
-        assert (ROOT / "plans/rdd-origination/steps" / f"{row[2]}-{_step_suffix(row[2])}.md").is_file()
+        assert _step_path(row[2]).is_file()
         assert len(row) == 5
         assert row[3] and row[4]
         assert seed["lender_decision"] in row[1]
 
 
-def _step_suffix(number: str) -> str:
-    matches = list((ROOT / "plans/rdd-origination/steps").glob(f"{number}-*.md"))
+def _step_path(number: str) -> Path:
+    steps = ROOT / "plans/rdd-origination/steps"
+    matches = list(steps.glob(f"{number}.md" if "-" in number else f"{number}-*.md"))
     assert len(matches) == 1
-    return matches[0].stem.removeprefix(f"{number}-")
+    step_id = re.search(r"(?m)^id: (\S+)$", matches[0].read_text(encoding="utf-8"))
+    assert step_id and step_id.group(1) == matches[0].stem
+    assert (
+        sum(
+            bool(re.search(rf"(?m)^id: {re.escape(step_id.group(1))}$", path.read_text(encoding="utf-8")))
+            for path in steps.glob("*.md")
+        )
+        == 1
+    )
+    return matches[0]
 
 
 def test_all_decisions_have_fixture_owner_and_fallback():

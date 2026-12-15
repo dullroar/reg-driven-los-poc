@@ -6,6 +6,7 @@ import json
 import re
 from datetime import date, datetime
 from decimal import Decimal
+from fractions import Fraction
 from hashlib import sha256
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -41,6 +42,12 @@ WIRE = {
     "contracts/response.schema.json": "70a08c64b7dd3c8d7b486fff90b4e75de18963b0ce22f728c31e7304ec3ca69c",
     "contracts/directory.json": "0071d5ce48ce01e1c60ecb146aae98923507605dcc9bd3f9e7d3721bf1b0ed3f",
 }
+WIRE_V11 = {
+    "contracts/request-1.1.schema.json": "61ebd3aceb7a5f0843876f48bce10bb6c1326ebeb3c355c4239964d5270cfbe6",
+    "contracts/response-1.1.schema.json": "adbb8119f3af81373b2df3bfb3cd2bd5ca42f2ded4b536e9a482bd60f16f275a",
+    "contracts/ybs-evidence-1.1.schema.json": "98d35949663bb7f2c8711f44e7bd956ba5824beb016eca5e197084df539b395c",
+    "contracts/native/ybs.json": "9389d2f876eba376164f6cfcbbfa7763160da683a7a98a33eba3070f486abc5e",
+}
 COMPARABLE = {
     ("brr", "/requested_amount"): ("requested_amount", "USD"),
     ("brr", "/approved_amount"): ("approved_amount", "USD"),
@@ -57,6 +64,16 @@ EVENT_FIELDS = {
     "consummation_date": "consummation",
     "settlement_date": "settlement",
     "booking_date": "booking",
+}
+WIRE_V12 = {
+    "contracts/request-1.2.schema.json": "9c6661930b67e5bd15811de2f026a44ca6d72ee982716e79cf972a341fb55f5b",
+    "contracts/response-1.2.schema.json": "913591081ae1e5c7fd18026c80dd7afe5aeb50023c829e4b36b8c39c67f2491c",
+    "contracts/vmi-evidence-1.2.schema.json": "9213a1b95a6866436b96bba6eb033db1a7b0b69b2af2fe861378aa84934b6c55",
+}
+WIRE_V13 = {
+    "contracts/request-1.3.schema.json": "a5999040fbbd392273a6995798d2a42527ee4b2af3188c860ca4dc42a5e815f2",
+    "contracts/response-1.3.schema.json": "e86532bf5696055d8ab8574b6282303460f773c567334ea4eba04770dc2d34a7",
+    "contracts/hpml-limit-evidence-1.3.schema.json": "031810adbbce45af3ff84acda24f2ac048bc10d81c6a34bd8310b6ebcd7adfd8",
 }
 
 
@@ -227,11 +244,19 @@ def _validate(value, schema, root):
 
     if kinds and not any(has_kind(kind) for kind in kinds):
         _reject()
+    if (
+        isinstance(value, (int, Decimal))
+        and not isinstance(value, bool)
+        and (("minimum" in schema and value < schema["minimum"]) or ("maximum" in schema and value > schema["maximum"]))
+    ):
+        _reject()
     if "const" in schema and (type(value) is not type(schema["const"]) or value != schema["const"]):
         _reject()
     if "enum" in schema and value not in schema["enum"]:
         _reject()
     if isinstance(value, dict):
+        if len(value) < schema.get("minProperties", 0):
+            _reject()
         props = schema.get("properties", {})
         if any(key not in value for key in schema.get("required", [])):
             _reject()
@@ -284,6 +309,7 @@ def _wire():
     documents = {}
     allowed = {
         "$schema",
+        "$comment",
         "$id",
         "$defs",
         "$ref",
@@ -296,16 +322,21 @@ def _wire():
         "then",
         "else",
         "const",
+        "description",
         "enum",
         "format",
         "items",
         "maxItems",
         "maxLength",
+        "maximum",
         "minItems",
+        "minimum",
+        "minProperties",
         "pattern",
         "properties",
         "required",
         "type",
+        "title",
     }
 
     def check(node):
@@ -323,7 +354,13 @@ def _wire():
         if "$ref" in node and not node["$ref"].startswith("#/$defs/"):
             _reject()
 
-    for path, digest in WIRE.items():
+    selected_wire = {
+        **WIRE,
+        **(WIRE_V11 if lock["contract_version"] in ("1.1", "1.2", "1.3") else {}),
+        **(WIRE_V12 if lock["contract_version"] in ("1.2", "1.3") else {}),
+        **(WIRE_V13 if lock["contract_version"] == "1.3" else {}),
+    }
+    for path, digest in selected_wire.items():
         raw = (ROOT / "suite_data" / path).read_bytes()
         if sha256(raw).hexdigest() != digest:
             _reject()
@@ -332,7 +369,20 @@ def _wire():
         _reject()
     for name in ("request", "response"):
         check(documents[f"contracts/{name}.schema.json"])
-    manifest = loads((ROOT / "suite_data/manifest.json").read_bytes())
+    if lock["contract_version"] in ("1.1", "1.2", "1.3"):
+        for name in ("request", "response", "ybs-evidence"):
+            check(documents[f"contracts/{name}-1.1.schema.json"])
+        check(documents["contracts/native/ybs.json"])
+    if lock["contract_version"] in ("1.2", "1.3"):
+        for name in ("request", "response", "vmi-evidence"):
+            check(documents[f"contracts/{name}-1.2.schema.json"])
+    if lock["contract_version"] == "1.3":
+        for name in ("request", "response", "hpml-limit-evidence"):
+            check(documents[f"contracts/{name}-1.3.schema.json"])
+    manifest_raw = (ROOT / "suite_data/manifest.json").read_bytes()
+    if sha256(manifest_raw).hexdigest() != lock["manifest_sha256"]:
+        _reject()
+    manifest = loads(manifest_raw)
     raw = (ROOT / "suite_data/catalog/mapping.json").read_bytes()
     entry = [x for x in manifest["core"]["files"] if x["path"] == "catalog/mapping.json"]
     if len(entry) != 1 or len(raw) != entry[0]["bytes"] or sha256(raw).hexdigest() != entry[0]["sha256"]:
@@ -360,7 +410,127 @@ def _leaves(value, path=""):
         yield path
 
 
-def _request(request, lock, schema):
+def _no_ybs_private(value):
+    if isinstance(value, dict):
+        forbidden = {
+            "age",
+            "date_of_birth",
+            "birth_date",
+            "dob",
+            "ssn",
+            "tax_id",
+            "name",
+            "address",
+            "email",
+            "phone",
+            "credit_report",
+            "document_body",
+            "raw_record",
+        }
+        if any(key.lower() in forbidden for key in value):
+            _reject()
+        for child in value.values():
+            _no_ybs_private(child)
+    elif isinstance(value, list):
+        for child in value:
+            _no_ybs_private(child)
+
+
+def _closed_ybs_case(value, schema):
+    _validate(value, schema, schema)
+
+    def walk(item, node):
+        if isinstance(item, dict):
+            props = node.get("properties", {})
+            if set(item) - set(props):
+                _reject()
+            for key, child in item.items():
+                walk(child, props[key])
+        elif isinstance(item, list):
+            for child in item:
+                walk(child, node["items"])
+        elif (
+            isinstance(item, str)
+            and item not in node.get("enum", ())
+            and node.get("format") not in ("date", "date-time")
+            and not re.fullmatch(r"ref-[a-z0-9][a-z0-9-]{0,59}", item)
+        ):
+            _reject()
+
+    _no_ybs_private(value)
+    walk(value, schema)
+
+
+def _ybs_scope(case, supplement, schema, as_of, zone):
+    _validate(supplement, schema, schema)
+    _no_ybs_private(case)
+    subjects = case.get("subjects", [])
+    types = {item["id"]: item["type"] for item in subjects}
+    if len(types) != len(subjects) or not case.get("loan_origination_date"):
+        _reject()
+    day = date.fromisoformat(case["loan_origination_date"])
+    if day > as_of.astimezone(zone).date():
+        _reject()
+    units = {
+        "assessment_date": "date",
+        "records_through": "date",
+        "earliest_start": "date",
+        "latest_start": "date",
+        "amount": "USD",
+        "votes": "percent",
+        "beneficial_ownership": "percent",
+    }
+    scope = {}
+    for group in ("income", "experience", "entities"):
+        seen = set()
+        for index, item in enumerate(supplement.get(group, [])):
+            subject = item["subject_ref"]
+            if (
+                subject in seen
+                or subject not in types
+                or (group == "entities" and types[subject] != "entity")
+                or (group == "experience" and types[subject] != "person")
+            ):
+                _reject()
+            seen.add(subject)
+            if group == "income":
+                assessment, through = (
+                    date.fromisoformat(item["assessment_date"]),
+                    date.fromisoformat(item["records_through"]),
+                )
+                sources = [entry["source_ref"] for entry in item["sources"]]
+                if (
+                    assessment > day
+                    or through > assessment
+                    or through.year >= day.year
+                    or len(sources) != len(set(sources))
+                ):
+                    _reject()
+            if group == "experience":
+                early, late = date.fromisoformat(item["earliest_start"]), date.fromisoformat(item["latest_start"])
+                if early > late or late > day:
+                    _reject()
+            if group == "entities":
+                owners = [entry["subject_ref"] for entry in item["owners"]]
+                if (
+                    len(owners) != len(set(owners))
+                    or any(types.get(owner) != "person" for owner in owners)
+                    or sum(Fraction(entry["votes"]) for entry in item["owners"]) > 100
+                    or sum(Fraction(entry["beneficial_ownership"]) for entry in item["owners"]) > 100
+                ):
+                    _reject()
+            for path in _leaves(item):
+                parts = path.split("/")
+                owner, source = subject, None
+                if group == "entities" and parts[1] == "owners":
+                    owner = item["owners"][int(parts[2])]["subject_ref"]
+                if group == "income" and parts[1] == "sources":
+                    source = item["sources"][int(parts[2])]["source_ref"]
+                scope[f"/supplement/{group}/{index}{path}"] = (owner, units.get(parts[-1], "none"), source)
+    return scope
+
+
+def _request(request, lock, schema, supplement_schema=None, ybs_schema=None, vmi_schema=None, hpml_schema=None):
     _validate(request, schema, schema)
     if request["bundle_digest"] != lock["bundle_id"] or request["config_digest"] != lock["config_sha256"]:
         _reject()
@@ -371,7 +541,41 @@ def _request(request, lock, schema):
     if [x["domain"] for x in request["cases"]] != list(DOMAINS):
         _reject()
     ready = {x["domain"]: x["case"] for x in request["cases"] if x["state"] == "ready"}
+    if request["version"] in ("1.1", "1.2", "1.3") and "ybs" in ready:
+        _closed_ybs_case(ready["ybs"], ybs_schema)
     needed = {(key, path) for key, value in ready.items() for path in _leaves(value)}
+    supplement_scope = {}
+    supplements = {}
+    if request["version"] in ("1.2", "1.3") and "monitoring" in ready.get("vmi", {}):
+        _reject()
+    for entry in request["cases"]:
+        if "supplement" in entry:
+            domain = entry["domain"]
+            if entry["state"] != "ready":
+                _reject()
+            supplement = entry["supplement"]
+            if domain == "ybs" and request["version"] in ("1.1", "1.2", "1.3"):
+                scope = _ybs_scope(entry["case"], supplement, supplement_schema, as_of, zone)
+            elif domain == "vmi" and request["version"] in ("1.2", "1.3"):
+                _validate(supplement, vmi_schema, vmi_schema)
+                scope = {"/supplement/application_date": (request["request_ref"], "date", None)}
+            elif domain == "hpml" and request["version"] == "1.3":
+                _validate(supplement, hpml_schema, hpml_schema)
+                unit_evidence = [
+                    item for item in request["evidence"] if item["domain"] == "hpml" and item["field"] == "/units"
+                ]
+                if len(unit_evidence) != 1:
+                    _reject()
+                subject = unit_evidence[0]["subject_ref"]
+                scope = {
+                    "/supplement/property_state_fips": (subject, "none", None),
+                    "/supplement/property_county_fips": (subject, "none", None),
+                }
+            else:
+                _reject()
+            supplements[domain] = supplement
+            supplement_scope.update({(domain, path): value for path, value in scope.items()})
+            needed.update((domain, path) for path in scope)
     seen = set()
     for evidence in request["evidence"]:
         key = (evidence["domain"], evidence["field"])
@@ -379,11 +583,32 @@ def _request(request, lock, schema):
             _reject()
         if _instant(evidence["recorded_at"]) > as_of:
             _reject()
-        _instant(evidence["effective_at"])
+        effective = _instant(evidence["effective_at"])
         field = evidence["field"].rsplit("/", 1)[-1]
-        value = _pointer(ready[evidence["domain"]], evidence["field"])
+        if evidence["field"].startswith("/supplement/"):
+            subject, unit, source = supplement_scope[key]
+            vmi = evidence["domain"] == "vmi"
+            hpml = evidence["domain"] == "hpml"
+            if (
+                evidence["subject_ref"] != subject
+                or evidence["unit"] != unit
+                or evidence["event"] != ("receipt" if vmi else "rate_set" if hpml else "other")
+                or (vmi and (evidence["source_type"] != "record" or evidence["purpose"] != "other"))
+                or (hpml and (evidence["source_type"] != "record" or evidence["purpose"] != "consumer"))
+                or evidence["meaning"] != "other"
+                or (source is not None and evidence["source_ref"] != source)
+                or effective > as_of
+                or _instant(evidence["recorded_at"]) < effective
+            ):
+                _reject()
+            value = _pointer(supplements[evidence["domain"]], evidence["field"][len("/supplement") :])
+            if unit == "date" and effective.astimezone(zone).date().isoformat() != value:
+                _reject()
+        else:
+            value = _pointer(ready[evidence["domain"]], evidence["field"])
         if (
             field in EVENT_FIELDS
+            and not evidence["field"].startswith("/supplement/")
             and value is not None
             and (evidence["event"] != EVENT_FIELDS[field] or date.fromisoformat(value) > as_of.astimezone(zone).date())
         ):
@@ -396,6 +621,58 @@ def _request(request, lock, schema):
         seen.add(key)
     if seen != needed:
         _reject()
+    if "hpml" in supplements:
+        hpml_case = ready["hpml"]
+        limit = hpml_case.get("applicable_conforming_limit")
+        if (
+            hpml_case.get("lien_position") != "first"
+            or type(hpml_case.get("units")) is not int
+            or hpml_case["units"] not in (1, 2, 3, 4)
+            or isinstance(limit, bool)
+            or not isinstance(limit, (int, Decimal))
+            or limit <= 0
+            or limit != int(limit)
+        ):
+            _reject()
+        fields = {
+            "/units",
+            "/applicable_conforming_limit",
+            "/supplement/property_state_fips",
+            "/supplement/property_county_fips",
+        }
+        scoped = [item for item in request["evidence"] if item["domain"] == "hpml" and item["field"] in fields]
+        if len(scoped) != 4 or {item["field"] for item in scoped} != fields:
+            _reject()
+        shared = (
+            "request_ref",
+            "subject_ref",
+            "source_type",
+            "source_ref",
+            "source_version",
+            "effective_at",
+            "recorded_at",
+            "event",
+            "purpose",
+            "meaning",
+        )
+        if (
+            any(tuple(item[k] for k in shared) != tuple(scoped[0][k] for k in shared) for item in scoped)
+            or scoped[0]["source_type"] != "record"
+            or scoped[0]["event"] != "rate_set"
+            or scoped[0]["purpose"] != "consumer"
+            or scoped[0]["meaning"] != "other"
+            or _instant(scoped[0]["effective_at"]).astimezone(zone).date().isoformat()
+            != ready["hpml"].get("rate_set_date")
+            or _instant(scoped[0]["recorded_at"]) < _instant(scoped[0]["effective_at"])
+            or {item["field"]: item["unit"] for item in scoped}
+            != {
+                "/units": "count",
+                "/applicable_conforming_limit": "USD",
+                "/supplement/property_state_fips": "none",
+                "/supplement/property_county_fips": "none",
+            }
+        ):
+            _reject()
 
 
 def _observation(observation, request):
@@ -478,8 +755,21 @@ def validate_response(
         lock, documents, catalog = _wire()
         if lock["bundle_id"] != expected_bundle or lock["config_sha256"] != expected_config:
             _reject()
-        _request(request, lock, documents["contracts/request.schema.json"])
-        schema = documents["contracts/response.schema.json"]
+        version = request.get("version")
+        versions = ("1.0", "1.1", "1.2", "1.3")
+        if version not in versions or versions.index(version) > versions.index(lock["contract_version"]):
+            _reject()
+        suffix = "-" + version if version != "1.0" else ""
+        _request(
+            request,
+            lock,
+            documents[f"contracts/request{suffix}.schema.json"],
+            documents.get("contracts/ybs-evidence-1.1.schema.json"),
+            documents.get("contracts/native/ybs.json"),
+            documents.get("contracts/vmi-evidence-1.2.schema.json"),
+            documents.get("contracts/hpml-limit-evidence-1.3.schema.json"),
+        )
+        schema = documents[f"contracts/response{suffix}.schema.json"]
         _validate(response, schema, schema)
         for field in (
             "version",
@@ -564,7 +854,12 @@ def validate_response(
                 if (
                     not matching
                     or case["state"] != "ready"
-                    or canonical(_pointer(case["case"], finding["fact"]["field"]))
+                    or canonical(
+                        _pointer(case["supplement"], finding["fact"]["field"][len("/supplement") :])
+                        if finding["fact"]["field"].startswith("/supplement/")
+                        and case["domain"] in ("ybs", "vmi", "hpml")
+                        else _pointer(case["case"], finding["fact"]["field"])
+                    )
                     != canonical(finding["fact"]["value"])
                 ):
                     _reject()

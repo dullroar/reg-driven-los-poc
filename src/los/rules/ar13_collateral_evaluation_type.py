@@ -19,7 +19,7 @@ of the rank 1 repayment source; the AR-01 outcome and the AR-05 result of the cr
 `fca_appraisal_certified_threshold`, `fca_appraisal_licensed_threshold`, `fca_business_loan_appraisal_exemption`.
 """
 
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from los.rules.ar13_income_capacity import income_capacity_duty
 from los.rules.base import INDETERMINATE, MissingFact, Result, RuleContext, rule
@@ -70,8 +70,26 @@ def collateral_evaluation_type(ctx: RuleContext, collateral_link_id: str) -> Res
         )
 
     value = _transaction_value(ctx, credit_request_id)
-    licensed = ctx.param("fca_appraisal_licensed_threshold")
-    certified = ctx.param("fca_appraisal_certified_threshold")
+    selected = None
+    business_limit = None
+    if ctx.binding_status() != "legacy":
+        selected = ctx.setting("cev.fca.appraisal_thresholds", unit="none", selector="event_date", value_type="object")
+        if selected is None or ctx.binding_status() != "matched" or ctx.matched_release() != selected.bundle_id:
+            raise MissingFact("setting", "cev.fca.appraisal_thresholds", "verified_dated_row")
+        try:
+            data = selected.value
+            if data["operator_for_appraiser_requirement"] != "gt" or data["business_loan_operator"] != "le":
+                raise ValueError("unsupported threshold operators")
+            licensed = Decimal(data["licensed_above_usd"])
+            certified = Decimal(data["certified_above_usd"])
+            business_limit = Decimal(data["business_loan_max_usd"])
+            if not all(x.is_finite() and x >= 0 for x in (licensed, certified, business_limit)) or certified < licensed:
+                raise ValueError("invalid threshold")
+        except (KeyError, TypeError, ValueError, InvalidOperation):
+            raise MissingFact("setting", "cev.fca.appraisal_thresholds", "validated_value") from None
+    else:
+        licensed = ctx.param("fca_appraisal_licensed_threshold")
+        certified = ctx.param("fca_appraisal_certified_threshold")
     if value > certified:
         outcome = APPRAISAL_CERTIFIED
     elif value > licensed:
@@ -79,8 +97,23 @@ def collateral_evaluation_type(ctx: RuleContext, collateral_link_id: str) -> Res
     else:
         outcome = VALUATION
 
+    income_threshold = licensed
+    if selected is not None:
+        income_setting = ctx.setting(
+            "cev.fca.income_capacity_threshold", unit="USD", selector="event_date", value_type="decimal"
+        )
+        if (
+            income_setting is None
+            or ctx.binding_status() != "matched"
+            or income_setting.bundle_id != ctx.matched_release()
+            or not isinstance(income_setting.value, Decimal)
+            or not income_setting.value.is_finite()
+            or income_setting.value < 0
+        ):
+            raise MissingFact("setting", "cev.fca.income_capacity_threshold", "verified_dated_row")
+        income_threshold = income_setting.value
     income_documentation, income_reason, income_missing = income_capacity_duty(
-        ctx, collateral_link_id, applicable=value > licensed
+        ctx, collateral_link_id, applicable=value > income_threshold
     )
 
     exemption_basis = ""
@@ -89,7 +122,7 @@ def collateral_evaluation_type(ctx: RuleContext, collateral_link_id: str) -> Res
     if outcome != VALUATION:
         try:
             exemption_basis, exemption_reason, exemption_missing = _exemption_basis(
-                ctx, collateral_link_id, credit_request_id, value
+                ctx, collateral_link_id, credit_request_id, value, business_limit=business_limit
             )
         except MissingFact as error:
             hpml = ctx.outcome("AR-05", credit_request_id).details
@@ -146,17 +179,48 @@ def collateral_evaluation_type(ctx: RuleContext, collateral_link_id: str) -> Res
     if extras:
         text += " Also required: " + " and ".join(extras) + "."
 
+    details = _details(
+        str(value),
+        exemption_basis,
+        hpml_applies,
+        second_appraisal,
+        income_documentation,
+        income_reason,
+        exemption_reason,
+    )
+    if selected is not None:
+        board = ctx.setting("policy.native.cev_board_adoption", unit="none", selector="event_date", value_type="object")
+        if (
+            board is not None
+            and ctx.binding_status() == "matched"
+            and board.bundle_id == ctx.matched_release()
+            and board.authority_class == "synthetic_demo_profile"
+            and board.value == {"record_id": "BRD-2026-CEV-01", "synthetic_demo_profile": True}
+        ):
+            details["board_adoption"] = {
+                "record_id": board.value["record_id"],
+                "row_id": board.row_id,
+                "bundle_id": board.bundle_id,
+                "as_of": board.as_of,
+                "authority_class": board.authority_class,
+                "source": board.source,
+                "source_url": board.source_url,
+                "verified_snapshot_date": board.verified_snapshot_date,
+                "extrapolation_method": board.extrapolation_method,
+                "counsel_review_required_before_production": board.counsel_review_required_before_production,
+            }
+        else:
+            details["board_adoption"] = {"status": "review"}
+        details["setting_evidence"] = {
+            "key": selected.key,
+            "row_id": selected.row_id,
+            "bundle_id": selected.bundle_id,
+            "as_of": selected.as_of,
+            "source": selected.source,
+        }
     return Result(
         outcome,
-        details=_details(
-            str(value),
-            exemption_basis,
-            hpml_applies,
-            second_appraisal,
-            income_documentation,
-            income_reason,
-            exemption_reason,
-        ),
+        details=details,
         rationale=text,
         cites=CITES,
         missing_facts=tuple(dict.fromkeys((*income_missing, *exemption_missing))),
@@ -200,12 +264,14 @@ def _rank_one_source(ctx: RuleContext, credit_request_id: str) -> str:
 
 
 def _exemption_basis(
-    ctx: RuleContext, collateral_link_id: str, credit_request_id: str, value: Decimal
+    ctx: RuleContext, collateral_link_id: str, credit_request_id: str, value: Decimal, *, business_limit=None
 ) -> tuple[str, str, tuple[str, ...]]:
     """Return the 12 CFR 614.4260(c) exemption that applies, or an empty text."""
     claim = ctx.fact("collateral_link", collateral_link_id, "appraisal_exemption_claimed", default=None)
     if claim == BUSINESS_LOAN:
-        if value > ctx.param("fca_business_loan_appraisal_exemption"):
+        if value > (
+            business_limit if business_limit is not None else ctx.param("fca_business_loan_appraisal_exemption")
+        ):
             return "", "The transaction exceeds the business-loan exemption limit.", ()
         proof = ctx.fact("credit_request", credit_request_id, "fca_business_loan_evidence", default=None)
         if (

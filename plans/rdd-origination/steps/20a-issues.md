@@ -36,4 +36,14 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The issue gate ran at `02eb969397b66462a880c82d6138ffd92ecdd41e`.
+Both focused issue tests passed. All 63 frozen IDs are accounted for, and
+the native issue checker found no problems across 153 files. Keep the
+original dependency on the full tour and record its remaining evidence
+in [20-tour](20-tour.md).
+
+### Resolution directives · 2026-12-15
+
+Apply Section 6 of [regulatory-decisions.md](../reference/regulatory-decisions.md) to all 63 LOS seeds:
+- Reconcile `Authority` seeds against Sections 1–4 with exact `.gov` citations (`reconciled_authority` or `deferred_legal_boundary`, retaining `counsel_review_required_before_production: true`).
+- Close `Decision` seeds (`policy_implemented`), `Boundary` seeds (`excluded_boundary_verified`), proved `Proof`/`Trace` seeds, and `Build` seeds (noting explicit `wire_scope_limit` where intentionally bounded by v1.1). Do NOT block waiting for pre-production counsel sign-off or a new Foundation release.

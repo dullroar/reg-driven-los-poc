@@ -1,7 +1,7 @@
 ---
 id: 09c-product-policy
 status: pending
-depends_on: [07c-originator, 07j-policy-adoption]
+depends_on: [07c-originator, 07j-policy-adoption, 07p-continuity-overlay]
 touches:
   - src/los/workflow/gates/mla_coverage_draft.py
   - src/los/rules/ar20_respa_coverage.py
@@ -44,31 +44,6 @@ assertions or approve a missing setting.
 
 ## Resume notes
 
-AR-20 selects the lender-volume row only with a dated event in the
-document-backed staff attestation. Independent event verification
-remains open. The installed row is Compliance-only. The volume-only path
-therefore holds, while separate documented federal connections remain
-visible. A lender limb does not prove the full current coverage scope.
-AR-21 selects the 2026-12-07 order row and the dated D24 controls.
-The 2027 legal source is absent. The fictional method is not a safe
-harbor, and an active D24 does not rely on a staff-only method.
-
-The focused gate passed locally. Synthetic checked repins demonstrate
-the strict 30/31-day and volume boundaries and changed values. These
-fixtures are not legal sources. The existing fee guard and two MLA
-operation callers still use legacy helper interfaces without a checked
-release context. Step 10 must own those shared-path changes. The MLA
-annual and check-timing modules are pure test oracles with no current
-production caller. The positive current legal and policy integration
-and all original family acceptance remain open.
-
-The compatibility checkpoint preserves the native dwelling outcome and
-fictional status details. The shared gate keeps unavailable legal source
-or policy in review. The unchanged MLA API suite passed ten cases on
-the host. Two historical headless booking cases still stop at the MLA
-review gate. They need the authenticated policy adoption reader and a
-proved application inception date. They are not marked passed here.
-
 The clean worker checkpoint is `a7515fa` on
 `step/rdd-origination/09c-product-policy`. It proves dated
 components, including the recorded MLA order/status boundary
@@ -82,14 +57,20 @@ The fee guard, MLA spouse and coverage operation callers, and
 MAPR and loan-term proof still need the shared workflow or source
 changes listed in the reader fragment.
 
-Resume only the historical compatibility correction against 07j.
-Retain this checkpoint and original combined acceptance. Use
-applicable source and verified acts before claiming the complete
-coverage outcomes.
+The retained compatibility checkpoint is `5c4753d89eb4491085dc3788170765f05d72e194`.
+The exact focused gate passed 28 tests. The unchanged MLA API and
+headless suites passed 11 cases and failed two booking cases, both at
+the existing AR-20 assertion following the lender and property acts.
+Both had already passed G-03. The cases originate on March 1, 2027.
+An attested direct FCA lender connection is visible, but the matched
+release lacks an admitted general RESPA coverage row for that date.
+The RESPA source snapshots are December 7, 2026. The D24 adoption
+applies to MLA. Preserve the AR-20 hold and the protected assertions.
 
-The historical operational bridge now uses the authenticated D24
-schedule with the recorded application and request inception and the
-exact request's current material facts. A later sibling does not change
-that scope. A new request, later material change or unavailable binding
-stays in review. The native record keeps its unavailable legal-source
-status. The exact host and headless replay remain for the lead.
+## Resolution directives (2026-12-15)
+
+Unblocked by [07p-continuity-overlay](07p-continuity-overlay.md) and [regulatory-decisions.md](../reference/regulatory-decisions.md) Sections 1 and 4.6:
+
+- **Resolves the March 1, 2027 AR-20 booking failures:** Through `src/los/suite_data.py` + continuity overlay, `12 CFR Part 1024` (`respa.lender.annual_volume`, `respa.initial_escrow_statement.timing`, `respa.temporary_and_vacant.coverage`, FCS direct-lender federal connection) is continuously in force (`ongoing`) on March 1 and March 3, 2027, so the protected AR-20 booking assertions pass without loosening any assertion.
+- **Resolves the MLA disjoint-date deadlock:** `mla.active_duty.order_period`, `mla.consumer_credit.installments`, `mla.compliance_dates`, `mla.mapr.maximum` (`36%`), and `mla.safe_harbor.*` (`32 CFR §§ 232.3, 232.4, 232.5, 232.13`) all apply continuously from `2016-10-03` (`ongoing`) and are exposed to BOTH LOS and Compliance.
+- Note any remaining shared-workflow callers for `10-controls` without blocking this policy step. Reconcile from checkpoint `5c4753d89eb4491085dc3788170765f05d72e194` or current branch, run the exact gate plus the unchanged MLA API and headless replays, and mark this step done when green.

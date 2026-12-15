@@ -1,0 +1,1659 @@
+{
+  "version": "1",
+  "repository": "reg-driven-los-poc",
+  "baseline_sha256": "c13abd732a93f07ac7f8a59ee09e3374f4fecb4a463aef8ffb725aa4c8b8c55d",
+  "records": [
+    {
+      "id": "LOS-001",
+      "kind": "seed",
+      "seed_id": "LOS-001",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "a01-duty-transitions",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/a01-duty-transitions.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review a01-duty-transitions against LOS specification IDs DL-17, DL-26, DL-27, DL-28, DL-29, DL-33, DL-34 across fzd, hpml, llim, terr.",
+      "planned_route": "Authority",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-001"
+      ],
+      "residual_gap": "Verify applicable text, effective date, institution or transaction scope with an SME.",
+      "scope": "LOS specification IDs DL-17, DL-26, DL-27, DL-28, DL-29, DL-33, DL-34 across fzd, hpml, llim, terr",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-002",
+      "kind": "seed",
+      "seed_id": "LOS-002",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "a01-fca-and-flood-scope",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/a01-fca-and-flood-scope.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review a01-fca-and-flood-scope against LOS specification IDs AR-13, AR-16, N-07 across cev, fzd.",
+      "planned_route": "Authority",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-002"
+      ],
+      "residual_gap": "Verify applicable text, effective date, institution or transaction scope with an SME.",
+      "scope": "LOS specification IDs AR-13, AR-16, N-07 across cev, fzd",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-003",
+      "kind": "seed",
+      "seed_id": "LOS-003",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "a02-completion-and-recurrence",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/a02-completion-and-recurrence.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review a02-completion-and-recurrence against LOS specification IDs DL-07a, DL-07b, DL-11, DL-14b, DL-16, DL-23, DL-26, DL-31, DL-32, AR-18 across brr, ecoa, fcra, fzd, hmda, hpml, trid.",
+      "planned_route": "Proof",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-003"
+      ],
+      "residual_gap": "Reproduce the named behavior on the native reader and check the residual scope.",
+      "scope": "LOS specification IDs DL-07a, DL-07b, DL-11, DL-14b, DL-16, DL-23, DL-26, DL-31, DL-32, AR-18 across brr, ecoa, fcra, fzd, hmda, hpml, trid",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-004",
+      "kind": "seed",
+      "seed_id": "LOS-004",
+      "repository": "reg-driven-los-poc",
+      "domain": "ybs",
+      "native_identity": "a02-ybs-classification",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/a02-ybs-classification.md#L1",
+      "owner": "ybs issue owner",
+      "reading": "Review a02-ybs-classification against LOS specification IDs AR-14.",
+      "planned_route": "Authority",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D06"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d06.unique_normal_income"
+      ],
+      "evidence_refs": [
+        "native:LOS-004"
+      ],
+      "residual_gap": "Verify applicable text, effective date, institution or transaction scope with an SME.",
+      "scope": "LOS specification IDs AR-14",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-005",
+      "kind": "seed",
+      "seed_id": "LOS-005",
+      "repository": "reg-driven-los-poc",
+      "domain": "fzd",
+      "native_identity": "a03-prior-flood-proof",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/a03-prior-flood-proof.md#L1",
+      "owner": "fzd issue owner",
+      "reading": "Review a03-prior-flood-proof against LOS specification IDs DL-26, DL-27, DL-28, DL-29.",
+      "planned_route": "Decision",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D12"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d12.fresh_determination"
+      ],
+      "evidence_refs": [
+        "native:LOS-005"
+      ],
+      "residual_gap": "Verify the selected lender row and its changed-value effect in the applicable reader.",
+      "scope": "LOS specification IDs DL-26, DL-27, DL-28, DL-29",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-006",
+      "kind": "seed",
+      "seed_id": "LOS-006",
+      "repository": "reg-driven-los-poc",
+      "domain": "hmda",
+      "native_identity": "a16-hmda-reporting-year-event-production",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/a16-hmda-reporting-year-event-production.md#L1",
+      "owner": "hmda issue owner",
+      "reading": "Review a16-hmda-reporting-year-event-production against LOS specification IDs 081, DL-32.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D13"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d13.institution_year_job"
+      ],
+      "evidence_refs": [
+        "native:LOS-006"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs 081, DL-32",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-007",
+      "kind": "seed",
+      "seed_id": "LOS-007",
+      "repository": "reg-driven-los-poc",
+      "domain": "ecoa",
+      "native_identity": "a16-valuation-revision-authoring",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/a16-valuation-revision-authoring.md#L1",
+      "owner": "ecoa issue owner",
+      "reading": "Review a16-valuation-revision-authoring against LOS specification IDs 016, 054, EV-08, DL-14a, IC-2.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "open",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D08"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d08.successor_lineage"
+      ],
+      "evidence_refs": [
+        "native:LOS-007"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs 016, 054, EV-08, DL-14a, IC-2",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-008",
+      "kind": "seed",
+      "seed_id": "LOS-008",
+      "repository": "reg-driven-los-poc",
+      "domain": "brr",
+      "native_identity": "audit-brr-transfer-boundaries",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/audit-brr-transfer-boundaries.md#L1",
+      "owner": "brr issue owner",
+      "reading": "Review audit-brr-transfer-boundaries against LOS specification IDs 079, DL-18, DL-20, DL-21, DL-22, DL-23, DL-24, DL-25, N-04, N-05, N-09.",
+      "planned_route": "Decision",
+      "status": "open",
+      "native_status": "open",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D02"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d02.each_borrower_courtesy"
+      ],
+      "evidence_refs": [
+        "native:LOS-008"
+      ],
+      "residual_gap": "Verify the selected lender row and its changed-value effect in the applicable reader.",
+      "scope": "LOS specification IDs 079, DL-18, DL-20, DL-21, DL-22, DL-23, DL-24, DL-25, N-04, N-05, N-09",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-009",
+      "kind": "seed",
+      "seed_id": "LOS-009",
+      "repository": "reg-driven-los-poc",
+      "domain": "cev",
+      "native_identity": "audit-cev-transfer-boundaries",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/audit-cev-transfer-boundaries.md#L1",
+      "owner": "cev issue owner",
+      "reading": "Review audit-cev-transfer-boundaries against LOS specification IDs 016, 046, 053, AR-13, G-03.",
+      "planned_route": "Build",
+      "status": "open",
+      "native_status": "open",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D08"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d08.assigned_independent_evaluator"
+      ],
+      "evidence_refs": [
+        "native:LOS-009"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs 016, 046, 053, AR-13, G-03",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-010",
+      "kind": "seed",
+      "seed_id": "LOS-010",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "audit-cross-regime-evidence",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/audit-cross-regime-evidence.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review audit-cross-regime-evidence against LOS specification IDs AR-05, 080, 105, IC-4, MI-2 across hpml, vmi.",
+      "planned_route": "Decision",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D20"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d20.comparison_measure_event_version"
+      ],
+      "evidence_refs": [
+        "native:LOS-010"
+      ],
+      "residual_gap": "Verify the selected lender row and its changed-value effect in the applicable reader.",
+      "scope": "LOS specification IDs AR-05, 080, 105, IC-4, MI-2 across hpml, vmi",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-011",
+      "kind": "seed",
+      "seed_id": "LOS-011",
+      "repository": "reg-driven-los-poc",
+      "domain": "elig",
+      "native_identity": "audit-elig-transfer-boundaries",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/audit-elig-transfer-boundaries.md#L1",
+      "owner": "elig issue owner",
+      "reading": "Review audit-elig-transfer-boundaries against LOS specification IDs AR-10, AR-11, G-03, G-05, 083, 085, 088, 089.",
+      "planned_route": "Build",
+      "status": "open",
+      "native_status": "open",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D15"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d15.request_proceeds_screen"
+      ],
+      "evidence_refs": [
+        "native:LOS-011"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs AR-10, AR-11, G-03, G-05, 083, 085, 088, 089",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-012",
+      "kind": "seed",
+      "seed_id": "LOS-012",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "audit-esign-delivery-evidence",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/audit-esign-delivery-evidence.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review audit-esign-delivery-evidence against LOS specification IDs N-R3, N-R2, DL-01, DL-05 across esign, trid.",
+      "planned_route": "Build",
+      "status": "open",
+      "native_status": "open",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D04"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d04.withdrawal_suppression"
+      ],
+      "evidence_refs": [
+        "native:LOS-012"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs N-R3, N-R2, DL-01, DL-05 across esign, trid",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-013",
+      "kind": "seed",
+      "seed_id": "LOS-013",
+      "repository": "reg-driven-los-poc",
+      "domain": "fzd",
+      "native_identity": "audit-fzd-transfer-boundaries",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/audit-fzd-transfer-boundaries.md#L1",
+      "owner": "fzd issue owner",
+      "reading": "Review audit-fzd-transfer-boundaries against LOS specification IDs AR-16, DL-26, DL-27, DL-28, DL-29, G-05, G-06, 151, 157, 159, 162, 164.",
+      "planned_route": "Build",
+      "status": "open",
+      "native_status": "open",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D12"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d12.building_contents_allocations"
+      ],
+      "evidence_refs": [
+        "native:LOS-013"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs AR-16, DL-26, DL-27, DL-28, DL-29, G-05, G-06, 151, 157, 159, 162, 164",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-014",
+      "kind": "seed",
+      "seed_id": "LOS-014",
+      "repository": "reg-driven-los-poc",
+      "domain": "hmda",
+      "native_identity": "audit-hmda-transfer-boundaries",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/audit-hmda-transfer-boundaries.md#L1",
+      "owner": "hmda issue owner",
+      "reading": "Review audit-hmda-transfer-boundaries against LOS specification IDs AR-08, G-08, 080, 108, 109, 127.",
+      "planned_route": "Build",
+      "status": "open",
+      "native_status": "open",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D13"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d13.quarterly_annual_review"
+      ],
+      "evidence_refs": [
+        "native:LOS-014"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs AR-08, G-08, 080, 108, 109, 127",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-015",
+      "kind": "seed",
+      "seed_id": "LOS-015",
+      "repository": "reg-driven-los-poc",
+      "domain": "llim",
+      "native_identity": "audit-llim-portfolio-boundaries",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/audit-llim-portfolio-boundaries.md#L1",
+      "owner": "llim issue owner",
+      "reading": "Review audit-llim-portfolio-boundaries against LOS specification IDs AR-15, 044, 045, G-03.",
+      "planned_route": "Build",
+      "status": "open",
+      "native_status": "open",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D16"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d16.unique_portfolio"
+      ],
+      "evidence_refs": [
+        "native:LOS-015"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs AR-15, 044, 045, G-03",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-016",
+      "kind": "seed",
+      "seed_id": "LOS-016",
+      "repository": "reg-driven-los-poc",
+      "domain": "respa",
+      "native_identity": "audit-respa-transfer-boundaries",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/audit-respa-transfer-boundaries.md#L1",
+      "owner": "respa issue owner",
+      "reading": "Review audit-respa-transfer-boundaries against LOS specification IDs 226, 227, 228, 229, 230, 231, 232, AR-20, DL-35, DL-39, DL-40.",
+      "planned_route": "Authority",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-016"
+      ],
+      "residual_gap": "Verify applicable text, effective date, institution or transaction scope with an SME.",
+      "scope": "LOS specification IDs 226, 227, 228, 229, 230, 231, 232, AR-20, DL-35, DL-39, DL-40",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-017",
+      "kind": "seed",
+      "seed_id": "LOS-017",
+      "repository": "reg-driven-los-poc",
+      "domain": "terr",
+      "native_identity": "audit-terr-scope-and-timing",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/audit-terr-scope-and-timing.md#L1",
+      "owner": "terr issue owner",
+      "reading": "Review audit-terr-scope-and-timing against LOS specification IDs AR-12, 090, DL-33, G-05.",
+      "planned_route": "Decision",
+      "status": "open",
+      "native_status": "open",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D05"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d05.each_peer_notice_concurrence"
+      ],
+      "evidence_refs": [
+        "native:LOS-017"
+      ],
+      "residual_gap": "Verify the selected lender row and its changed-value effect in the applicable reader.",
+      "scope": "LOS specification IDs AR-12, 090, DL-33, G-05",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-018",
+      "kind": "seed",
+      "seed_id": "LOS-018",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "audit-vmi-transfer-boundaries",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/audit-vmi-transfer-boundaries.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review audit-vmi-transfer-boundaries against LOS specification IDs 121, 122, 123, 124, 125, 126, 127, AR-07, AR-08, MI-1, MI-2 across hmda, vmi.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D23"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d23.inquiry_context"
+      ],
+      "evidence_refs": [
+        "native:LOS-018"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs 121, 122, 123, 124, 125, 126, 127, AR-07, AR-08, MI-1, MI-2 across hmda, vmi",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-019",
+      "kind": "seed",
+      "seed_id": "LOS-019",
+      "repository": "reg-driven-los-poc",
+      "domain": "ybs",
+      "native_identity": "audit-ybs-classification-evidence",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/audit-ybs-classification-evidence.md#L1",
+      "owner": "ybs issue owner",
+      "reading": "Review audit-ybs-classification-evidence against LOS specification IDs AR-14, 095, 103, 104.",
+      "planned_route": "Decision",
+      "status": "open",
+      "native_status": "open",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D06"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d06.unique_normal_income"
+      ],
+      "evidence_refs": [
+        "native:LOS-019"
+      ],
+      "residual_gap": "Verify the selected lender row and its changed-value effect in the applicable reader.",
+      "scope": "LOS specification IDs AR-14, 095, 103, 104",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-020",
+      "kind": "seed",
+      "seed_id": "LOS-020",
+      "repository": "reg-driven-los-poc",
+      "domain": "llim",
+      "native_identity": "b01-guarantee-attribution",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/b01-guarantee-attribution.md#L1",
+      "owner": "llim issue owner",
+      "reading": "Review b01-guarantee-attribution against LOS specification IDs 027, 044, 045, AR-15.",
+      "planned_route": "Proof",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D16"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d16.unique_portfolio"
+      ],
+      "evidence_refs": [
+        "native:LOS-020"
+      ],
+      "residual_gap": "Reproduce the named behavior on the native reader and check the residual scope.",
+      "scope": "LOS specification IDs 027, 044, 045, AR-15",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-021",
+      "kind": "seed",
+      "seed_id": "LOS-021",
+      "repository": "reg-driven-los-poc",
+      "domain": "hvcre",
+      "native_identity": "b01-hvcre-other-risk-weights",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/b01-hvcre-other-risk-weights.md#L1",
+      "owner": "hvcre issue owner",
+      "reading": "Review b01-hvcre-other-risk-weights against LOS specification IDs 150, AR-19, EV-20, OI-11.",
+      "planned_route": "Authority",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-021"
+      ],
+      "residual_gap": "Verify applicable text, effective date, institution or transaction scope with an SME.",
+      "scope": "LOS specification IDs 150, AR-19, EV-20, OI-11",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-022",
+      "kind": "seed",
+      "seed_id": "LOS-022",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "b01-lgd-calibration",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/b01-lgd-calibration.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review b01-lgd-calibration against LOS specification IDs 042, 043, 3.11, 4.",
+      "planned_route": "Authority",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-022"
+      ],
+      "residual_gap": "Verify applicable text, effective date, institution or transaction scope with an SME.",
+      "scope": "LOS specification IDs 042, 043, 3.11, 4",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-023",
+      "kind": "seed",
+      "seed_id": "LOS-023",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "b01-specialized-classification",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/b01-specialized-classification.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review b01-specialized-classification against LOS specification IDs 041, 215, 216, OI-11.",
+      "planned_route": "Boundary",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-023"
+      ],
+      "residual_gap": "Exercise the scope boundary in the local reader before recording an exclusion.",
+      "scope": "LOS specification IDs 041, 215, 216, OI-11",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-024",
+      "kind": "seed",
+      "seed_id": "LOS-024",
+      "repository": "reg-driven-los-poc",
+      "domain": "llim",
+      "native_identity": "b02-guarantee-verification-limits",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/b02-guarantee-verification-limits.md#L1",
+      "owner": "llim issue owner",
+      "reading": "Review b02-guarantee-verification-limits against LOS specification IDs 027, 044, 045, AR-15, OI-11.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D16"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d16.unique_portfolio"
+      ],
+      "evidence_refs": [
+        "native:LOS-024"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs 027, 044, 045, AR-15, OI-11",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-025",
+      "kind": "seed",
+      "seed_id": "LOS-025",
+      "repository": "reg-driven-los-poc",
+      "domain": "hmda",
+      "native_identity": "b03-originator-evidence-correction",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/b03-originator-evidence-correction.md#L1",
+      "owner": "hmda issue owner",
+      "reading": "Review b03-originator-evidence-correction against LOS specification IDs 114, AT-44, AR-08, G-08.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D14"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d14.independent_correction"
+      ],
+      "evidence_refs": [
+        "native:LOS-025"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs 114, AT-44, AR-08, G-08",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-026",
+      "kind": "seed",
+      "seed_id": "LOS-026",
+      "repository": "reg-driven-los-poc",
+      "domain": "respa",
+      "native_identity": "c01-respa-evidence-and-scope",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/c01-respa-evidence-and-scope.md#L1",
+      "owner": "respa issue owner",
+      "reading": "Review c01-respa-evidence-and-scope against LOS specification IDs 226, 227, 228, 229, 231, 232, AR-20, DL-35, DL-36, DL-37, DL-38, DL-39, DL-40.",
+      "planned_route": "Authority",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-026"
+      ],
+      "residual_gap": "Verify applicable text, effective date, institution or transaction scope with an SME.",
+      "scope": "LOS specification IDs 226, 227, 228, 229, 231, 232, AR-20, DL-35, DL-36, DL-37, DL-38, DL-39, DL-40",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-027",
+      "kind": "seed",
+      "seed_id": "LOS-027",
+      "repository": "reg-driven-los-poc",
+      "domain": "respa",
+      "native_identity": "c02-respa-coverage-evidence",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/c02-respa-coverage-evidence.md#L1",
+      "owner": "respa issue owner",
+      "reading": "Review c02-respa-coverage-evidence against LOS specification IDs 226, AR-20, G-05.",
+      "planned_route": "Authority",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-027"
+      ],
+      "residual_gap": "Verify applicable text, effective date, institution or transaction scope with an SME.",
+      "scope": "LOS specification IDs 226, AR-20, G-05",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-028",
+      "kind": "seed",
+      "seed_id": "LOS-028",
+      "repository": "reg-driven-los-poc",
+      "domain": "respa",
+      "native_identity": "c03-respa-origination-proof",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/c03-respa-origination-proof.md#L1",
+      "owner": "respa issue owner",
+      "reading": "Review c03-respa-origination-proof against LOS specification IDs 227, 228, 229, 230, DL-35, DL-36, DL-37, DL-38, DL-39.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-028"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs 227, 228, 229, 230, DL-35, DL-36, DL-37, DL-38, DL-39",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-029",
+      "kind": "seed",
+      "seed_id": "LOS-029",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "c04-mla-counsel",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/c04-mla-counsel.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review c04-mla-counsel against LOS specification IDs 240, 242, 243, 246.",
+      "planned_route": "Authority",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-029"
+      ],
+      "residual_gap": "Verify applicable text, effective date, institution or transaction scope with an SME.",
+      "scope": "LOS specification IDs 240, 242, 243, 246",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-030",
+      "kind": "seed",
+      "seed_id": "LOS-030",
+      "repository": "reg-driven-los-poc",
+      "domain": "mla",
+      "native_identity": "c05-mla-proof-boundaries",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/c05-mla-proof-boundaries.md#L1",
+      "owner": "mla issue owner",
+      "reading": "Review c05-mla-proof-boundaries against LOS specification IDs 240, 241, AR-21, 244.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D24"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d24.simulator_not_safe_harbor"
+      ],
+      "evidence_refs": [
+        "native:LOS-030"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs 240, 241, AR-21, 244",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-031",
+      "kind": "seed",
+      "seed_id": "LOS-031",
+      "repository": "reg-driven-los-poc",
+      "domain": "mla",
+      "native_identity": "c06-mla-evidence-and-calculation-limits",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/c06-mla-evidence-and-calculation-limits.md#L1",
+      "owner": "mla issue owner",
+      "reading": "Review c06-mla-evidence-and-calculation-limits against LOS specification IDs 242, 243, 244, 245, 246, DL-41, N-20.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D24"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d24.simulator_not_safe_harbor"
+      ],
+      "evidence_refs": [
+        "native:LOS-031"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs 242, 243, 244, 245, 246, DL-41, N-20",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-032",
+      "kind": "seed",
+      "seed_id": "LOS-032",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "c10-notices-rest-n07-model-clause-compare",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/c10-notices-rest-n07-model-clause-compare.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review c10-notices-rest-n07-model-clause-compare against LOS specification IDs N-07.",
+      "planned_route": "Authority",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-032"
+      ],
+      "residual_gap": "Verify applicable text, effective date, institution or transaction scope with an SME.",
+      "scope": "LOS specification IDs N-07",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-033",
+      "kind": "seed",
+      "seed_id": "LOS-033",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "c14-reports-hmda-codes",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/c14-reports-hmda-codes.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review c14-reports-hmda-codes against LOS specification IDs 080, 105, 120, G-08, OI-09.",
+      "planned_route": "Trace",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-033"
+      ],
+      "residual_gap": "Trace the native requirement and its evidence to the corresponding suite duty.",
+      "scope": "LOS specification IDs 080, 105, 120, G-08, OI-09",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-034",
+      "kind": "seed",
+      "seed_id": "LOS-034",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "c20-spec-revision-1-notice-facts-and-events",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/c20-spec-revision-1-notice-facts-and-events.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review c20-spec-revision-1-notice-facts-and-events against LOS specification IDs N-04, N-03, DL-13, DL-15, 6.2 across ecoa, hpml.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-034"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs N-04, N-03, DL-13, DL-15, 6.2 across ecoa, hpml",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-035",
+      "kind": "seed",
+      "seed_id": "LOS-035",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "g01-spec-revision-2-code-followups",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/g01-spec-revision-2-code-followups.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review g01-spec-revision-2-code-followups against LOS specification IDs AR-14, AR-09, AR-16, AR-17, DL-30, G-05, IC-1, IC-4, DL-23 across brr, fcra, fzd, ybs.",
+      "planned_route": "Trace",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-035"
+      ],
+      "residual_gap": "Trace the native requirement and its evidence to the corresponding suite duty.",
+      "scope": "LOS specification IDs AR-14, AR-09, AR-16, AR-17, DL-30, G-05, IC-1, IC-4, DL-23 across brr, fcra, fzd, ybs",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-036",
+      "kind": "seed",
+      "seed_id": "LOS-036",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "s01-spec-corrections",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/s01-spec-corrections.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review s01-spec-corrections against LOS specification IDs AR-08, AR-16, AR-17, AR-18, DL-14, DL-14a, DL-30, DL-32 across ecoa, fcra, fzd, hmda.",
+      "planned_route": "Trace",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-036"
+      ],
+      "residual_gap": "Trace the native requirement and its evidence to the corresponding suite duty.",
+      "scope": "LOS specification IDs AR-08, AR-16, AR-17, AR-18, DL-14, DL-14a, DL-30, DL-32 across ecoa, fcra, fzd, hmda",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-037",
+      "kind": "seed",
+      "seed_id": "LOS-037",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "s01-spec-revision-3-code-followups",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/s01-spec-revision-3-code-followups.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review s01-spec-revision-3-code-followups against LOS specification IDs DL-30, AR-18, G-05, AR-17, DL-14, DL-25, DT-1, 059, 080, 001, 173 across brr, ecoa, fcra.",
+      "planned_route": "Trace",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-037"
+      ],
+      "residual_gap": "Trace the native requirement and its evidence to the corresponding suite duty.",
+      "scope": "LOS specification IDs DL-30, AR-18, G-05, AR-17, DL-14, DL-25, DT-1, 059, 080, 001, 173 across brr, ecoa, fcra",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-038",
+      "kind": "seed",
+      "seed_id": "LOS-038",
+      "repository": "reg-driven-los-poc",
+      "domain": "ecoa",
+      "native_identity": "s06-ecoa-transfer-boundaries",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/s06-ecoa-transfer-boundaries.md#L1",
+      "owner": "ecoa issue owner",
+      "reading": "Review s06-ecoa-transfer-boundaries against LOS specification IDs AR-06, 055, 060, 061, 062, 063, DL-09, DL-09a, DL-10.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D03"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d03.independent_counteroffer_clock"
+      ],
+      "evidence_refs": [
+        "native:LOS-038"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs AR-06, 055, 060, 061, 062, 063, DL-09, DL-09a, DL-10",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-039",
+      "kind": "seed",
+      "seed_id": "LOS-039",
+      "repository": "reg-driven-los-poc",
+      "domain": "fcra",
+      "native_identity": "s06-score-duty-basis",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/s06-score-duty-basis.md#L1",
+      "owner": "fcra issue owner",
+      "reading": "Review s06-score-duty-basis against LOS specification IDs AR-18, DL-30.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D18"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d18.each_consumer_delivery"
+      ],
+      "evidence_refs": [
+        "native:LOS-039"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs AR-18, DL-30",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-040",
+      "kind": "seed",
+      "seed_id": "LOS-040",
+      "repository": "reg-driven-los-poc",
+      "domain": "fcra",
+      "native_identity": "s07-score-evidence-limits",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/s07-score-evidence-limits.md#L1",
+      "owner": "fcra issue owner",
+      "reading": "Review s07-score-evidence-limits against LOS specification IDs AR-17, AR-18, DL-30, N-01, N-12, N-13.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D18"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d18.each_consumer_delivery"
+      ],
+      "evidence_refs": [
+        "native:LOS-040"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs AR-17, AR-18, DL-30, N-01, N-12, N-13",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-041",
+      "kind": "seed",
+      "seed_id": "LOS-041",
+      "repository": "reg-driven-los-poc",
+      "domain": "brr",
+      "native_identity": "s08-part617-authority",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/s08-part617-authority.md#L1",
+      "owner": "brr issue owner",
+      "reading": "Review s08-part617-authority against LOS specification IDs 094, DL-18.",
+      "planned_route": "Authority",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-041"
+      ],
+      "residual_gap": "Verify applicable text, effective date, institution or transaction scope with an SME.",
+      "scope": "LOS specification IDs 094, DL-18",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-042",
+      "kind": "seed",
+      "seed_id": "LOS-042",
+      "repository": "reg-driven-los-poc",
+      "domain": "fcra",
+      "native_identity": "s09-fcra-transfer-boundaries",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/s09-fcra-transfer-boundaries.md#L1",
+      "owner": "fcra issue owner",
+      "reading": "Review s09-fcra-transfer-boundaries against LOS specification IDs AR-17, AR-18, DL-30, N-01, N-12, N-13.",
+      "planned_route": "Decision",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D18"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d18.each_consumer_delivery"
+      ],
+      "evidence_refs": [
+        "native:LOS-042"
+      ],
+      "residual_gap": "Verify the selected lender row and its changed-value effect in the applicable reader.",
+      "scope": "LOS specification IDs AR-17, AR-18, DL-30, N-01, N-12, N-13",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-043",
+      "kind": "seed",
+      "seed_id": "LOS-043",
+      "repository": "reg-driven-los-poc",
+      "domain": "hpml",
+      "native_identity": "s12-hpml-transfer-boundaries",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/s12-hpml-transfer-boundaries.md#L1",
+      "owner": "hpml issue owner",
+      "reading": "Review s12-hpml-transfer-boundaries against LOS specification IDs AR-05, G-03, G-05, DL-15, DL-16, DL-17, 128, 131, 133, 134, 135.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D10"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d10.verified_sources"
+      ],
+      "evidence_refs": [
+        "native:LOS-043"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs AR-05, G-03, G-05, DL-15, DL-16, DL-17, 128, 131, 133, 134, 135",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-044",
+      "kind": "seed",
+      "seed_id": "LOS-044",
+      "repository": "reg-driven-los-poc",
+      "domain": "mla",
+      "native_identity": "s15-mla-transfer-boundaries",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/s15-mla-transfer-boundaries.md#L1",
+      "owner": "mla issue owner",
+      "reading": "Review s15-mla-transfer-boundaries against LOS specification IDs 240, 241, 242, 243, 244, 245, 246, AR-21, DL-41.",
+      "planned_route": "Authority",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D24"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d24.simulator_not_safe_harbor"
+      ],
+      "evidence_refs": [
+        "native:LOS-044"
+      ],
+      "residual_gap": "Verify applicable text, effective date, institution or transaction scope with an SME.",
+      "scope": "LOS specification IDs 240, 241, 242, 243, 244, 245, 246, AR-21, DL-41",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-045",
+      "kind": "seed",
+      "seed_id": "LOS-045",
+      "repository": "reg-driven-los-poc",
+      "domain": "trid",
+      "native_identity": "s18-trid-transfer-boundaries",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/s18-trid-transfer-boundaries.md#L1",
+      "owner": "trid issue owner",
+      "reading": "Review s18-trid-transfer-boundaries against LOS specification IDs AR-03, AR-04, DL-01, DL-04, DL-05, DL-06, DL-07a, DL-07b, 077, 078.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D19"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d19.event_time_revision"
+      ],
+      "evidence_refs": [
+        "native:LOS-045"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs AR-03, AR-04, DL-01, DL-04, DL-05, DL-06, DL-07a, DL-07b, 077, 078",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-046",
+      "kind": "seed",
+      "seed_id": "LOS-046",
+      "repository": "reg-driven-los-poc",
+      "domain": "fzd",
+      "native_identity": "systest-s02-flood-coverage",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/systest-s02-flood-coverage.md#L1",
+      "owner": "fzd issue owner",
+      "reading": "Review systest-s02-flood-coverage against LOS specification IDs AR-16, DL-28, G-05, G-06, AT-15, 160, 161.",
+      "planned_route": "Proof",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D12"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d12.building_contents_allocations"
+      ],
+      "evidence_refs": [
+        "native:LOS-046"
+      ],
+      "residual_gap": "Reproduce the named behavior on the native reader and check the residual scope.",
+      "scope": "LOS specification IDs AR-16, DL-28, G-05, G-06, AT-15, 160, 161",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-047",
+      "kind": "seed",
+      "seed_id": "LOS-047",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "t01-trid-unverified",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/t01-trid-unverified.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review t01-trid-unverified against LOS specification IDs N-08, 050, 077, 119, 132.",
+      "planned_route": "Authority",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-047"
+      ],
+      "residual_gap": "Verify applicable text, effective date, institution or transaction scope with an SME.",
+      "scope": "LOS specification IDs N-08, 050, 077, 119, 132",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-048",
+      "kind": "seed",
+      "seed_id": "LOS-048",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "t02-atr-unverified",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/t02-atr-unverified.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review t02-atr-unverified against LOS specification IDs AR-22, AR-05, 038 across atr, hpml.",
+      "planned_route": "Authority",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-048"
+      ],
+      "residual_gap": "Verify applicable text, effective date, institution or transaction scope with an SME.",
+      "scope": "LOS specification IDs AR-22, AR-05, 038 across atr, hpml",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-049",
+      "kind": "seed",
+      "seed_id": "LOS-049",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "t04-tolerance-review-boundaries",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/t04-tolerance-review-boundaries.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review t04-tolerance-review-boundaries against LOS specification IDs 077, 078.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-049"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs 077, 078",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-050",
+      "kind": "seed",
+      "seed_id": "LOS-050",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "t06-calculation-scope",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/t06-calculation-scope.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review t06-calculation-scope against LOS specification IDs 050.",
+      "planned_route": "Authority",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-050"
+      ],
+      "residual_gap": "Verify applicable text, effective date, institution or transaction scope with an SME.",
+      "scope": "LOS specification IDs 050",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-051",
+      "kind": "seed",
+      "seed_id": "LOS-051",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "t06-finance-charge-evidence-limits",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/t06-finance-charge-evidence-limits.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review t06-finance-charge-evidence-limits against LOS specification IDs 050.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-051"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs 050",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-052",
+      "kind": "seed",
+      "seed_id": "LOS-052",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "t07-escrow-payment-evidence",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/t07-escrow-payment-evidence.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review t07-escrow-payment-evidence against LOS specification IDs 132, 231, 232, DL-17, DL-40, N-19 across hpml, respa.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-052"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs 132, 231, 232, DL-17, DL-40, N-19 across hpml, respa",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-053",
+      "kind": "seed",
+      "seed_id": "LOS-053",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "t08-credit-revision-row",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/t08-credit-revision-row.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review t08-credit-revision-row against LOS specification IDs N-08, 077.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D19"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d19.event_time_revision"
+      ],
+      "evidence_refs": [
+        "native:LOS-053"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs N-08, 077",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-054",
+      "kind": "seed",
+      "seed_id": "LOS-054",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "t08-historical-offer-boundary",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/t08-historical-offer-boundary.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review t08-historical-offer-boundary against LOS specification IDs N-08.",
+      "planned_route": "Decision",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D19"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d19.event_time_revision"
+      ],
+      "evidence_refs": [
+        "native:LOS-054"
+      ],
+      "residual_gap": "Verify the selected lender row and its changed-value effect in the applicable reader.",
+      "scope": "LOS specification IDs N-08",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-055",
+      "kind": "seed",
+      "seed_id": "LOS-055",
+      "repository": "reg-driven-los-poc",
+      "domain": "trid",
+      "native_identity": "t09-closing-disclosure-evidence-limits",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/t09-closing-disclosure-evidence-limits.md#L1",
+      "owner": "trid issue owner",
+      "reading": "Review t09-closing-disclosure-evidence-limits against LOS specification IDs N-08, DL-06.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-055"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs N-08, DL-06",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-056",
+      "kind": "seed",
+      "seed_id": "LOS-056",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "t09-closing-disclosure-settlement-evidence",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/t09-closing-disclosure-settlement-evidence.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review t09-closing-disclosure-settlement-evidence against LOS specification IDs N-08, 070.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-056"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs N-08, 070",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-057",
+      "kind": "seed",
+      "seed_id": "LOS-057",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "t10-hmda-cost-evidence-limits",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/t10-hmda-cost-evidence-limits.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review t10-hmda-cost-evidence-limits against LOS specification IDs 119.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-057"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs 119",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-058",
+      "kind": "seed",
+      "seed_id": "LOS-058",
+      "repository": "reg-driven-los-poc",
+      "domain": "atr",
+      "native_identity": "t11-dti-evidence-limits",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/t11-dti-evidence-limits.md#L1",
+      "owner": "atr issue owner",
+      "reading": "Review t11-dti-evidence-limits against LOS specification IDs 038.",
+      "planned_route": "Proof",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D17"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d17.dti_tolerance"
+      ],
+      "evidence_refs": [
+        "native:LOS-058"
+      ],
+      "residual_gap": "Reproduce the named behavior on the native reader and check the residual scope.",
+      "scope": "LOS specification IDs 038",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-059",
+      "kind": "seed",
+      "seed_id": "LOS-059",
+      "repository": "reg-driven-los-poc",
+      "domain": "atr",
+      "native_identity": "t12-atr-debt-reconciliation",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/t12-atr-debt-reconciliation.md#L1",
+      "owner": "atr issue owner",
+      "reading": "Review t12-atr-debt-reconciliation against LOS specification IDs AR-22, 038, G-03, G-05.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D17"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d17.tradeline_reconciliation"
+      ],
+      "evidence_refs": [
+        "native:LOS-059"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs AR-22, 038, G-03, G-05",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-060",
+      "kind": "seed",
+      "seed_id": "LOS-060",
+      "repository": "reg-driven-los-poc",
+      "domain": "atr",
+      "native_identity": "t12-atr-dwelling-value",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/t12-atr-dwelling-value.md#L1",
+      "owner": "atr issue owner",
+      "reading": "Review t12-atr-dwelling-value against LOS specification IDs AR-22, 038, G-03, G-05.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D17"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d17.subject_dwelling_excluded"
+      ],
+      "evidence_refs": [
+        "native:LOS-060"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs AR-22, 038, G-03, G-05",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-061",
+      "kind": "seed",
+      "seed_id": "LOS-061",
+      "repository": "reg-driven-los-poc",
+      "domain": "unresolved",
+      "native_identity": "t12-atr-qm-evidence-limits",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/t12-atr-qm-evidence-limits.md#L1",
+      "owner": "LOS issue reconciliation owner",
+      "reading": "Review t12-atr-qm-evidence-limits against LOS specification IDs AR-22, AR-05, G-03, G-05, 082 across atr, hpml.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D17"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d17.documented_portfolio_qm"
+      ],
+      "evidence_refs": [
+        "native:LOS-061"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs AR-22, AR-05, G-03, G-05, 082 across atr, hpml",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-062",
+      "kind": "seed",
+      "seed_id": "LOS-062",
+      "repository": "reg-driven-los-poc",
+      "domain": "atr",
+      "native_identity": "t12-atr-transfer-boundaries",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/t12-atr-transfer-boundaries.md#L1",
+      "owner": "atr issue owner",
+      "reading": "Review t12-atr-transfer-boundaries against LOS specification IDs AR-22, 038, G-03, G-05.",
+      "planned_route": "Decision",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [
+        "D17"
+      ],
+      "authority_refs": [],
+      "configuration_keys": [
+        "lender.d17.documented_portfolio_qm"
+      ],
+      "evidence_refs": [
+        "native:LOS-062"
+      ],
+      "residual_gap": "Verify the selected lender row and its changed-value effect in the applicable reader.",
+      "scope": "LOS specification IDs AR-22, 038, G-03, G-05",
+      "lender_choice_implemented": false
+    },
+    {
+      "id": "LOS-063",
+      "kind": "seed",
+      "seed_id": "LOS-063",
+      "repository": "reg-driven-los-poc",
+      "domain": "hvcre",
+      "native_identity": "t13-hvcre-evidence-boundaries",
+      "locator": "https://github.com/dullroar/reg-driven-los-poc/blob/a6524b643334cd856f5235e09a86f9e7f846d0db/docs/spec/issues/t13-hvcre-evidence-boundaries.md#L1",
+      "owner": "hvcre issue owner",
+      "reading": "Review t13-hvcre-evidence-boundaries against LOS specification IDs AR-19, 140, 143.",
+      "planned_route": "Build",
+      "status": "deferred",
+      "native_status": "deferred",
+      "native_revision": "fe6f9ac046387125566aeeffb1263ed48089741d",
+      "decision_ids": [],
+      "authority_refs": [],
+      "configuration_keys": [],
+      "evidence_refs": [
+        "native:LOS-063"
+      ],
+      "residual_gap": "Capture the missing scoped facts or act and exercise its positive and missing variants.",
+      "scope": "LOS specification IDs AR-19, 140, 143",
+      "lender_choice_implemented": false
+    }
+  ]
+}

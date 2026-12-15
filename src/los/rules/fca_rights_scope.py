@@ -30,7 +30,16 @@ def decision_scope(rt: Runtime, application_id: str, request_id: str) -> Scope:
         "SELECT 1 FROM credit_request WHERE id = ? AND application_id = ?", (request_id, application_id)
     ).fetchone():
         return Scope("unknown", "The credit request does not belong to the application.")
-    institution = rt.params.get("institution_type", rt.clock.today())
+    day = rt.clock.today()
+    institution = rt.params.get("institution_type", day)
+    if rt.conn.execute("SELECT 1 FROM rdd_binding WHERE singleton=1").fetchone() is not None:
+        from los.suite_data import read_los_setting
+
+        selected = read_los_setting(
+            rt.conn, "policy.native.institution_type", day, unit="none", selector="effective_date", value_type="text"
+        )
+        if selected is None or institution is None or selected.value != institution[0]:
+            return Scope("unknown", "Review the dated institutional profile and release binding.")
     if not institution or institution[0] != "ACA":
         return Scope("unknown", "Review whether this institution is a qualified lender.")
     fact = rt.store.get("credit_request", request_id, "fca_lending_authority")

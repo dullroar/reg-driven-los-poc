@@ -12,7 +12,7 @@ from los.clock import INSTITUTION_ZONE
 from los.errors import ControlError
 from los.params import release_evidence
 from los.rules import determinations
-from los.suite_data import select_setting
+from los.suite_data import read_los_policy_adoption
 from los.workflow.events import events_of
 
 KEYS = (
@@ -51,28 +51,27 @@ def policy(rt, day: date) -> str:
     """Select D02 on the event date. Unknown or altered release data holds."""
     if rt.conn.execute("SELECT 1 FROM rdd_binding WHERE singleton=1").fetchone() is None:
         return "historical"
-    raw = _sealed(rt, "config/lending.json")
-    if raw is None:
+    if _sealed(rt, "config/lending.json") is None:
         return "unknown"
-    try:
-        settings = json.loads(raw)["settings"]
-        values = [select_setting(settings, key, day, unit="none") for key in KEYS]
-        if values == [
-            "each borrower by closing including TILA courtesy",
-            "separate legal recipient and formal disclosure",
-            "review when TILA scope unknown",
-        ]:
-            return "active"
-        starts = [
-            date.fromisoformat(row["start"])
-            for setting in settings
-            if setting["key"] in KEYS
-            for row in setting["rows"]
-        ]
-        if len(starts) == len(KEYS) and all(day < start for start in starts) and all(value is None for value in values):
-            return "historical"
-    except (KeyError, TypeError, ValueError):
-        pass
+    expected = (
+        "each borrower by closing including TILA courtesy",
+        "separate legal recipient and formal disclosure",
+        "review when TILA scope unknown",
+    )
+    selected = [
+        read_los_policy_adoption(rt.conn, key, day, unit="none", selector="event_date", value_type="text")
+        for key in KEYS
+    ]
+    bundles = {item.bundle_id for item in selected}
+    if len(bundles) != 1 or not next(iter(bundles)):
+        return "unknown"
+    if all(item.status == "before_adoption" for item in selected):
+        return "historical"
+    if (
+        all(item.status == "active" and item.selected is not None for item in selected)
+        and tuple(item.selected.value for item in selected) == expected
+    ):
+        return "active"
     return "unknown"
 
 

@@ -402,3 +402,52 @@ def test_prior_incompleteness_notice_cannot_satisfy_a_new_cycle(app_rt):
     intake.mark_incomplete(app_rt, APP, ["Tax return"], by="u1")
     later = replace(old, event_id=old.event_id + 1000, occurred_at=old.occurred_at + timedelta(seconds=1))
     assert incomplete_notice_proved(app_rt, APP, later) == (False, None)
+
+
+def test_combined_counteroffer_content_requires_matching_record_and_immutable_message(app_rt):
+    from los.deadlines.notice_clocks import combined_counteroffer_notice
+    from los.review.ecoa import _combined_contents
+    from los.workflow.events import record_event
+
+    put(app_rt, "credit_decision", DECISION, "decision", "counteroffer")
+    record_event(app_rt, APP, "EV-10", by="u1", payload={"decision_id": DECISION, "decision": "counteroffer"})
+    data = notice_of_action_data(app_rt, APP, DECISION)
+    ids = send_notice(
+        app_rt,
+        APP,
+        "N-01",
+        recipient_party_ids=["P1"],
+        method="us_mail",
+        by="u1",
+        data=data,
+        event_details={"decision_id": DECISION, "decision": "counteroffer"},
+    )
+    trigger = record_event(
+        app_rt, APP, "counteroffer_notified", by="u1", payload={"decision_id": DECISION, "communication_ids": ids}
+    )
+    combined = combined_counteroffer_notice(app_rt, APP, trigger)
+    assert combined is not None
+    assert _combined_contents(app_rt, APP, DECISION, trigger, combined) is not None
+    from dataclasses import replace
+
+    wrong = replace(trigger, payload={**trigger.payload, "communication_ids": ["unrelated"]})
+    assert _combined_contents(app_rt, APP, DECISION, wrong, combined) is None
+    put(app_rt, "credit_decision", DECISION, "adverse_reasons", ["collateral_value"])
+    assert _combined_contents(app_rt, APP, DECISION, trigger, combined) is None
+    put(
+        app_rt,
+        "credit_decision",
+        DECISION,
+        "adverse_reasons",
+        [
+            {"rank": 2, "code": "credit_history"},
+            {"rank": 1, "code": "repayment_capacity"},
+        ],
+    )
+    assert _combined_contents(app_rt, APP, DECISION, trigger, combined) is None
+    import sqlite3
+
+    with pytest.raises(sqlite3.IntegrityError):
+        app_rt.conn.execute(
+            "UPDATE communication SET content = content || ' changed' WHERE communication_id = ?", (ids[0],)
+        )

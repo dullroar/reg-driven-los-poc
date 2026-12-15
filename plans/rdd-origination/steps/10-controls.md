@@ -1,7 +1,7 @@
 ---
 id: 10-controls
 status: pending
-depends_on: [08-farm-values, 09-consumer-values, 07i-flood-order, 07k-escrow-evidence]
+depends_on: [08-farm-values, 09-consumer-values, 07i-flood-order, 07k-escrow-evidence, 07l-review-wire-v11, 07m-flood-reader-inventory, 07n-ybs-experience-evidence, 10a-retention, 20b-poc-prep, 10b-scorecard-projection]
 touches:
   - src/los/calendars.py
   - src/los/clock.py
@@ -23,6 +23,7 @@ touches:
   - docs/rdd-farm.csv
   - docs/rdd-consumer.csv
   - tests/test_rdd_controls.py
+  - tests/test_rdd_reader_deltas.py
   - tests/test_calendars.py
   - tests/test_retention.py
 lane: none
@@ -51,4 +52,32 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The verified Foundation 1.1 projection checks the 33 statutory holiday dates
+that the default LOS precise calendar reads for 2026–2028. It also exercises
+the two native calendar sites against the observed-office alternative. The
+released dates and the configured office closures are distinct inputs.
+This evidence maps 35 setting rows in the local inventory. The complete
+inventory still reports 370 held setting rows across 253 keys.
+
+The six exact reader groups in `src/los/rdd_reader_deltas.json` remain
+held. The receipt verifies their complete current candidate multisets,
+and the protected checks reject stale, forged or changed receipts.
+Closing a group requires reader evidence beyond the fact that the
+current receipt passes its integrity checks.
+
+The Foundation HPML spread row records October 7, 2026 only. The
+legacy native parameter still supplies the broader workflow calendar.
+The modeled March result uses continuity of the published thresholds
+for that synthetic scenario. Its evidence remains separate from a
+release-backed reader that would cover the native parameter's entire
+window. [CFPB Regulation Z, 12 CFR 1026.35(a)(1)](https://www.consumerfinance.gov/rules-policy/regulations/1026/35/).
+
+### Resolution directives · 2026-12-15
+
+Apply [07p-continuity-overlay](07p-continuity-overlay.md) and Section 5 of [regulatory-decisions.md](../reference/regulatory-decisions.md):
+- Migrate all active LOS settings (including `policy.native.role_catalog`, `policy.native.role_wide_delegations`, `policy.native.retention_class_anchors`, `policy.native.office_closures`, and all domain settings from `08-farm-values` and `09-consumer-values`) to `"status": "mapped"` via `src/los/suite_data.py` + `src/los/rdd_continuity.py`, and classify genuinely out-of-scope or synthetic demo-identity settings cleanly as `"status": "verified_boundary"` with owner, reason, and boundary test.
+- Review and promote all six local reader delta groups in `src/los/rdd_reader_deltas.json` from `"status": "held"` to `"status": "verified"` once their exact AST multiset SHA-256 and `focused_test` pass, updating `READER_DELTAS_SHA256` in `scripts/check_rdd_coverage.py`.
+- Reconcile any new delta groups from the policy steps by the same method. The existing mutation tests copy the live receipt and expect it to remain held. Keep their held, stale, forged, missing-test and unclassified-site cases in isolated receipts, and separately test the committed verified receipt. Run `python3 scripts/dev.py test tests/test_rdd_reader_deltas.py tests/test_suite_projection.py` in addition to the unchanged gate.
+- Wire any shared-workflow writers noted by `09b-notice-policy` and `09c-product-policy` (reduced decision/counteroffer clock, queued suppression, monitoring inquiry, fee/MLA callers).
+- Complete the shared D11 notice-reader migration for the dated benchmark and documented shorter-interval review. Preserve the actual borrower and servicer evidence checks. Review the separate D05 no-peer sign-off and D15 part-time approval evidence identified in the farm fragment.
+- Complete the step so `python3 scripts/check_rdd_coverage.py --strict` and the full gate exit 0 without waiting for a new Foundation release.
