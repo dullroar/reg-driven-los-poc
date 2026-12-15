@@ -203,13 +203,13 @@
     },
     {
       "focused_test": "tests/rules/test_collateral_policy_rdd.py",
-      "occurrences": 202,
+      "occurrences": 252,
       "path": "src/los/rules/ar19_hvcre.py",
       "reason": "HVCRE selects the checked risk weight at the transaction date, retaining historical and booking scope.",
-      "sha256": "8a0bcef887b56fd9a9afc07c5b19007917b8c88082063dd0588a17220b89ccae",
+      "sha256": "6a8ebf24a02a6504689fb6d3730f21b5b6f17a9c2e17fbebcaef4369ec83e801",
       "source_step": "09d-protected-replay",
       "status": "verified",
-      "tuples": 116
+      "tuples": 135
     },
     {
       "focused_test": "tests/rules/test_product_policy_rdd.py",
