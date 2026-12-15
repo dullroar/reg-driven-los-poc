@@ -323,3 +323,43 @@ def test_cev_synthetic_board_adoption_is_separate_evidence(rt):
     missing = evaluate("AR-13", ctx, "CL1")
     assert missing.details["board_adoption"] == {"status": "review"}
     assert missing.outcome == result.outcome
+
+
+def test_hvcre_property_ltv_uses_dated_category_and_holds_missing_or_changed_sources(rt):
+    from dataclasses import replace
+
+    day = date(2027, 3, 3)
+    bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+
+    def run(change=None):
+        ctx = test_ar19.context(
+            as_of=day, credit_request={"expected_closing_date": day, "borrower_contributed_capital": Decimal("600000")}
+        )
+        ctx._source.binding_status = lambda: "matched"
+        ctx._source.matched_release = lambda: bundle
+
+        def setting(key, when, **args):
+            selected = read_los_setting(rt.conn, key, when, root=ROOT, **args)
+            return change(selected) if key == "hvcre.appendix_a.ltv_limits" and change else selected
+
+        ctx._source.setting = setting
+        return evaluate("AR-19", ctx, "CR1")
+
+    result = run()
+    assert result.outcome == "not_hvcre" and result.details["ltv_limit_pct"] == "80", (
+        result.missing_facts,
+        result.rationale,
+    )
+    assert any(row["key"] == "hvcre.appendix_a.ltv_limits" for row in result.details["setting_evidence"])
+    assert run(lambda _: None).outcome == "indeterminate"
+    assert run(lambda row: replace(row, bundle_id="foreign")).outcome == "indeterminate"
+    assert run(lambda row: replace(row, value=[])).outcome == "indeterminate"
+
+    def lower(row):
+        values = [dict(x) for x in row.value]
+        next(x for x in values if x["category"] == "commercial_multifamily_other_nonresidential_construction")[
+            "percent"
+        ] = "40"
+        return replace(row, value=values)
+
+    assert run(lower).outcome == "hvcre"

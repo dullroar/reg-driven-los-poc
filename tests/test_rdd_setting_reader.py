@@ -588,3 +588,27 @@ def test_cev_synthetic_board_adoption_is_dated_and_pin_bound(rt, released_copy):
     assert selected.source_url and selected.counsel_review_required_before_production is True
     assert read_los_setting(rt.conn, key, date(2027, 3, 3), root=released_copy, **args) is None
     assert read_los_setting(rt.conn, key, date(2027, 3, 3), root=ROOT, **{**args, "value_type": "text"}) is None
+
+
+def test_hvcre_rule_effective_and_fca_implementation_dates_remain_distinct(rt):
+    rule = read_los_setting(
+        rt.conn,
+        "hvcre.exposure.risk_weight",
+        date(2025, 1, 1),
+        root=ROOT,
+        selector="event_date",
+        unit="percent",
+        value_type="decimal",
+    )
+    guidance = read_los_setting(
+        rt.conn,
+        "hvcre.fca.implementation_guidance",
+        date(2026, 1, 1),
+        root=ROOT,
+        selector="origination_date",
+        unit="none",
+        value_type="object",
+    )
+    assert rule is not None and rule.value == Decimal("150") and rule.row_id == "hvcre-risk-weight-effective-day"
+    assert guidance is not None and guidance.value["implementation_date"] == "2026-01-01"
+    assert guidance.row_id == "hvcre-fca-guidance-2026"

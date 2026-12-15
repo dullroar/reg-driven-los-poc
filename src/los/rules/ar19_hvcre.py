@@ -654,7 +654,34 @@ def _contributed_capital_exclusion(
             raise ValueError
     except (KeyError, ValueError, TypeError, ArithmeticError):
         raise MissingFact("credit_request", credit_request_id, "hvcre_capital_evidence") from None
-    limit = ctx.param(parameter)  # check_rule_reads: ignore (Appendix A category)
+    if ctx.binding_status() == "legacy":
+        limit = ctx.param(parameter)  # check_rule_reads: ignore (Appendix A category)
+    else:
+        categories = {
+            "raw_land": "raw_land",
+            "land_development": "land_development",
+            "commercial_construction": "commercial_multifamily_other_nonresidential_construction",
+            "residential_construction": "one_to_four_family_residential_construction",
+            "improved_property": "improved_property",
+        }
+        selected = ctx.setting(
+            "hvcre.appendix_a.ltv_limits",
+            unit="none",
+            selector="origination_date",
+            value_type="table",
+            as_of=ctx.fact("credit_request", credit_request_id, "expected_closing_date"),
+        )
+        if selected is None or ctx.binding_status() != "matched" or selected.bundle_id != ctx.matched_release():
+            raise MissingFact("setting", "hvcre.appendix_a.ltv_limits", "verified_dated_row")
+        try:
+            rows = [row for row in selected.value if row.get("category") == categories[evidence["project_category"]]]
+            if len(rows) != 1:
+                raise ValueError("missing or duplicate LTV category")
+            limit = Decimal(rows[0]["percent"])
+            if not limit.is_finite() or not 0 < limit <= 100:
+                raise ValueError("invalid LTV limit")
+        except (KeyError, TypeError, ValueError, ArithmeticError, AttributeError):
+            raise MissingFact("setting", "hvcre.appendix_a.ltv_limits", "validated_category") from None
     value = ctx.fact("credit_request", credit_request_id, "as_completed_value")
     if total_liens * 100 > value * limit:
         return False

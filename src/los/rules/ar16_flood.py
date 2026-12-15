@@ -217,8 +217,16 @@ def contents_scope(ctx: RuleContext, request_id: str, buildings: list[dict[str, 
     record = ctx.fact("credit_request", request_id, "flood_contents_collateral", default=None)
     if record is None:
         if ctx.binding_status() != "legacy":
-            raise MissingFact("credit_request", request_id, "flood_contents_collateral")
-        return None  # Legacy files do not infer a pledge from a policy amount.
+            adoption = ctx.policy_adoption(
+                "lender.d12.fresh_determination", unit="none", selector="event_date", value_type="text"
+            )
+            if not (
+                adoption.status == "before_adoption"
+                and ctx.binding_status() == "matched"
+                and adoption.bundle_id == ctx.matched_release()
+            ):
+                raise MissingFact("credit_request", request_id, "flood_contents_collateral")
+        return None  # No contents amount is inferred from a policy.
     missing = MissingFact("credit_request", request_id, "flood_contents_collateral")
     if not isinstance(record, dict) or type(record.get("pledged")) is not bool:
         raise missing
@@ -239,8 +247,20 @@ def contents_scope(ctx: RuleContext, request_id: str, buildings: list[dict[str, 
         if ctx.binding_status() != "legacy":
             selected_building = next(item for item in buildings if item["building_id"] == building)
             key = selected_building.get("nfip_limit_key")
-            if key not in {"residential_1_4_building", "other_residential_building", NON_RESIDENTIAL_BUILDING}:
-                raise missing
+            allowed_keys = {"residential_1_4_building", "other_residential_building", NON_RESIDENTIAL_BUILDING}
+            before_adoption = False
+            if key not in allowed_keys:
+                adoption = ctx.policy_adoption(
+                    "lender.d12.fresh_determination", unit="none", selector="event_date", value_type="text"
+                )
+                before_adoption = (
+                    key is None
+                    and adoption.status == "before_adoption"
+                    and ctx.binding_status() == "matched"
+                    and adoption.bundle_id == ctx.matched_release()
+                )
+                if not before_adoption:
+                    raise missing
             table = _release_setting(
                 ctx,
                 "fzd.nfip.regular_program_maxima",
@@ -250,8 +270,14 @@ def contents_scope(ctx: RuleContext, request_id: str, buildings: list[dict[str, 
                 day=ctx.as_of,
             )
             category = "nonresidential" if key == NON_RESIDENTIAL_BUILDING else "residential"
-            rows = [row for row in table if row.get("coverage") == "contents" and row.get("property") == category]
-            if len(rows) != 1 or values[0] != Decimal(rows[0]["maximum_usd"]):
+            rows = [
+                row
+                for row in table
+                if row.get("coverage") == "contents" and (before_adoption or row.get("property") == category)
+            ]
+            if (before_adoption and not any(values[0] == Decimal(row["maximum_usd"]) for row in rows)) or (
+                not before_adoption and (len(rows) != 1 or values[0] != Decimal(rows[0]["maximum_usd"]))
+            ):
                 raise missing
         cap = min(values).quantize(CENT)
     except (KeyError, InvalidOperation, StopIteration, TypeError, ValueError):
@@ -620,7 +646,10 @@ def _flood_assessment(ctx: RuleContext, collateral_link_id: str) -> Result:
         )
     try:
         balance, balance_basis = _coverage_balance(ctx, request_id)
-        contents_unknown = False
+        contents_unknown = (
+            ctx.binding_status() != "legacy"
+            and ctx.fact("credit_request", request_id, "flood_contents_collateral", default=None) is None
+        )
         try:
             contents = contents_scope(ctx, request_id, buildings)
         except MissingFact:
