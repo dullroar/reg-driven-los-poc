@@ -1703,3 +1703,53 @@ def test_valuation_prompt_checks_matched_source_and_local_approval(rt, monkeypat
 
     monkeypatch.setattr(suite_data, "read_los_setting", missing)
     assert appraisal_copy_due(rt, "V-APP", None, later).due_at is None
+
+
+def test_differential_rate_projection_controls_notice_and_rights(rt, monkeypatch):
+    from los.deadlines import rdd_rights
+    from los.deadlines.conditions import condition_state
+    from los.errors import ControlError
+    from los.notices.content import n05_data
+    from los.operations.registry import call_operation
+    from los.workflow.events import events_of
+    from tests.deadlines.test_rdd_rights import rate_case
+
+    app = rate_case.__wrapped__(rt)()
+    day = app.clock.today()
+    selected = rdd_rights.read_los_setting(
+        app.conn,
+        "policy.native.offers_differential_rates",
+        day,
+        unit="none",
+        selector="effective_date",
+        value_type="boolean",
+    )
+    assert selected is not None and selected.row_id == "native-offers-differential-rates"
+    assert selected.value is True and rdd_rights.differential_rates(app, day) is True
+    assert n05_data(app, "APP1")
+    original = rdd_rights.read_los_setting
+
+    def changed(conn, key, as_of, **kwargs):
+        row = original(conn, key, as_of, **kwargs)
+        if key == "policy.native.offers_differential_rates" and row:
+            return replace(row, value=False)
+        return row
+
+    monkeypatch.setattr(rdd_rights, "read_los_setting", changed)
+    assert rdd_rights.differential_rates(app, day) is None
+    assert condition_state(app, "APP1", "DL-25") == "open"
+    with pytest.raises(ControlError, match="needs review"):
+        n05_data(app, "APP1")
+    result = call_operation(
+        app,
+        "u-officer",
+        "notices.send",
+        path={"application_id": "APP1", "notice_id": "N-05"},
+        body={"recipient_party_id": "P1", "method": "us_mail"},
+    )
+    assert not result.ok
+    assert not events_of(app, "APP1", "notice_sent:N-05")
+    monkeypatch.setattr(rdd_rights, "read_los_setting", lambda *args, **kwargs: None)
+    assert rdd_rights.differential_rates(app, day) is None
+    with pytest.raises(ControlError, match="needs review"):
+        n05_data(app, "APP1")
