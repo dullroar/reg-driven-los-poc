@@ -193,6 +193,9 @@ split between standalone and joined review.
 The bound repair is on the plan branch at `db445d9b`. The original IC-7
 test passed unchanged. A seeded approval produced a divergent determination
 and a held LLIM case with no lending-limit inputs on the sealed request.
+The local Compliance helper ran with the same pinned suite lock. Its loan
+officer and examiner exchanges kept LLIM unavailable and returned the same
+input and decision digests. LOS returned the policy mismatch for both roles.
 The synthetic promotion exercised the history comparison and retained the
 earlier divergent record. It used a simulated release binding. The combined
 regression run passed 291 tests and skipped 15. The inventory still holds 515
