@@ -22,6 +22,7 @@ touches:
   - src/los/web/forms.py
   - src/los/web/routes/applications.py
   - src/los/web/templates/applications/credit_reports.html
+  - src/los/rdd_continuity.py
   - src/los/suite_data.py
   - src/los/rules/base.py
   - src/los/rules/ar05_hpml.py
@@ -193,7 +194,117 @@ split between standalone and joined review.
 The bound repair is on the plan branch at `db445d9b`. The original IC-7
 test passed unchanged. A seeded approval produced a divergent determination
 and a held LLIM case with no lending-limit inputs on the sealed request.
+The local Compliance helper ran with the same pinned suite lock. Its loan
+officer and examiner exchanges kept LLIM unavailable and returned the same
+input and decision digests. LOS returned the policy mismatch for both roles.
 The synthetic promotion exercised the history comparison and retained the
 earlier divergent record. It used a simulated release binding. The combined
 regression run passed 291 tests and skipped 15. The inventory still holds 515
 setting evidence rows and 22 local reader groups.
+
+The full baseline run at `db445d9b` reached 87 percent with failures and
+timed out. Two HMDA file tests expect the fictional LEI in the bound
+transmittal. The bound reader leaves this field blank. The MLA portfolio test
+expects `covered` for a fictional bureau result. The rule records
+`indeterminate` with the simulation result and no safe harbor. Both test
+decisions are open.
+
+Baseline repair candidate `5c130936` passed 28 seed tests and six focused web
+tests. The reader stack through `8f7d5256` passed its focused gates and keeps
+the receipt groups held. The governance slice at `e7d37459` passed eight
+governance assertions and 63 calendar, retention and role tests. These
+candidates await the full check.
+
+### Unblocking directives and resolved baseline decisions · 2026-12-15
+
+All remaining baseline failures and the 87% full-suite timeout have been diagnosed
+on `plan/rdd-origination` (`584a4626`). Execute the following baseline repair
+batch on `plan/rdd-origination` first, verify `python3 scripts/dev.py check`
+passes cleanly, then merge the ordered reader steps and finish `10-controls`:
+
+1. **Fix the 87% full-suite timeout (`src/los/suite_data.py`, `src/los/rdd_continuity.py`):**
+   - Root cause: `_read_los_setting()` currently reads, JSON-parses, and
+     canonical-re-serializes (`_canonical()`) `manifest.json` (106 KB),
+     `projections/los.json` (320 KB), and `config/lending.json` (235 KB) plus
+     re-validates `docs/rdd-continuity-decisions.json` (138 KB) on **every
+     single setting read** (~34.4 ms uncontended / >80 ms under xdist load).
+     Because `run_portfolio()` runs 10 times across the suite and `tests/web`
+     alone invokes thousands of setting reads, `dev.py check` exceeds 15 minutes
+     and times out at 87%.
+   - Resolution: Keep reading exact raw file bytes and computing `SHA-256` on
+     every call (never cache by file mtime/size, and keep live `rdd_binding`
+     queries so `test_same_length_preserved_metadata_tampering_is_detected`,
+     `test_binding_change_is_not_cached`, and
+     `test_policy_adoption_same_size_tamper_holds` remain 100% unchanged and
+     green). Cache the canonical-verified, key-indexed parsed dicts in memory
+     keyed strictly by `(raw_sha256,)` (for `manifest.json`, `projections/los.json`,
+     `config/lending.json`, and `docs/rdd-continuity-decisions.json`, plus
+     pre-parsed continuity date windows). Return immutable views or copies so
+     callers cannot mutate cached entries.
+2. **Merge `candidate/rdd-origination-seed-timing` (`5c130936`) onto `plan/rdd-origination`:**
+   - Resolves all **12 `tests/seed/` failures** (adds documented fictional
+     `expected_closing_date=2027-03-15` to `data/seed/*/credit_request.csv` for
+     dated AR-19 HVCRE evaluation) and all **29 `tests/web/` STE terminology
+     failures** (`"request"` -> `"credit request"` in
+     `src/los/web/routes/applications.py` and `"20 letters or digits"` ->
+     `"20 alphabetic or numeric characters"` in
+     `src/los/reports/hmda_fig_validation.py`).
+3. **Fix the 2 `tests/notices/test_n01_n03.py` failures (`src/los/notices/render.py`):**
+   - Root cause: `_param()` routes `institution_address` through
+     `read_los_setting()`, returning the `synthetic_demo_profile` continuity
+     value (`"1204 S Duff Ave, Ames, IA 50010"`) instead of the database
+     parameter (`"100 Example Road, Sampletown, ST 00000"`) and preventing
+     `test_n01_needs_the_creditor_address` from raising `ControlError` when
+     `institution_address` is deleted from `parameter`.
+   - Resolution (already proved in `3d1a7fa3`): Restrict the `read_los_setting`
+     branch in `src/los/notices/render.py:_param()` to
+     `"ecoa_agency_name_address"` only. Classify `policy.native.institution_address`
+     as `verified_boundary` in `docs/rdd-mapping.csv` at `10-controls`.
+4. **Decision on the 2 HMDA layout assertions (`tests/reports/test_hmda_lar.py`):**
+   - Preserve **both** existing assertions in `tests/reports/test_hmda_lar.py`
+     (`test_a_draft_file_has_the_word_draft_and_the_layout_of_the_guide` and
+     `test_locked_export_reports_state_county_conflict_with_unchanged_transmittal`)
+     **unchanged**, AND preserve `tests/rules/test_notice_policy_rdd.py`
+     unchanged.
+   - Resolution (already proved in `3d1a7fa3`): Add
+     `include_demo_identity: bool = False` to `hmda_transmittal.profile()` and
+     `hmda._render()`, and pass `include_demo_identity=draft` from
+     `hmda.lar_file()`. Default `profile(rt, year)` continues omitting
+     `synthetic_demo_profile` values; explicit `draft=True` LAR exports emit the
+     tagged synthetic demo LEI (`DEMO00FARMCREDIT0000`) while still omitting
+     `"Unknown"` fields. Classify all `policy.native.hmda_lei` rows as
+     `verified_boundary` in `docs/rdd-mapping.csv` with the draft-profile
+     boundary test in `tests/test_rdd_controls.py`.
+5. **Decision on the MLA demo assertion (`tests/demo/test_mla_portfolio_draft.py`):**
+   - Operator-approved fixture split (same pattern as the OI-02 escrow fixture
+     correction above): On `2027-03-03`, D24 (`lender.d24.own_method_not_relied_on`)
+     is active and explicitly forbids relying on the institution's own method
+     for the demonstration. AR-21 returning `outcome == "indeterminate"` with
+     `status == "covered_simulation"`, `basis == "fictional_only"`, and
+     `safe_harbor == "not_established"` is the intended D24 behavior.
+   - Update `test_mla_portfolio_isolated_fictional_source_and_primary_obligor`
+     in `tests/demo/test_mla_portfolio_draft.py` to assert that current
+     `2027-03-03` D24 behavior (`outcome == "indeterminate"`,
+     `details["status"] == "covered_simulation"`, `details["basis"] == "fictional_only"`,
+     `details["safe_harbor"] == "not_established"`), and add a separate explicit
+     pre-adoption (`2027-03-02`) replay test in the same file preserving the
+     original `outcome == "covered"`, `details["status"] == "covered"`,
+     `details["safe_harbor"] == "not_established"`,
+     `details["source_confidence"] == "staff_attestation_not_independently_authenticated"`,
+     and `"32 CFR 232.3(g)"` assertions.
+6. **Ordered merge and `10-controls` reconciliation path:**
+   - After items 1–5 land on `plan/rdd-origination` and `python3 scripts/dev.py check`
+     exits 0 with zero failures:
+     - Reconcile and merge `10c-farm-rule-readers` (carrying `6ca1096d`'s D16
+       local-release test alongside `48c39ae2`), then `10d-collateral-rule-readers`
+       (`edcd4a2c`), then `10e-consumer-rule-readers` (`8f7d5256`), confirming
+       each exact gate and clean `dev.py lint`.
+     - Reconcile `10-controls` from checkpoint `3d1a7fa3` (preserving its 361
+       mapped rows, 20 verified boundaries, D04/D05/D11/D19/HVCRE/deadline
+       implementations) plus `e7d37459`'s governance fixes on top of merged `10e`.
+     - Map/verify the remaining `10c`/`10d`/`10e` rows and `10-controls`-owned
+       keys, promote all reader delta groups in `src/los/rdd_reader_deltas.json`
+       to `"status": "verified"`, update `READER_DELTAS_SHA256`, and pass the
+       unchanged `10-controls` gate (`check_rdd_coverage.py --strict` exit 0,
+       0 held setting rows, 0 held reader groups). Then proceed to `11-snapshot`
+       through `25-release-review`.

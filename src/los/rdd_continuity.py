@@ -6,6 +6,7 @@ The caller must verify the pinned release and its consumer boundary separately.
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 from datetime import date
@@ -48,9 +49,16 @@ def _date(value: object) -> date:
     return parsed
 
 
-def load_continuity_overlay(root: Path, *, expected_digest: str | None = None) -> tuple[dict, ...]:
-    """Load the catalog, rejecting malformed or overlapping decisions."""
+class _Catalog:
+    def __init__(self, rows: tuple[dict, ...], index: dict[str, list[tuple[date, date | None, dict]]]):
+        self.rows = rows
+        self.index = index
 
+
+_CACHE: dict[str, _Catalog] = {}
+
+
+def _load_continuity_catalog(root: Path, *, expected_digest: str | None = None) -> _Catalog:
     def unique(pairs: list[tuple[str, object]]) -> dict:
         result = {}
         for key, value in pairs:
@@ -60,13 +68,17 @@ def load_continuity_overlay(root: Path, *, expected_digest: str | None = None) -
         return result
 
     raw = (Path(root) / "docs/rdd-continuity-decisions.json").read_bytes()
-    if expected_digest is not None and hashlib.sha256(raw).hexdigest() != expected_digest:
+    digest = hashlib.sha256(raw).hexdigest()
+    if expected_digest is not None and digest != expected_digest:
         raise ValueError("continuity digest mismatch")
+    cached = _CACHE.get(digest)
+    if cached is not None:
+        return cached
     data = json.loads(raw, object_pairs_hook=unique)
     if not isinstance(data, list):
         raise ValueError("invalid continuity catalog")
     identifiers = set()
-    intervals: dict[str, list[tuple[date, date | None]]] = {}
+    index: dict[str, list[tuple[date, date | None, dict]]] = {}
     for row in data:
         if not isinstance(row, dict) or set(row) != _FIELDS:
             raise ValueError("invalid continuity fields")
@@ -94,17 +106,33 @@ def load_continuity_overlay(root: Path, *, expected_digest: str | None = None) -
         if identity in identifiers:
             raise ValueError("duplicate continuity row")
         identifiers.add(identity)
-        intervals.setdefault(row["key"], []).append((start, end))
-    for windows in intervals.values():
+        index.setdefault(row["key"], []).append((start, end, row))
+    for windows in index.values():
         windows.sort(key=lambda item: item[0])
         for previous, current in zip(windows, windows[1:], strict=False):
             if previous[1] is None or current[0] < previous[1]:
                 raise ValueError("overlapping continuity windows")
-    return tuple(data)
+    if len(_CACHE) >= 16:
+        _CACHE.clear()
+    cached = _Catalog(tuple(data), index)
+    _CACHE[digest] = cached
+    return cached
 
 
-def select_continuity_overlay(rows: tuple[dict, ...], key: str, as_of: date) -> dict | None:
+def load_continuity_overlay(root: Path, *, expected_digest: str | None = None) -> tuple[dict, ...]:
+    """Load the catalog, rejecting malformed or overlapping decisions."""
+    return copy.deepcopy(_load_continuity_catalog(root, expected_digest=expected_digest).rows)
+
+
+def select_continuity_overlay(rows: tuple[dict, ...] | _Catalog, key: str, as_of: date) -> dict | None:
     """Select one validated decision by its half-open window."""
+    if isinstance(rows, _Catalog):
+        matches = [
+            row for start, end, row in rows.index.get(key, ()) if start <= as_of and (end is None or as_of < end)
+        ]
+        if len(matches) > 1:
+            raise ValueError("ambiguous continuity decision")
+        return copy.deepcopy(matches[0]) if matches else None
     matches = [
         row
         for row in rows

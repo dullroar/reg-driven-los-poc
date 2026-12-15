@@ -115,6 +115,7 @@ _TERMS = tuple(
         (r"\bthe file documentation\b", "the documentation in the application"),
         (r"\bthe result of\b", "the outcome of"),
         (r"\bresult, date\b", "outcome, date"),
+        (r"\b(?:credit )?request proceeds screen\b", "credit request proceeds screen"),
         (r"\bRequest the demographic\b", "Ask for the demographic"),
         (r"\bright to request\b", "right to ask for"),
         (r"\brecent requests for the credit report\b", "recent inquiries about the credit report"),
