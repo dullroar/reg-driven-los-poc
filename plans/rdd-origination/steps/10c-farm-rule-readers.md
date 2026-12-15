@@ -48,3 +48,13 @@ Complete dated checked readers and executed regression/mutation/missing-source t
 Every one of the 37 assigned keys has a checked dated reader in the listed `src/los/` modules and an executed test function in `tests/rules/test_rdd_farm_rule_readers.py` proving active selection, changed-value effect (or policy enforcement), and missing/out-of-window hold behavior while keeping all existing `test_ar10`–`test_ar15` and `test_farm_policy_rdd` tests green.
 
 The exact Bash gate is in the header. Use isolated temporary files and synthetic data. Keep the gate unchanged. Follow the driver for status and evidence.
+
+## Resume notes
+
+BRR needs a scope decision. The [LOS transfer issue](../../../docs/spec/issues/audit-brr-transfer-boundaries.md)
+excludes loan designation and sale. The current `decision_scope` reader has no
+recorded designation date or sale evidence. Keep the existing rights handling
+until the owner chooses the LOS boundary check or approves a new recorded fact
+path. The separate Compliance evaluator passed its synthetic elapsed-day 179,
+elapsed-day 180 and actual-sale test at `5494e73a`. That test uses the separate
+reviewer's loan facts. Continue the other Farm Credit readers while BRR waits.
