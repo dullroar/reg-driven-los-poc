@@ -469,12 +469,6 @@ def test_inventory_detects_new_source_and_strict_refuses_unconverted(tmp_path, m
     shutil.copytree(ROOT / "src/los", tmp_path / "src/los", ignore=shutil.ignore_patterns("__pycache__"))
     shutil.copytree(ROOT / "data/reference", tmp_path / "data/reference")
     shutil.copytree(ROOT / "tests/api", tmp_path / "tests/api", ignore=shutil.ignore_patterns("__pycache__"))
-    receipt = json.loads((ROOT / "src/los/rdd_reader_deltas.json").read_text(encoding="utf-8"))
-    for group in receipt["groups"]:
-        if group["status"] == "verified":
-            target = tmp_path / group["focused_test"]
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(ROOT / group["focused_test"], target)
     (tmp_path / "docs").mkdir()
     monkeypatch.setattr(check_rdd_coverage, "ROOT", tmp_path)
     monkeypatch.setattr(check_rdd_coverage, "verify_release", lambda root: None)
