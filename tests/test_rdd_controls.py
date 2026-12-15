@@ -13,6 +13,7 @@ from los.operations.registry import call_operation
 from los.retention import disposal_date
 from los.workflow.decision import _find_delegation
 from tests.test_rdd_retention_committee import RECORD, at, decision, setup
+from tests.workflow.test_gates_g05_g07 import grt  # noqa: F401
 
 
 def _mutate(monkeypatch, key, transform):
@@ -1065,3 +1066,78 @@ def test_d08_real_revision_binds_policy_and_preserves_original(rt, monkeypatch):
     ).fetchone()
     assert json.loads(prior[0])["value"] == "80000.00"
     assert json.loads(row["facts_json"])["value"] == "81000.00"
+
+
+def test_matched_2026_hpml_published_appraisal_and_national_baseline(rt):
+    from los.rules.ar05_hpml import _appraisal_exemption, _threshold
+    from los.rules.base import RuleContext
+    from los.rules.sources import DatabaseSource
+    from tests.rules.test_mortgage_policy_rdd import hpml_context, matched
+    from tests.workflow.test_gates_g05_g07 import _fact, _row
+
+    rt.clock.set(at(2027, 3, 3))
+    day = date(2026, 10, 7)
+    appraisal = matched(hpml_context(day), rt)
+    appraisal._source._facts[("credit_request", "CR1")]["requested_amount"] = Decimal("34200")
+    assert _appraisal_exemption(appraisal, "CR1", "C1", day) == "small_loan"
+    row = next(r for r in appraisal.setting_reads if r.key == "hpml.appraisal.small_loan_exemption")
+    assert row.row_id == "hpml-appraisal-2026" and row.value == Decimal("34200")
+    assert row.source and row.start == "2026-01-01" and row.end == "2027-01-01"
+    _row(rt, "application", "BASE-APP")
+    _row(rt, "credit_request", "BASE-REQUEST", application_id="BASE-APP")
+    _fact(rt, "credit_request", "BASE-REQUEST", "requested_amount", Decimal("832750"))
+    ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), day)
+    assert _threshold(ctx, "BASE-REQUEST", True, day, "BASE-COLLATERAL", "BASE-PRICE")[0] == Decimal("1.5")
+    assert ctx.national_baseline_status("conforming_limit.2026.baseline_1_unit", day) == "matched"
+    receipt = next(r for r in ctx.parameter_reads if r["name"] == "conforming_limit.2026.baseline_1_unit")
+    assert receipt["as_of"] == day.isoformat()
+    from los.params import release_evidence
+
+    _, status, evidence = release_evidence(rt.conn, [receipt])
+    assert status == "matched" and evidence[0]["release"]["value"] == "832750.00"
+    assert evidence[0]["release"]["source"]
+
+
+def test_g05_small_loan_checked_actual_date_and_changed_source(grt, monkeypatch):  # noqa: F811
+    from los.rules import determinations
+    from los.rules.engine import run_rules
+    from los.workflow.gates.g05_g07 import _hpml_appraisal_blockers
+    from los.workflow.terms import record_terms
+    from tests.workflow.test_gates_g05_g07 import APP, REQUEST, TERMS, _fact
+
+    rt = grt
+    day = rt.clock.today()
+    _fact(rt, "credit_request", REQUEST, "requested_amount", Decimal("30000"))
+    _fact(rt, "credit_request", REQUEST, "expected_closing_date", day)
+    price = f"PT-HPML-{REQUEST}"
+    apor = rt.store.get("pricing_terms", price, "apor").value
+    _fact(rt, "pricing_terms", price, "apr", apor + Decimal("1.5"), source="system_derived")
+    _fact(rt, "pricing_terms", price, "rate_spread", Decimal("1.5"), source="system_derived")
+    record_terms(rt, REQUEST, "executed", {**TERMS, "amount": "30000.00"}, by="u-closer")
+    run_rules(rt, APP, only=("AR-05", REQUEST))
+    actual = determinations.current(rt.conn, "AR-05", REQUEST)
+    assert actual.outcome == "hpml" and actual.details["appraisal_exemption"] == "small_loan"
+
+    def codes():
+        return {item.code for item in _hpml_appraisal_blockers(rt, APP, day, rt.clock.now())}
+
+    assert "G05_HPML_PRINCIPAL_REVIEW" not in codes()
+    assert "G05_HPML_DUTY_UNVERIFIED" not in codes()
+    original = suite_data.read_los_setting
+
+    def altered(value):
+        def read(conn, key, as_of, **kwargs):
+            row = original(conn, key, as_of, **kwargs)
+            return (
+                (replace(row, value=value) if row and value is not None else None)
+                if key == "hpml.appraisal.small_loan_exemption"
+                else row
+            )
+
+        monkeypatch.setattr(suite_data, "read_los_setting", read)
+
+    altered(Decimal("29999"))
+    assert "G05_HPML_DUTY_UNVERIFIED" in codes()
+    assert "G05_HPML_PRINCIPAL_REVIEW" not in codes()
+    altered(None)
+    assert "G05_HPML_DUTY_UNVERIFIED" in codes()
