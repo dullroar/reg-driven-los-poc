@@ -62,6 +62,17 @@ def test_order_needs_a_linked_collateral(rt):
         valuation.order_valuation(rt, "nothing", by=USER, evaluator_party_id="p1")
 
 
+def test_completion_rejects_missing_report_without_recording_a_version(rt):
+    app, collateral_id = collateral(rt)
+    valuation_id = valuation.order_valuation(rt, collateral_id, by=USER, evaluator_party_id="p1")
+    with pytest.raises(FactError, match="source document"):
+        valuation.complete_valuation(
+            rt, valuation_id, {"valuation_kind": "appraisal", **CONFIRMED}, by=USER, document_id="missing"
+        )
+    assert rt.store.get("valuation", valuation_id, "completed_at") is None
+    assert not events_of(rt, app, "EV-08")
+
+
 @pytest.mark.spec("016", "054")
 def test_complete_valuation_sets_time_and_records_ev08(rt):
     app, collateral_id = collateral(rt)

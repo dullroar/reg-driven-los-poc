@@ -41,4 +41,7 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The API and compliance file expose the 18 released domains in order alongside
+their local evidence states. The existing role checks and legacy report remain
+in use. The named test set passed 71 cases and the API parity check passed.
+The exact dependency chain remains open.

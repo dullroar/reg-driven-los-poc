@@ -28,6 +28,7 @@ from jinja2 import pass_context
 from markupsafe import Markup
 
 from los.operations import Outcome, all_operations, call_operation, open_session
+from los.operations.compliance_review import can_review_application, review_role
 from los.operations.local_time import local_date, local_display
 from los.operations.registry import _outside_appraiser_reads, _reads_only
 from los.web.forms import CLASS_NAMES, input_kind, plain_message
@@ -118,6 +119,12 @@ async def current_user(request: Request, _session: SessionDep) -> dict:
 
 
 UserDep = Annotated[dict, Depends(current_user)]
+
+
+def can_open_independent_review(request: Request, application_id: str) -> bool:
+    """Check the signed-in user's role and assignment without requesting a review."""
+    user = request.state.user
+    return can_review_application(request.state.session, user, application_id, review_role(user))
 
 
 def require_role(*roles: str):
@@ -299,7 +306,8 @@ def spec_ref(_context, spec_id: str | None) -> str | Markup:
     if not outcome["found"]:
         outcome = _resolved(f"spec:{spec_id}")
     if outcome["found"]:
-        return Markup("{} ({})").format(outcome["text"], link)
+        title = outcome["text"].replace("right to request", "right to ask for")
+        return Markup("{} ({})").format(title, link)
     # A role that cannot read names still gets the link. An ID that the specification does not hold has none.
     allowed = _can("names.resolve")
     return NOT_FOUND if allowed else link

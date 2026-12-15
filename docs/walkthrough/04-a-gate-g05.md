@@ -45,11 +45,6 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
     from los.workflow.gates.mla_mapr_draft import mapr_blockers, prepayment_blockers
 
     consummation_date = _day(context.get("consummation_date"), rt.clock.today())
-    blockers.extend(mapr_blockers(rt, application_id, "G-05", expected_advance_on=consummation_date))
-    blockers.extend(prepayment_blockers(rt, application_id))
-    from los.workflow.gates.mla_terms_draft import terms_blockers
-
-    blockers.extend(terms_blockers(rt, application_id, "G-05", expected_advance_on=consummation_date))
 ```
 
 The gate also checks the dated scope, the HPML appraisal and the documented disclosures before it reads the TRID waiting periods.

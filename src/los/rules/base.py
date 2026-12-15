@@ -147,6 +147,27 @@ class RuleContext:
             self.setting_reads.append(selected)
         return selected
 
+    def policy_adoption(self, key: str, *, unit: str, selector: str, value_type: str, as_of: date | None = None):
+        """Return proved policy adoption or review when the source cannot establish it."""
+        from los.suite_data import PolicyAdoption
+
+        lookup = getattr(self._source, "policy_adoption", None)
+        try:
+            value = (
+                lookup(
+                    key, as_of if as_of is not None else self.as_of, unit=unit, selector=selector, value_type=value_type
+                )
+                if lookup
+                else None
+            )
+            return (
+                value
+                if isinstance(value, PolicyAdoption) and value.status in ("active", "before_adoption", "review")
+                else PolicyAdoption("review")
+            )
+        except Exception:  # noqa: BLE001 - failed source cannot establish adoption
+            return PolicyAdoption("review")
+
     def reclassification_event(self, request_id: str, record_id: str) -> dict[str, str] | None:
         """Find a verified HVCRE act, if supported by the source."""
         lookup = getattr(self._source, "reclassification_event", None)
@@ -205,6 +226,15 @@ class RuleContext:
     def request_document_linked(self, request_id: str, document_id: str, attribute: str) -> bool:
         lookup = getattr(self._source, "request_document_linked", None)
         return bool(lookup and lookup(request_id, document_id, attribute, self.as_of))
+
+    def flood_order_evidence(self, request_id: str, building_id: str, form_id: str) -> dict | None:
+        """Read current observed evidence for this exact request, building, form and evaluation day."""
+        lookup = getattr(self._source, "flood_order_evidence", None)
+        return lookup(request_id, building_id, form_id, self.as_of) if lookup else None
+
+    def flood_completion_date(self, request_id: str, building_id: str, form_id: str) -> date | None:
+        lookup = getattr(self._source, "flood_completion_date", None)
+        return lookup(request_id, building_id, form_id, self.as_of) if lookup else None
 
     def raw_outcome(self, rule_id: str, subject_id: str) -> Result:
         """Read the current factual rule outcome without an override."""

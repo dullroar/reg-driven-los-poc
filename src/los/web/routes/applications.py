@@ -19,6 +19,7 @@ from los.web import routes as route_package
 from los.web.deps import (
     TEMPLATES,
     UserDep,
+    can_open_independent_review,
     error_context,
     operate,
     redirect,
@@ -373,6 +374,7 @@ def _overview_page(request: Request, application_id: str, *, error=None, status_
         known=_known_names(request, data),
         buttons=buttons,
         can_intent=data["status"] in ("inquiry", "received"),
+        can_open_review=can_open_independent_review(request, application_id),
         can_supply=data["status"] == "incomplete" and "received" in allowed,
         methods=methods,
         organizations=organizations.data["items"] if organizations.ok else [],

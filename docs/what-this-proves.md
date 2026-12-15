@@ -12,11 +12,17 @@ RESPA and the Military Lending Act are modeled for origination. A documented mor
 
 ## 2. The proof
 
+The numerical table below is a historical checkpoint, not the current tree's
+acceptance result. The [March synthetic witness](../test-cases/results/cycle-11-march-booked.md)
+records 141 HTTP assertions and five browser role checks for one booked case.
+The separate [scoped witness](../test-cases/results/cycle-11-poc-summary.md) covers
+HPML and YBS on another case. Full joined comparison and reader coverage remain open.
+
 The dashboard has 15 live regime IDs. An earlier source audit covered 18 sibling regimes and a separate cross-regime auditor. These counts measure different catalogs. The report directory API returns 17 rows: 15 regime rows and two institutional rows. The screen shows those groups in separate tables. HMDA and YBS are the two report families. Both remain partial.
 
 The examiner file separates a supported same-source conflict, missing evidence and a check that did not run. It compares the current HPML determination with its exact retained pricing fact and, when eligible, with a locked HMDA row for the same request and source version. It also compares one scoped consummation event with its single loan fact, retaining the event, loan and fact IDs and their times. Ambiguous or unscoped records leave the check not run. These comparisons support evidence review. The file retains determination and deadline context so a reader can follow the underlying versioned records.
 
-Run each command from the root of the repository to check the current tree. The joined synthetic system test and its evidence limits are in the [cycle 10 summary](../test-cases/results/cycle-10-summary.md).
+Run each command from the repository root to refresh its measurement; the table values are historical. The joined synthetic system test and its evidence limits are in the [cycle 10 summary](../test-cases/results/cycle-10-summary.md).
 
 An earlier checkpoint recorded 4,947 collected tests and 68 HTTP cases with 3,326 API calls. Those figures are historical. See the [cycle 9 summary](../test-cases/results/cycle-9-summary.md).
 

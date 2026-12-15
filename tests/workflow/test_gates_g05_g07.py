@@ -70,7 +70,7 @@ def _real_non_hpml(rt, request_id=REQUEST, link_id=LINK, collateral_id=COLLATERA
     if rt.conn.execute("SELECT 1 FROM pricing_terms WHERE id=?", (pricing_id,)).fetchone() is None:
         _row(rt, "pricing_terms", pricing_id, credit_request_id=request_id)
     for field, value in {
-        "rate_set_date": date(2027, 3, 1),
+        "rate_set_date": min(rt.clock.now().date(), date(2027, 3, 1)),
         "rate_type": "fixed",
         "note_rate": Decimal("5.250"),
     }.items():

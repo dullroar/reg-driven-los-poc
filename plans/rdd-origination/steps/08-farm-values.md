@@ -1,16 +1,16 @@
 ---
 id: 08-farm-values
-status: pending
-depends_on: [08a-farm-policy, 08b-collateral-policy]
+status: done
+depends_on: [08a-farm-policy, 08b-collateral-policy, 08d-d16-warning-proof]
 touches:
   - tests/rules/test_rdd_farm.py
   - docs/rdd-farm.csv
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_rdd_farm.py tests/rules/test_ar12.py tests/rules/test_ar13.py tests/rules/test_ar14.py tests/rules/test_ar15.py tests/rules/test_ar16.py tests/rules/test_ar19.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-15T17:25:58Z"
+evidence: gate passed 2026-12-15 (driver-verified)
 ---
 
 # Finish the Farm Credit and valuation settings migration
@@ -38,4 +38,10 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The combined fragment retains predecessor reader IDs and their scoped limits.
+The cross-family test module reuses predecessor proofs for YBS, territory,
+eligibility, lending limit, appraisal and flood; those are not independent new
+proofs. It adds a synthetic HVCRE mutation with its exact review result and
+source identity. D16 warning proof remains in `tests/test_suite_projection.py`.
+No-peer clearance, part-time approval, complete portfolio, signed normal-year
+income, D11 notice and existing-exposure material-change review remain separate.

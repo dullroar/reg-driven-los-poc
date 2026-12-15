@@ -53,7 +53,7 @@
     <tr><th>Credit request</th><th>Amount asked</th><th>Amount approved</th><th>Amount of the note</th><th>Purpose</th></tr>
     {% for c in head.credit_requests %}
     <tr>
-      <td>{{ c.product_id | label("credit_request.product_id") }}</td>
+      <td>{{ c.product_id | label("credit_request.product_id") }}{% if can_open_review %}<br><a href="/applications/{{ application_id }}/credit-requests/{{ c.credit_request_id }}/compliance-review">Open independent review</a>{% endif %}</td>
       <td>{{ c.requested_amount | money }}</td>
       <td>{{ c.approved_amount | money }}</td>
       <td>{{ c.note_amount | money }}</td>
@@ -99,6 +99,20 @@
     <ul>{% for item in head.audit.citation_review.duplicates %}<li>{{ item.rule_id }}: {{ item.citation }} (<a href="/lineage/{{ item.determination_id }}">lineage</a>)</li>{% else %}<li>No duplicate citations.</li>{% endfor %}</ul>
   </details>
 </section>
+
+{% if found.suite_directory.status == "available" %}
+<details class="regime">
+  <summary>Suite domains and authority</summary>
+  <ul>
+    {% for domain in found.suite_directory.domains %}
+    <li><a href="{{ domain.authority_url }}">{{ domain.heading }} · {{ domain.name }}</a>
+      <strong>{{ domain.state | words }}</strong>. {{ domain.reason }}</li>
+    {% endfor %}
+  </ul>
+  <p><a href="{{ found.suite_directory.auditor.policy_url }}">{{ found.suite_directory.auditor.name }}</a>.
+    Open the independent review for the audit.</p>
+</details>
+{% endif %}
 
 {% for part in found.regimes %}
 <section class="regime" id="{{ part.regime_id | replace('_', '-') }}">

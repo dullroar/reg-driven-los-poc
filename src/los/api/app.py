@@ -41,7 +41,8 @@ def _endpoint(op: Operation, db_path, reference_dir) -> Callable[[Request], Awai
                 query=dict(request.query_params),
                 body=body,
             )
-        return JSONResponse(outcome.data, status_code=outcome.status)
+        headers = {"Cache-Control": "no-store"} if op.name == "compliance_review.get" else None
+        return JSONResponse(outcome.data, status_code=outcome.status, headers=headers)
 
     return endpoint
 
