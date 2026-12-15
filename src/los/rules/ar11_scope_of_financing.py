@@ -295,6 +295,52 @@ def _agricultural_income_share(ctx: RuleContext, party_id: str) -> str:
     return str((agricultural / total).quantize(FOUR_PLACES))
 
 
+_D15_POLICIES = {
+    "lender.d15.coverage_separation": "Do not reuse this screen for Regulation Z or HMDA coverage.",
+    "lender.d15.measure_evidence": "Record amounts denominators date and independent judgment for both measures.",
+    "lender.d15.other_needs_cap": "lesser of verified need and demonstrated repayment capacity",
+    "lender.d15.repayment_source_verification": "Verify the repayment source for other needs separately.",
+}
+
+
+def _d15_policy_holds(ctx: RuleContext, application_id: str, other_needs: bool) -> list[str]:
+    """Keep policy and external evidence review separate from the legal posture."""
+    bundle = ctx.matched_release()
+    missing = []
+    pre_adoption = []
+    for key, expected in _D15_POLICIES.items():
+        adoption = ctx.policy_adoption(key, unit="none", selector="event_date", value_type="text")
+        if adoption.status == "before_adoption" and bundle and adoption.bundle_id == bundle:
+            pre_adoption.append(key)
+            continue
+        row = ctx.setting(key, unit="none", selector="event_date", value_type="text")
+        if not (
+            adoption.status == "active"
+            and bundle
+            and adoption.bundle_id == bundle
+            and row is not None
+            and row.bundle_id == bundle
+            and row.value == expected
+        ):
+            missing.append(f"setting:{key}:verified_dated_row")
+    if len(pre_adoption) == len(_D15_POLICIES):
+        return []
+    missing.extend(
+        (
+            f"application:{application_id}:d15_verified_aggregate_measure",
+            f"application:{application_id}:d15_independent_measure_judgment",
+        )
+    )
+    if other_needs:
+        missing.extend(
+            (
+                f"application:{application_id}:d15_verified_other_needs_repayment_source",
+                f"application:{application_id}:d15_verified_other_needs_cap",
+            )
+        )
+    return missing
+
+
 def _d15_request_screen(ctx: RuleContext, application_id: str) -> Result:
     """Report an internal proceeds screen without asserting the separate legal eligibility."""
     key = "lender.d15.request_proceeds_screen"
@@ -328,6 +374,7 @@ def _d15_request_screen(ctx: RuleContext, application_id: str) -> Result:
         k: getattr(row, k)
         for k in ("bundle_id", "key", "row_id", "source", "as_of", "start", "end", "unit", "selector")
     }
+    policy_holds = _d15_policy_holds(ctx, application_id, agricultural < total)
     return Result(
         INDETERMINATE,
         details={
@@ -345,5 +392,6 @@ def _d15_request_screen(ctx: RuleContext, application_id: str) -> Result:
         missing_facts=(
             f"application:{application_id}:documented_aggregate_credit",
             f"application:{application_id}:d15_independent_second_approval",
+            *policy_holds,
         ),
     )

@@ -201,3 +201,42 @@ def test_d05_matched_outside_path_holds_and_preserves_pre_adoption():
     ctx.missing = None
     ctx.state = "before_adoption"
     assert "d05_review" not in _legal_result(ctx, "app", legal, candidate()).details
+
+
+def test_d15_policy_holds_separate_other_needs_and_pre_adoption():
+    from los.rules.ar11_scope_of_financing import _D15_POLICIES, _d15_policy_holds
+
+    class Context:
+        state = "active"
+        missing = None
+        changed = None
+
+        def matched_release(self):
+            return "bundle"
+
+        def policy_adoption(self, key, **kwargs):
+            return SimpleNamespace(status=self.state, bundle_id="bundle")
+
+        def setting(self, key, **kwargs):
+            if key == self.missing:
+                return None
+            value = "unsupported" if key == self.changed else _D15_POLICIES[key]
+            return SimpleNamespace(value=value, bundle_id="bundle")
+
+    ctx = Context()
+    holds = _d15_policy_holds(ctx, "app", False)
+    assert any("aggregate_measure" in item for item in holds)
+    assert any("independent_measure_judgment" in item for item in holds)
+    assert not any("other_needs" in item for item in holds)
+    holds = _d15_policy_holds(ctx, "app", True)
+    assert any("repayment_source" in item for item in holds)
+    assert any("other_needs_cap" in item for item in holds)
+    for key in _D15_POLICIES:
+        ctx.missing = key
+        assert any(key in item for item in _d15_policy_holds(ctx, "app", True))
+        ctx.missing = None
+        ctx.changed = key
+        assert any(key in item for item in _d15_policy_holds(ctx, "app", True))
+        ctx.changed = None
+    ctx.state = "before_adoption"
+    assert _d15_policy_holds(ctx, "app", True) == []
