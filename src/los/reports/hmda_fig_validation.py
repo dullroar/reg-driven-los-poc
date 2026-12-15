@@ -240,7 +240,13 @@ def validate_fig(
             [15],
             "The LEI does not match the selected institution.",
         )
-    check(bool(re.fullmatch(r"[A-Za-z0-9]{20}", ts[14])), "V600", 1, [15], "The LEI must have 20 letters or digits.")
+    check(
+        bool(re.fullmatch(r"[A-Za-z0-9]{20}", ts[14])),
+        "V600",
+        1,
+        [15],
+        "The LEI must have 20 alphabetic or numeric characters.",
+    )
     for p in (2, 5, 7, 8, 9):
         check(bool(ts[p - 1].strip()), "V601", 1, [p], "This transmittal field is required.")
     check(ts[3] == "4", "V602", 1, [4], "The annual quarter must be 4.")
@@ -269,7 +275,11 @@ def validate_fig(
         transactions.add(transaction)
         check(v(2).upper() == ts[14].upper(), "S301", line, [2], "The row LEI must match the transmittal LEI.")
         check(
-            bool(re.fullmatch(r"[A-Za-z0-9]{20}", v(2))), "V600", line, [2], "The LEI must have 20 letters or digits."
+            bool(re.fullmatch(r"[A-Za-z0-9]{20}", v(2))),
+            "V600",
+            line,
+            [2],
+            "The LEI must have 20 alphabetic or numeric characters.",
         )
         uli = v(3)
         if 1 <= len(uli) <= 22 and 3 not in exemption.get(line, set()):
