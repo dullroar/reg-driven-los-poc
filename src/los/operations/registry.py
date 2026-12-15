@@ -342,10 +342,11 @@ def call_operation(
             native_read_only = {
                 row["role"] for row in session.conn.execute("SELECT role FROM app_role WHERE read_only=1")
             }
+            granting_roles = [role for role in user["roles"] if not op.roles or role in op.roles]
             if (
                 op.method == "POST"
                 and not op.read_only_allowed
-                and all(catalog[role] or role in native_read_only for role in user["roles"])
+                and all(catalog[role] or role in native_read_only for role in granting_roles)
             ):
                 return error_outcome(403, "role", "Your dated role can only read.")
     if user is None and not op.public:
