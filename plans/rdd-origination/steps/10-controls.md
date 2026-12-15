@@ -165,3 +165,10 @@ changes were merged.
 
 Verify the baseline repairs separately. Keep the existing assertions and
 the full check. A passing focused gate does not complete this comparison.
+
+Baseline commits `f2648eed` and `6f351f22` repair these three cases. The
+combined run passed 70 tests. The IC-3 fixture records the planned closing
+date before funding and keeps the booking assertion. The full check still
+needs the reader inventory repair. The baseline code has 22 change groups.
+The record contains six groups, including two with stale digests. Keep the
+pending groups held when the record is refreshed.
