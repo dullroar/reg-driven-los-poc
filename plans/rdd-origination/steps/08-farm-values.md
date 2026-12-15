@@ -1,7 +1,7 @@
 ---
 id: 08-farm-values
 status: pending
-depends_on: [08a-farm-policy, 08b-collateral-policy, 08c-d16-warning]
+depends_on: [08a-farm-policy, 08b-collateral-policy, 08d-d16-warning-proof]
 touches:
   - tests/rules/test_rdd_farm.py
   - docs/rdd-farm.csv
