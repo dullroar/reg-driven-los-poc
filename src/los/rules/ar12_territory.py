@@ -96,6 +96,7 @@ def territory(ctx: RuleContext, application_id: str) -> Result:
         known = headquarters if headquarters is not None else _known_headquarters(ctx, party_id, by_type)
         return _legal_result(
             ctx,
+            application_id,
             legal_row if binding == "matched" else None,
             Result(
                 IN_TERRITORY,
@@ -110,6 +111,7 @@ def territory(ctx: RuleContext, application_id: str) -> Result:
         on_file = _text_on_file(ctx.fact("application", application_id, "territory_board_policy_basis", default=None))
         return _legal_result(
             ctx,
+            application_id,
             legal_row if binding == "matched" else None,
             Result(
                 BOARD_POLICY_REQUIRED,
@@ -132,6 +134,7 @@ def territory(ctx: RuleContext, application_id: str) -> Result:
         )
         return _legal_result(
             ctx,
+            application_id,
             legal_row if binding == "matched" else None,
             Result(
                 NOTICE_REQUIRED,
@@ -148,6 +151,7 @@ def territory(ctx: RuleContext, application_id: str) -> Result:
     )
     return _legal_result(
         ctx,
+        application_id,
         legal_row if binding == "matched" else None,
         Result(
             CONCURRENCE_REQUIRED,
@@ -232,7 +236,7 @@ def _d05_policies(ctx: RuleContext) -> dict:
     return rows
 
 
-def _legal_result(ctx: RuleContext, legal_row, candidate: Result) -> Result:
+def _legal_result(ctx: RuleContext, application_id: str, legal_row, candidate: Result) -> Result:
     supported = {
         "fdic_purchase": "separate notice and subsequent financing conditions",
         "headquarters_and_operations_inside_partial_outside": "notice_to_all_similar_credit_institutions",
@@ -246,6 +250,37 @@ def _legal_result(ctx: RuleContext, legal_row, candidate: Result) -> Result:
             rationale="The charter screen is a candidate; the dated territorial authority needs review.",
             missing_facts=("setting:terr.chartered_territory.conditions:verified_dated_row",),
         )
+    if ctx.binding_status() == "matched" and candidate.outcome != IN_TERRITORY:
+        bundle = ctx.matched_release()
+        missing = []
+        states = []
+        for key, expected in _D05_VALUES.items():
+            adoption = ctx.policy_adoption(key, unit="none", selector="event_date", value_type="text")
+            if adoption.status == "before_adoption" and bundle and adoption.bundle_id == bundle:
+                states.append("before_adoption")
+                continue
+            row = ctx.setting(key, unit="none", selector="event_date", value_type="text")
+            if not (
+                adoption.status == "active"
+                and bundle
+                and adoption.bundle_id == bundle
+                and row is not None
+                and row.bundle_id == bundle
+                and row.value == expected
+            ):
+                missing.append(f"setting:{key}:verified_dated_row")
+            else:
+                states.append("active")
+        if not missing and states and all(state == "before_adoption" for state in states):
+            return candidate
+        review = ctx.fact("application", application_id, "territory_review", default=None)
+        if not isinstance(review, dict) or review.get("institutions_complete") is not True:
+            missing.append(f"application:{application_id}:territory_review")
+        candidate.details["d05_review"] = {
+            "status": "review_required",
+            "missing_facts": missing,
+            "reason": "Independent territorial evidence and authorization require review.",
+        }
     return candidate
 
 

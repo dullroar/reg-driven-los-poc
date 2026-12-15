@@ -55,23 +55,53 @@ def test_ar10_dated_settings_change_decisions_and_hold_outside_window():
     from tests.rules.test_ar10 import ENTITY, RURAL_HOME, context, direct_proof, pm, run
 
     ownership = {
-        "majority_percent": "50", "majority_operator": "gt",
-        "minority_min_percent": "25", "minority_operator": "ge",
-        "minority_throughput_percent": "20", "throughput_operator": "ge",
+        "majority_percent": "50",
+        "majority_operator": "gt",
+        "minority_min_percent": "25",
+        "minority_operator": "ge",
+        "minority_throughput_percent": "20",
+        "throughput_operator": "ge",
     }
     extension = {"entity_throughput_percent": "20", "borrower_output_percent": "50", "operator": "ge"}
     cases = [
-        ("elig.farm_related_service.income_share", Decimal("50"), Decimal("60"),
-         lambda: context(**ENTITY, furnishes_farm_related_services="Y", farm_related_service_income_share=Decimal("0.55")),
-         lambda r: r.details.get("finance_scope"), "all_farm_related_activities", "service_activities_only"),
-        ("elig.rural_area.population", 2500, 2000, lambda: context(collateral=RURAL_HOME),
-         lambda r: r.outcome, "rural_home", "ineligible"),
-        ("elig.processing_marketing.ownership", ownership, {**ownership, "majority_percent": "60"},
-         lambda: context(**ENTITY, **pm(ownership="0.55", throughput="0.01")),
-         lambda r: r.outcome, "processing_marketing", "ineligible"),
-        ("elig.processing_marketing.direct_extension", extension, {**extension, "entity_throughput_percent": "30"},
-         lambda: context(**ENTITY, **pm(direct="Y"), pm_direct_extension_assessment=direct_proof()),
-         lambda r: r.outcome, "processing_marketing", "ineligible"),
+        (
+            "elig.farm_related_service.income_share",
+            Decimal("50"),
+            Decimal("60"),
+            lambda: context(
+                **ENTITY, furnishes_farm_related_services="Y", farm_related_service_income_share=Decimal("0.55")
+            ),
+            lambda r: r.details.get("finance_scope"),
+            "all_farm_related_activities",
+            "service_activities_only",
+        ),
+        (
+            "elig.rural_area.population",
+            2500,
+            2000,
+            lambda: context(collateral=RURAL_HOME),
+            lambda r: r.outcome,
+            "rural_home",
+            "ineligible",
+        ),
+        (
+            "elig.processing_marketing.ownership",
+            ownership,
+            {**ownership, "majority_percent": "60"},
+            lambda: context(**ENTITY, **pm(ownership="0.55", throughput="0.01")),
+            lambda r: r.outcome,
+            "processing_marketing",
+            "ineligible",
+        ),
+        (
+            "elig.processing_marketing.direct_extension",
+            extension,
+            {**extension, "entity_throughput_percent": "30"},
+            lambda: context(**ENTITY, **pm(direct="Y"), pm_direct_extension_assessment=direct_proof()),
+            lambda r: r.outcome,
+            "processing_marketing",
+            "ineligible",
+        ),
     ]
     for target, active, changed, make_context, extract, expected, mutated in cases:
         ctx = make_context()
@@ -119,3 +149,55 @@ def test_d05_policy_rows_hold_missing_and_unrecognized_values():
         del ctx.values[key]
         assert _d05_policies(ctx)[key] is None
         ctx.values[key] = original
+
+
+def test_d05_matched_outside_path_holds_and_preserves_pre_adoption():
+    from los.rules.ar12_territory import _D05_VALUES, _legal_result
+    from los.rules.base import Result
+
+    class Context:
+        state = "active"
+        missing = None
+
+        def binding_status(self):
+            return "matched"
+
+        def matched_release(self):
+            return "bundle"
+
+        def policy_adoption(self, key, **kwargs):
+            return SimpleNamespace(status=self.state, bundle_id="bundle")
+
+        def setting(self, key, **kwargs):
+            if key == self.missing:
+                return None
+            return SimpleNamespace(value=_D05_VALUES[key], bundle_id="bundle")
+
+        def fact(self, *args, **kwargs):
+            return None
+
+    ctx = Context()
+    legal = SimpleNamespace(
+        value={
+            "fdic_purchase": "separate notice and subsequent financing conditions",
+            "headquarters_and_operations_inside_partial_outside": "notice_to_all_similar_credit_institutions",
+            "headquarters_outside_partial_inside": "concurrence_of_similar_credit_institutions",
+            "wholly_outside": "policy authorization, no significant shift, concurrence, designation and monitoring",
+        }
+    )
+
+    def candidate():
+        return Result("notice_required", details={})
+
+    result = _legal_result(ctx, "app", legal, candidate())
+    assert result.outcome == "notice_required"
+    assert result.details["d05_review"]["status"] == "review_required"
+    assert "application:app:territory_review" in result.details["d05_review"]["missing_facts"]
+    for key in _D05_VALUES:
+        ctx.missing = key
+        assert any(
+            key in fact for fact in _legal_result(ctx, "app", legal, candidate()).details["d05_review"]["missing_facts"]
+        )
+    ctx.missing = None
+    ctx.state = "before_adoption"
+    assert "d05_review" not in _legal_result(ctx, "app", legal, candidate()).details
