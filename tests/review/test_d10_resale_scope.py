@@ -91,13 +91,34 @@ def test_source_review_exact_scope_date_and_dollar_precision(seeded_rt):
         "collateral",
         COLLATERAL,
         "contract_date",
-        date(2026, 10, 8),
+        date(2026, 10, 6),
         source="staff_observed",
         collected_by="u-officer",
         change_reason="Changed date",
     )
     record_hpml_prior_sale_review(rt, REQUEST, reviewed, by="u-uw1")
     assert _resale_evidence(rt, REQUEST, alloc, COLLATERAL, origin, "ref-request", b"synthetic-key") is None
+
+
+def test_resale_october_8_uses_authenticated_continuity(seeded_rt):
+    from los.suite_data import read_los_setting
+
+    rt = seeded_rt
+    alloc, _ = setup_review(rt, contract_date=date(2026, 10, 8))
+    origin = SimpleNamespace(value=rt.clock.now(), fact_id=2**60)
+    mapped = _resale_evidence(rt, REQUEST, alloc, COLLATERAL, origin, "ref-request", b"synthetic-key")
+    assert mapped is not None and mapped[0]["consumer_agreement_date"] == "2026-10-08"
+    selected = read_los_setting(
+        rt.conn,
+        "hpml.resale_appraisal_conditions",
+        date(2026, 10, 8),
+        unit="none",
+        selector="event_date",
+        value_type="table",
+    )
+    assert selected is not None and selected.row_id.startswith("continuity-")
+    assert selected.bundle_id == rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+    assert selected.source and selected.extrapolation_method
 
 
 @pytest.mark.parametrize(

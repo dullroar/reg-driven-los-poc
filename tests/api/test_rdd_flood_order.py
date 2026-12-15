@@ -283,9 +283,7 @@ def test_real_order_reaches_ar16_but_unavailable_legal_source_stays_held(api, tm
         verified = evaluate("AR-16", RuleContext(source, rt.clock.today()), "s01-cl-1")
         assert verified.outcome == "not_in_sfha" and verified.details["origination_proof"] == "recorded"
         read_setting = source.setting
-        source.setting = lambda key, day, **kw: (
-            None if key == "fzd.coverage_minimum" else read_setting(key, day, **kw)
-        )
+        source.setting = lambda key, day, **kw: None if key == "fzd.coverage_minimum" else read_setting(key, day, **kw)
         result = evaluate("AR-16", RuleContext(source, rt.clock.today()), "s01-cl-1")
         assert result.outcome == "indeterminate" and result.details["origination_proof"] == "recorded"
         assert result.details["flood_order_evidence"][0]["event_id"] == event_id

@@ -181,9 +181,7 @@ def _hvcre_assessment(ctx: RuleContext, credit_request_id: str, *, definition=No
             else ctx.param("hvcre_start_date")
         )
         small_loan_limit = (
-            Decimal(definition["small_loan_usd"])
-            if definition
-            else ctx.param("hvcre_small_loan_exclusion")
+            Decimal(definition["small_loan_usd"]) if definition else ctx.param("hvcre_small_loan_exclusion")
         )
         if not small_loan_limit.is_finite() or small_loan_limit < 0:
             raise ValueError("invalid small loan threshold")
