@@ -1,6 +1,6 @@
 ---
 id: 09d-protected-replay
-status: pending
+status: done
 depends_on: [08-farm-values, 09a-mortgage-policy, 09b-notice-policy]
 touches:
   - src/los/rules/ar05_hpml.py
@@ -16,9 +16,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/acceptance/test_at_15.py tests/workflow/test_closing.py tests/workflow/test_gates_g05_g07.py tests/workflow/test_hpml_closing_evidence.py tests/rules/test_farm_policy_rdd.py tests/rules/test_collateral_policy_rdd.py tests/rules/test_mortgage_policy_rdd.py && python3 scripts/check_rule_reads.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-15T18:09:12Z"
+evidence: gate passed 2026-12-15 (driver-verified)
 ---
 
 # Verify the existing workflow with dated policy readers
