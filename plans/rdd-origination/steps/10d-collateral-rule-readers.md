@@ -7,6 +7,7 @@ touches:
   - src/los/rules/ar16_flood.py
   - src/los/rules/flood_escrow.py
   - src/los/review/fzd.py
+  - tests/rules/test_collateral_policy_rdd.py
   - tests/rules/test_rdd_collateral_rule_readers.py
 lane: none
 gate: python3 scripts/check_rule_reads.py && python3 scripts/dev.py test tests/rules/test_rdd_collateral_rule_readers.py tests/rules/test_collateral_policy_rdd.py tests/rules/test_ar13.py tests/rules/test_ar16.py tests/rules/test_ar16_escrow.py tests/rules/test_ar16_loan_flood.py
@@ -39,3 +40,12 @@ Complete dated checked readers and executed regression/mutation/missing-source t
 Every one of the 9 assigned keys has a checked dated reader in the listed `src/los/` modules and an executed test function in `tests/rules/test_rdd_collateral_rule_readers.py` proving active selection, changed-value effect (or policy enforcement), and missing/out-of-window hold behavior while keeping all existing `test_ar13`, `test_ar16*`, and `test_collateral_policy_rdd` tests green.
 
 The exact Bash gate is in the header. Use isolated temporary files and synthetic data. Keep the gate unchanged. Follow the driver for status and evidence.
+
+## Fixture scope amendment
+
+Three existing AR-13 tests construct a matched release source with a dated
+setting lookup. This source has no policy adoption lookup. The D08 reader needs
+this lookup to confirm a date before adoption or to check the active rule.
+Connect these test sources to `read_los_policy_adoption` with the same database
+and release root as their setting lookup. Keep all test inputs and assertions.
+The new reader tests still cover a source with no policy proof.
