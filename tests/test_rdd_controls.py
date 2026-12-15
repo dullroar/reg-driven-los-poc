@@ -1780,7 +1780,8 @@ def test_bureau_and_scorecard_preserve_approved_local_simulation(rt):
         credit_bureau.simulator_range(rt)
 
 
-def test_d05_zero_peer_signoff_uses_independent_fact_history_and_documents(grt):  # noqa: F811
+@pytest.mark.parametrize("variant", ["valid", "same_actor", "same_document", "changed_basis", "late", "board"])
+def test_d05_zero_peer_signoff_uses_independent_fact_history_and_documents(grt, variant):  # noqa: F811
     from datetime import timedelta
 
     from los.workflow.events import record_event
@@ -1794,7 +1795,8 @@ def test_d05_zero_peer_signoff_uses_independent_fact_history_and_documents(grt):
             (user, user, '["compliance"]'),
         )
     _fact(rt, "credit_request", REQUEST, "product_id", "term_real_estate")
-    _determine(rt, "AR-12", APP, "concurrence_required", operations_counties=["19153"], record_on_file=True)
+    outcome = "board_policy_required" if variant == "board" else "concurrence_required"
+    _determine(rt, "AR-12", APP, outcome, operations_counties=["19153"], record_on_file=True)
     record_event(rt, APP, "determinations_changed", by="setup")
 
     def document(user):
@@ -1835,15 +1837,23 @@ def test_d05_zero_peer_signoff_uses_independent_fact_history_and_documents(grt):
     write("d05-searcher", search, search_doc)
     search_fact = rt.store.get("application", APP, "territory_review")
     rt.clock.set(rt.clock.now() + timedelta(seconds=1))
-    sign_doc = document("d05-signer")
-    signoff = {
-        "search_fact_id": search_fact.fact_id,
-        "reviewed_by": "d05-signer",
-        "reviewed_at": rt.clock.now().isoformat(),
-    }
-    write("d05-signer", {**search, "zero_peer_signoff": signoff}, sign_doc, "Independent review")
+    signer = "d05-searcher" if variant == "same_actor" else "d05-signer"
+    sign_doc = search_doc if variant == "same_document" else document(signer)
+    sign_at = rt.clock.now() + (timedelta(days=1) if variant == "late" else timedelta())
+    signoff = {"search_fact_id": search_fact.fact_id, "reviewed_by": signer, "reviewed_at": sign_at.isoformat()}
+    signed_search = dict(search)
+    if variant == "changed_basis":
+        signed_search["similar_credit_search"] = {**search["similar_credit_search"], "basis": "different search"}
+    write(signer, {**signed_search, "zero_peer_signoff": signoff}, sign_doc, "Independent review")
     rt.clock.set(rt.clock.now() + timedelta(seconds=1))
-    assert _territory_review_blocker(rt, APP, rt.clock.today()) is None
+    blocker = _territory_review_blocker(rt, APP, rt.clock.today())
+    if variant != "valid":
+        assert blocker is not None
+        assert blocker.code == (
+            "G05_TERRITORY_REVIEW" if variant == "board" else "G05_TERRITORY_NO_PEER_SIGNOFF_REVIEW"
+        )
+        return
+    assert blocker is None
     assert "DL-33_NOT_MET" in _codes(_g05(rt))
     changed = {**search, "product_id": "other", "zero_peer_signoff": signoff}
     write("d05-signer", changed, sign_doc, "Altered search")
