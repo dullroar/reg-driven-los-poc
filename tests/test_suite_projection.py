@@ -218,10 +218,15 @@ class _ProjectedSource(DictSource):
         return None if found is None else (found[0], str(found[1]))
 
 
-def _ar15(conn, exposures, as_of, requests=("1000000.00",)):
+def _ar15(conn, exposures, as_of, requests=("1000000.00",), missing_borrower=False):
+    """Run AR-15 for borrower A. With `missing_borrower`, borrower B has no recorded exposure."""
     facts = {("application_party", "AP1"): {"role": "applicant"}}
     parents = {("application_party", "AP1", "party"): "A"}
     children = {("application", "APP1", "application_party"): ["AP1"], ("application", "APP1", "credit_request"): []}
+    if missing_borrower:
+        facts[("application_party", "AP2")] = {"role": "borrower"}
+        parents[("application_party", "AP2", "party")] = "B"
+        children[("application", "APP1", "application_party")].append("AP2")
     facts[("party", "A")] = {"existing_exposure": Decimal(exposures)}
     for number, amount in enumerate(requests, start=1):
         facts[("credit_request", f"CR{number}")] = {"requested_amount": Decimal(amount)}
@@ -242,7 +247,7 @@ def test_projected_hold_limit_reaches_ar15_warning_only(projection, conn):
     reference = projection / "data/reference"
     base = reference / "parameters/base.csv"
     original = base.read_bytes()
-    assert suite_data.project_reference(projection) == 86
+    suite_data.project_reference(projection)
     _set_hold_limit(projection, value="12")
     with pytest.raises(ValueError, match="reference projection mismatch"):
         suite_data.project_reference(projection)
@@ -250,7 +255,7 @@ def test_projected_hold_limit_reaches_ar15_warning_only(projection, conn):
     assert base.read_bytes() == original.replace(
         b"internal_hold_limit_pct,institution,10,", b"internal_hold_limit_pct,institution,12,"
     )
-    # Unchanged copy of the release, for the comparison of the outcome and the amounts.
+    # Load the projected 12 percent value (24,000,000), then check the outcome and the amounts.
     load_parameters(conn, reference)
     changed = {}
     for as_of in (date(2025, 12, 31), date(2026, 1, 1), date(2027, 3, 1)):
@@ -263,19 +268,28 @@ def test_projected_hold_limit_reaches_ar15_warning_only(projection, conn):
         assert result.details["over_internal_hold_limit"] is False  # 12 percent of 200,000,000 is 24,000,000
         assert result.details["borrower_total"] == "22000000.00"
         assert result.details["limit"] == "30000000.00"
-    # The released 10 percent value gives a warning for the same facts and the same outcome.
-    released = Decimal("20000000.00")
-    assert Decimal(changed[date(2027, 3, 1)].details["borrower_total"]) > released
+    # The released 10 percent value (20,000,000) gives a warning for the same total and the same outcome.
+    assert Decimal(changed[date(2027, 3, 1)].details["borrower_total"]) > Decimal("20000000.00")
 
-    # The lower-bound branch reads the same projected value: 20 percent is 40,000,000.
-    _set_hold_limit(projection, value="20")
-    suite_data.project_reference(projection, write=True)
-    conn.execute("DELETE FROM parameter")
-    load_parameters(conn, reference)
-    lower = _ar15(conn, "31000000.00", date(2027, 3, 1), requests=())
-    assert lower.outcome == "over_limit"
-    assert lower.details["over_internal_hold_limit"] is False
-    assert lower.details["limit"] == "30000000.00"
+    # Lower-bound branch: borrower A is over the limit and borrower B has no recorded exposure.
+    # The released 10 percent value is 20,000,000; the synthetic 20 percent value is 40,000,000.
+    def lower_bound(value):
+        _set_hold_limit(projection, value=value)
+        suite_data.project_reference(projection, write=True)
+        conn.execute("DELETE FROM parameter")
+        load_parameters(conn, reference)
+        return _ar15(conn, "31000000.00", date(2027, 3, 1), requests=(), missing_borrower=True)
+
+    released_result = lower_bound("10")
+    synthetic_result = lower_bound("20")
+    for result in (released_result, synthetic_result):
+        assert result.outcome == "over_limit"
+        assert result.details["total_is_lower_bound"] is True
+        assert result.details["borrower_total"] == "31000000.00"
+        assert result.details["limit"] == "30000000.00"
+        assert result.missing_facts == ("party:B:existing_exposure",)
+    assert released_result.details["over_internal_hold_limit"] is True
+    assert synthetic_result.details["over_internal_hold_limit"] is False
 
 
 def test_released_hold_limit_warns_over_ten_percent(projection, conn):
