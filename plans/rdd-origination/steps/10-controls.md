@@ -144,3 +144,8 @@ missing dispute review does not justify rejecting insurance that already
 meets the mandatory acceptance criteria. Prove the missing, supported and
 historical cases in the existing controls tests. Keep the 10d reader's
 protective holds and keep the exact gate.
+
+Record `brr.secondary_market.designation_period` as `verified_boundary` with
+the owner-approved LOS scope and the executed
+`test_brr_missing_secondary_market_facts_preserves_request_scope`. The paired
+Compliance evaluator owns the synthetic day and actual-sale proof.
