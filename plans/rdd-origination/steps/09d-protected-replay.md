@@ -59,3 +59,14 @@ The separate G05 actual-consummation small-loan exemption reader stays in
 step 10. Replay unchanged API booking and the broad offline suite before
 merge. Record source rows, limits and verification without changing the
 Foundation payload or protected tests.
+
+## Verification · 2026-12-15
+
+The complete offline rule, workflow and acceptance replay with targeted
+flood, HPML and headless booking API cases passed 1,575 tests at
+`2b5cfa33`. The five original failing cases passed without test changes.
+The rule reader checker found no problems in 24 rule files. The flood
+policy fallback checks both recorded and occurred time before adoption.
+
+The local YBS proxy and HVCRE candidate preserve separate evidence gaps.
+The updated farm fragment keeps each predecessor reader and test entry.
