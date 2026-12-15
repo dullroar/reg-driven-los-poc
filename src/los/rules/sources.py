@@ -286,6 +286,7 @@ class DatabaseSource:
     def verified_ybs_owner_inventory(self, request_id: str, as_of: date):
         """Reuse the document and booked-event verification for YBS reporting."""
         from types import SimpleNamespace
+
         from los.services.ybs_owners import verified_owner_inventory
 
         application = self.parent("credit_request", request_id, "application")

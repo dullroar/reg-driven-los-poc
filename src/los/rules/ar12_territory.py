@@ -221,7 +221,9 @@ def _d05_scope_candidate(ctx: RuleContext, application_id: str, party_id: str) -
 _D05_VALUES = {
     "lender.d05.dated_charter": "require dated charter evidence",
     "lender.d05.peer_search_scope": "Same borrower class and credit purpose, including different terms or collateral.",
-    "lender.d05.each_peer_notice_concurrence": "written notice or affirmative concurrence from each applicable institution before loan",
+    "lender.d05.each_peer_notice_concurrence": (
+        "written notice or affirmative concurrence from each applicable institution before loan"
+    ),
     "lender.d05.policy_authorization": "Require applicable board policy and each legally required authorization.",
     "lender.d05.silence_is_not_concurrence": "true",
 }

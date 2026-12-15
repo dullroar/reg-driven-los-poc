@@ -182,8 +182,12 @@ def _flags(
 
 _D06_POLICIES = {
     "exception_review": "review exceptional year and missing evidence",
-    "new_operation_projection": "Require a documented projection and independent approval for new or abnormal operations.",
-    "normal_year_assessment": "Require signed normal-year assessment using completed-year records available at origination.",
+    "new_operation_projection": (
+        "Require a documented projection and independent approval for new or abnormal operations."
+    ),
+    "normal_year_assessment": (
+        "Require signed normal-year assessment using completed-year records available at origination."
+    ),
     "origination_measurement": "Use the actual origination date and retain booked classification.",
     "unique_normal_income": "deduplicate normal annual gross cash farm income",
 }
