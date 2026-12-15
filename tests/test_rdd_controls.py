@@ -1782,8 +1782,14 @@ def test_bureau_and_scorecard_preserve_approved_local_simulation(rt):
         credit_bureau.simulator_range(rt)
 
 
-@pytest.mark.parametrize("variant", ["valid", "same_actor", "same_document", "changed_basis", "late", "board"])
-def test_d05_zero_peer_signoff_uses_independent_fact_history_and_documents(grt, variant):  # noqa: F811
+@pytest.mark.parametrize(
+    "variant",
+    [
+        "valid", "same_actor", "same_document", "changed_basis", "late", "board", "before", "missing_no_peer",
+        "changed_no_peer", "missing_compliance", "changed_compliance",
+    ],
+)
+def test_d05_zero_peer_signoff_uses_independent_fact_history_and_documents(grt, variant, monkeypatch):  # noqa: F811
     from datetime import timedelta
 
     from los.workflow.events import record_event
@@ -1791,6 +1797,8 @@ def test_d05_zero_peer_signoff_uses_independent_fact_history_and_documents(grt, 
     from tests.workflow.test_gates_g05_g07 import APP, REQUEST, _codes, _determine, _fact, _g05
 
     rt = grt
+    if variant != "before":
+        rt.clock.advance(days=2)
     for user in ("d05-searcher", "d05-signer"):
         rt.conn.execute(
             "INSERT INTO app_user (user_id, display_name, roles) VALUES (?, ?, ?)",
@@ -1848,6 +1856,23 @@ def test_d05_zero_peer_signoff_uses_independent_fact_history_and_documents(grt, 
         signed_search["similar_credit_search"] = {**search["similar_credit_search"], "basis": "different search"}
     write(signer, {**signed_search, "zero_peer_signoff": signoff}, sign_doc, "Independent review")
     rt.clock.set(rt.clock.now() + timedelta(seconds=1))
+    original_policy = suite_data.read_los_policy_adoption
+
+    def policy(conn, key, day, **kwargs):
+        row = original_policy(conn, key, day, **kwargs)
+        target = {
+            "missing_no_peer": "lender.d05.no_peer_signoff",
+            "changed_no_peer": "lender.d05.no_peer_signoff",
+            "missing_compliance": "lender.d05.compliance_search_review",
+            "changed_compliance": "lender.d05.compliance_search_review",
+        }.get(variant)
+        if key == target and variant.startswith("missing"):
+            return suite_data.PolicyAdoption("review")
+        if key == target and row.selected:
+            return replace(row, selected=replace(row.selected, value="changed"))
+        return row
+
+    monkeypatch.setattr(suite_data, "read_los_policy_adoption", policy)
     blocker = _territory_review_blocker(rt, APP, rt.clock.today())
     if variant != "valid":
         assert blocker is not None

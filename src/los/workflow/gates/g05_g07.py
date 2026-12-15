@@ -235,6 +235,31 @@ def _zero_peer_signoff(rt: Runtime, application_id: str, fact: Any, cutoff: date
             or policy_day > search_reviewed.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
         ):
             return None
+        from los.rules.sources import DatabaseSource
+        from los.suite_data import read_los_policy_adoption
+
+        source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+        if source.binding_status() != "matched":
+            return None
+        adopted_on = recorded.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+        for key, expected in (
+            ("lender.d05.no_peer_signoff", "independent signoff for no-peer search"),
+            (
+                "lender.d05.compliance_search_review",
+                "Compliance verifies the list search basis institution identity and event order; "
+                "uncertain scope is reviewed.",
+            ),
+        ):
+            policy = read_los_policy_adoption(
+                rt.conn, key, adopted_on, unit="none", selector="event_date", value_type="text"
+            )
+            if (
+                policy.status != "active"
+                or policy.bundle_id != source.matched_release()
+                or policy.selected is None
+                or policy.selected.value != expected
+            ):
+                return None
         for doc, actor, deadline in (
             (prior.supporting_document_id, prior.collected_by, searched),
             (fact.supporting_document_id, fact.collected_by, signed),
