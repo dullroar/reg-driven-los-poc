@@ -182,3 +182,40 @@ def test_matched_calendar_load_is_lazy_when_projection_is_missing(rt, tmp_path, 
     assert is_business_day(date(2027, 3, 3), BD_P, calendar)
     with pytest.raises(ValueError, match="closures are unavailable"):
         is_business_day(date(2027, 3, 3), BD_G, calendar)
+
+
+@pytest.mark.parametrize("key", ["policy.native.role_catalog", "policy.native.office_closures"])
+def test_explicit_unknown_governance_cannot_borrow_continuity(rt, tmp_path, monkeypatch, key):
+    import json
+
+    from los.suite_data import _canonical, _sha, read_los_setting
+    from tests.review.test_d15_policy_release import bind_modified
+
+    previous = bind_modified(rt, tmp_path, monkeypatch, key="lender.d14.locked_amendment", action="changed")
+    manifest_path = tmp_path / "suite_data/manifest.json"
+    manifest = json.loads(manifest_path.read_bytes())
+    for name in ("config/lending.json", "projections/los.json"):
+        path = tmp_path / "suite_data" / name
+        payload = json.loads(path.read_bytes())
+        item = next(item for item in payload["settings"] if item["key"] == key)
+        item["rows"][0]["status"] = "unknown"
+        item["rows"][0].pop("value")
+        raw = _canonical(payload)
+        path.write_bytes(raw)
+        entry = next(item for item in manifest["core"]["files"] if item["path"] == name)
+        entry.update(bytes=len(raw), sha256=_sha(raw))
+    bundle = _sha(_canonical(manifest["core"]))
+    manifest["bundle_id"] = bundle
+    raw = _canonical(manifest)
+    manifest_path.write_bytes(raw)
+    lock_path = tmp_path / "suite.lock.json"
+    lock = json.loads(lock_path.read_bytes())
+    lock.update(bundle_id=bundle, manifest_sha256=_sha(raw))
+    lock_path.write_bytes(_canonical(lock))
+    parameters = rt.conn.execute("SELECT parameters_json FROM rdd_release WHERE bundle_id=?", (previous,)).fetchone()[0]
+    rt.conn.execute("INSERT INTO rdd_release VALUES (?, ?, ?)", (bundle, json.dumps(lock), parameters))
+    rt.conn.execute("UPDATE rdd_binding SET bundle_id=?", (bundle,))
+    assert (
+        read_los_setting(rt.conn, key, rt.clock.today(), unit="none", selector="recorded_date", value_type="table")
+        is None
+    )
