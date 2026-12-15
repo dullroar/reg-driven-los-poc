@@ -448,7 +448,15 @@ def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
     details = dict(result.details)
     if result.outcome == NO_STRUCTURE:
         return result
-    policy = ctx.setting("lender.d12.fresh_determination", unit="none", selector="event_date", value_type="text")
+    adoption = ctx.policy_adoption(
+        "lender.d12.fresh_determination", unit="none", selector="event_date", value_type="text"
+    )
+    policy = adoption.selected if adoption.status == "active" else None
+    before_adoption = (
+        adoption.status == "before_adoption"
+        and ctx.binding_status() == "matched"
+        and ctx.matched_release() == adoption.bundle_id
+    )
     missing = list(result.missing_facts)
     request = ctx.parent("collateral_link", collateral_link_id, "credit_request")
     try:
@@ -463,9 +471,9 @@ def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
                 break
             proofs.append(proof)
     proved = bool(forms and len(proofs) == len(forms))
-    if not proved:
+    if not proved and not before_adoption:
         missing.append(f"credit_request:{request}:flood_determination_origination_occurrence")
-    if (
+    if not before_adoption and (
         policy is None
         or ctx.binding_status() != "matched"
         or ctx.matched_release() != policy.bundle_id
@@ -487,7 +495,7 @@ def flood(ctx: RuleContext, collateral_link_id: str) -> Result:
         missing.append("setting:fzd.coverage_minimum:verified_dated_row")
     details["setting_evidence"] = _setting_details(ctx)
     details["property_assessment"] = result.outcome
-    details["origination_proof"] = "recorded" if proved else "review"
+    details["origination_proof"] = "recorded" if proved else ("before_adoption" if before_adoption else "review")
     if proved:
         details["flood_order_evidence"] = [
             {

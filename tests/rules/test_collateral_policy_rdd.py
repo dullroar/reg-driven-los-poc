@@ -158,3 +158,62 @@ def test_hvcre_dated_exclusion_and_unsupported_date(release):
     assert run("500000", date(2027, 3, 3)).outcome == "indeterminate"
     mutate("hvcre.definition.conditions", lambda row: row.update(small_loan_usd="400000"))
     assert run("499999.99").details.get("exclusion") != "small_loan"
+
+
+def test_flood_escrow_profile_uses_verified_dated_release(rt):
+    from dataclasses import replace
+
+    from los.rules.flood_escrow import UNKNOWN, _lender_exception
+
+    day = date(2027, 3, 3)
+    ctx = test_ar16.context(as_of=day)
+    bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+    ctx._source.binding_status = lambda: "matched"
+    ctx._source.matched_release = lambda: bundle
+
+    def setting(key, when, **kwargs):
+        return read_los_setting(rt.conn, key, when, root=ROOT, **kwargs)
+
+    ctx._source.setting = setting
+    assert _lender_exception(ctx, day) is False
+
+    def missing_cutoff(key, when, **kwargs):
+        return None if key == "fzd.flood_escrow.small_institution_assets" else setting(key, when, **kwargs)
+
+    ctx._source.setting = missing_cutoff
+    assert _lender_exception(ctx, day) == UNKNOWN
+
+    def foreign_profile(key, when, **kwargs):
+        row = setting(key, when, **kwargs)
+        return replace(row, bundle_id="other") if key == "policy.native.flood_escrow_lender_profile" else row
+
+    ctx._source.setting = foreign_profile
+    assert _lender_exception(ctx, day) == UNKNOWN
+
+
+def test_d12_fresh_order_applies_only_after_verified_adoption(rt):
+    from los.suite_data import read_los_policy_adoption
+
+    bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+
+    def run(day):
+        ctx = test_ar16.context(
+            as_of=day,
+            determinations=[test_ar16.determination(determination_date=day)],
+            credit_request={"flood_escrow_transaction_date": day, "flood_contents_collateral": {"pledged": False}},
+        )
+        ctx._source.binding_status = lambda: "matched"
+        ctx._source.matched_release = lambda: bundle
+        ctx._source.setting = lambda key, when, **args: read_los_setting(rt.conn, key, when, root=ROOT, **args)
+        ctx._source.policy_adoption = lambda key, when, **args: read_los_policy_adoption(
+            rt.conn, key, when, root=ROOT, **args
+        )
+        return test_ar16.run(ctx)
+
+    before = run(date(2027, 3, 1))
+    assert before.details["origination_proof"] == "before_adoption"
+    assert not any("flood_determination_origination_occurrence" in x for x in before.missing_facts)
+    after = run(date(2027, 3, 3))
+    assert after.outcome == "indeterminate"
+    assert after.details["origination_proof"] == "review"
+    assert any("flood_determination_origination_occurrence" in x for x in after.missing_facts)
