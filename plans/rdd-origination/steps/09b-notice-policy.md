@@ -63,3 +63,14 @@ Unblocked by [07p-continuity-overlay](07p-continuity-overlay.md) and [regulatory
 - Apply `policy.native.ecoa_agency_name_address` (official FCA McLean address) and `policy.native.credit_bureau_*` / `hmda_*` demo-profile settings (`demo_identity: true`). Note any remaining shared-workflow writer changes for `10-controls` without blocking this policy step.
 - Use the notice renderer, simulated bureau report and HMDA transmittal profile for the three identity paths. Omit or hold unavailable identity values according to the existing caller contract. Admit only exact pinned source keys that these rules use in scope. Keep the source-only depository asset estimate outside the nondepository LOS scope.
 - Reconcile from checkpoint `2efce3b` or current branch, run the exact gate, and mark this step done when green.
+
+## Verification · 2026-12-15
+
+At `0978ea0a` the exact rule gate passed 205 tests. The direct notice,
+bureau and transmittal checks passed 26 tests. The unchanged API replay
+passed 52 cases for TRID, score notices, monitoring, HMDA and booking.
+
+The rule records separate Regulation B calendar classes. Step 10 owns
+their use in shared deadlines and the TRID loan estimate clock. The HMDA
+transmittal omits synthetic and unknown identity values. The notice
+fragment records unproved delivery and actual filing separately.
