@@ -142,6 +142,7 @@ def lending_limit(ctx: RuleContext, application_id: str) -> Result:
             "settings": [_setting_evidence(r) for r in ctx.setting_reads],
             "portfolio_reconciliation": "review_required",
             "portfolio_reconciliation_missing": f"application:{application_id}:portfolio_reconciliation",
+            "d16_review": _d16_review(ctx, application_id),
         }
         if binding == "matched"
         else {}
@@ -245,6 +246,58 @@ def lending_limit(ctx: RuleContext, application_id: str) -> Result:
         ),
         cites=CITES,
     )
+
+
+_D16_POLICIES = {
+    "exclusion_review": "documented separately approved abundance-of-caution analysis and standards",
+    "separate_legal_limit": "15 percent legal limit separate",
+    "signed_finance_reconciliation": "signed finance reconciliation with independent total and as-of date",
+    "unique_portfolio": "unique obligations and guarantors; document exclusions and prior inclusion",
+}
+
+
+def _d16_review(ctx: RuleContext, application_id: str) -> dict:
+    """Hold enterprise evidence independently of the legal and warning calculations."""
+    bundle = ctx.matched_release()
+    missing = []
+    before = 0
+    for name, expected in _D16_POLICIES.items():
+        key = f"lender.d16.{name}"
+        adoption = ctx.policy_adoption(key, unit="none", selector="event_date", value_type="text")
+        if adoption.status == "before_adoption" and bundle and adoption.bundle_id == bundle:
+            before += 1
+            continue
+        row = adoption.selected
+        if not (
+            adoption.status == "active"
+            and bundle
+            and adoption.bundle_id == bundle
+            and row is not None
+            and row.bundle_id == bundle
+            and row.value == expected
+        ):
+            missing.append(f"setting:{key}:verified_dated_row")
+    if before == len(_D16_POLICIES):
+        return {"status": "before_adoption", "missing_facts": []}
+    key = "policy.native.lending_limit_base_as_of"
+    row = ctx.setting(key, unit="none", selector="effective_date", value_type="text")
+    try:
+        as_of = date.fromisoformat(row.value) if row is not None and row.bundle_id == bundle else None
+    except (TypeError, ValueError):
+        as_of = None
+    from datetime import timedelta
+
+    prior_month_end = ctx.as_of.replace(day=1) - timedelta(days=1)
+    if as_of != prior_month_end:
+        missing.append(f"setting:{key}:preceding_month_end")
+    missing.extend(
+        (
+            f"application:{application_id}:signed_finance_reconciliation",
+            f"application:{application_id}:unique_portfolio_evidence",
+            f"application:{application_id}:exclusion_analysis",
+        )
+    )
+    return {"status": "review_required", "missing_facts": missing}
 
 
 def _dated_authorities_agree(ctx, limit_row, exposure_row, attribution_row):

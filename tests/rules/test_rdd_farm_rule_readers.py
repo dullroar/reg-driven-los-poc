@@ -314,3 +314,39 @@ def test_d06_policy_review_active_missing_mutated_and_pre_adoption():
         ctx.changed = None
     ctx.state = "before_adoption"
     assert _d06_review(ctx) == {"status": "before_adoption", "missing_facts": []}
+
+
+def test_d16_policy_and_base_date_require_independent_evidence():
+    from datetime import date
+    from los.rules.ar15_lending_limit import _D16_POLICIES, _d16_review
+
+    class Context:
+        as_of = date(2027, 3, 3)
+        state = "active"
+        missing = None
+        base_date = "2027-02-28"
+
+        def matched_release(self):
+            return "bundle"
+
+        def policy_adoption(self, key, **kwargs):
+            name = key.rsplit(".", 1)[-1]
+            selected = None if self.missing == name else SimpleNamespace(value=_D16_POLICIES[name], bundle_id="bundle")
+            return SimpleNamespace(status=self.state, bundle_id="bundle", selected=selected)
+
+        def setting(self, key, **kwargs):
+            return SimpleNamespace(value=self.base_date, bundle_id="bundle")
+
+    ctx = Context()
+    result = _d16_review(ctx, "app")
+    assert result["status"] == "review_required"
+    assert "application:app:signed_finance_reconciliation" in result["missing_facts"]
+    assert "application:app:unique_portfolio_evidence" in result["missing_facts"]
+    for name in _D16_POLICIES:
+        ctx.missing = name
+        assert any(name in item for item in _d16_review(ctx, "app")["missing_facts"])
+    ctx.missing = None
+    ctx.base_date = "2027-01-31"
+    assert any("lending_limit_base_as_of" in item for item in _d16_review(ctx, "app")["missing_facts"])
+    ctx.state = "before_adoption"
+    assert _d16_review(ctx, "app")["status"] == "before_adoption"
