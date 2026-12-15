@@ -1,6 +1,6 @@
 ---
 id: 09c-product-policy
-status: pending
+status: done
 depends_on: [07c-originator, 07j-policy-adoption, 07p-continuity-overlay]
 touches:
   - src/los/workflow/gates/mla_coverage_draft.py
@@ -20,9 +20,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_product_policy_rdd.py tests/rules/test_ar20.py tests/rules/test_mla_order_period.py tests/rules/test_mla_annual_threshold_draft.py tests/rules/test_mla_check_timing_draft.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: reconcile no-worker
+claimed_at: "2026-12-15T17:56:09Z"
+evidence: gate passed 2026-12-15 (driver-verified)
 ---
 
 # Read dated RESPA and military-credit settings
