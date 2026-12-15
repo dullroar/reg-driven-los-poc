@@ -140,3 +140,40 @@ six held local reader groups. The groups are exact whole-file receipts
 and need proof beyond any one of these setting bindings. The clean
 offline Compliance handoff at [21-joined-proof](21-joined-proof.md)
 remains pending strict reconciliation.
+
+### After the performance work · 2026-12-14
+
+Runtime revision `11707df0277be75b4d25d915a633c79abc8c9cb2` keeps the
+Foundation 1.1 bundle pinned to `af2ac41293de11b5ca9efdbb37f753f1e1826935`.
+The driver verified three Sonnet steps on the plan branch.
+
+- [08c](08c-d16-warning.md) projects the released P-9 warning into the
+  existing AR-15 parameter path. Its gate passed 82 tests.
+- [08d](08d-d16-warning-proof.md) corrects the lower-bound test setup.
+  The test requires the missing borrower fact and the lower-bound marker.
+  It checks that the warning changes and the legal limit and outcome stay
+  the same. Its gate passed 82 tests.
+- [10b](10b-scorecard-projection.md) projects four P-15 settings. A
+  disposable change to each row changes the expected recommendation.
+  The existing HTTP scorecard and decision checks ran. Its gate passed
+  101 tests.
+
+The catalog and review regression on that runtime passed 227 tests,
+including the local role and scope test against clean reviewer revision
+`75f0ce3cc731b75a2ad58362a5bdfd22cc2bdbba`, bound to the same lock.
+Fourteen tests skipped. They require the optional 1.2 or 1.3 review
+contract. Lint, release import, projection, parameter, rule-read and
+catalog checks passed.
+
+`python3 scripts/check_rdd_coverage.py --strict` exits 1 with 344 held
+setting evidence rows and six held local reader groups. The start point
+had 350 held setting rows. The picker has no ready step. The five
+blocked policy steps retain their gates and protected expectations.
+
+The known D16 base covers March 2027 only. Resume [08a](08a-farm-policy.md)
+with applicable lending-limit authority and the required charter and
+finance evidence. [08b](08b-collateral-policy.md),
+[09a](09a-mortgage-policy.md), [09b](09b-notice-policy.md) and
+[09c](09c-product-policy.md) record their source and native evidence gaps.
+The full join also needs the completed Compliance reconciliation on the
+same release. Keep the full acceptance step pending.
