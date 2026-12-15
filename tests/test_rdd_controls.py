@@ -1836,7 +1836,11 @@ def test_d05_zero_peer_signoff_uses_independent_fact_history_and_documents(grt):
     search_fact = rt.store.get("application", APP, "territory_review")
     rt.clock.set(rt.clock.now() + timedelta(seconds=1))
     sign_doc = document("d05-signer")
-    signoff = {"search_fact_id": search_fact.fact_id, "reviewed_by": "d05-signer", "reviewed_at": rt.clock.now().isoformat()}
+    signoff = {
+        "search_fact_id": search_fact.fact_id,
+        "reviewed_by": "d05-signer",
+        "reviewed_at": rt.clock.now().isoformat(),
+    }
     write("d05-signer", {**search, "zero_peer_signoff": signoff}, sign_doc, "Independent review")
     rt.clock.set(rt.clock.now() + timedelta(seconds=1))
     assert _territory_review_blocker(rt, APP, rt.clock.today()) is None
@@ -1845,3 +1849,103 @@ def test_d05_zero_peer_signoff_uses_independent_fact_history_and_documents(grt):
     write("d05-signer", changed, sign_doc, "Altered search")
     rt.clock.set(rt.clock.now() + timedelta(seconds=1))
     assert _territory_review_blocker(rt, APP, rt.clock.today()).code == "G05_TERRITORY_NO_PEER_SIGNOFF_REVIEW"
+
+
+@pytest.mark.parametrize(
+    ("lien", "spread", "column"), [(1, "2.5", "first_lien_above_limit"), (2, "3.5", "subordinate_lien")]
+)
+def test_matched_hpml_real_source_seniority_mutations(grt, monkeypatch, lien, spread, column):  # noqa: F811
+    from los.rules.base import RuleContext, evaluate
+    from los.rules.sources import DatabaseSource
+    from los.services.valuation import record_hpml_limit
+    from tests.workflow.test_gates_g05_g07 import COLLATERAL, LINK, REQUEST, _determine, _fact
+
+    db = grt
+    price = f"PT-HPML-{REQUEST}"
+    _fact(db, "credit_request", REQUEST, "requested_amount", Decimal("900000"))
+    _fact(db, "collateral_link", LINK, "lien_position", lien)
+    _fact(db, "collateral", COLLATERAL, "county_fips", "01001")
+    _fact(db, "collateral", COLLATERAL, "residential_units", 1)
+    apor = db.store.get("pricing_terms", price, "apor").value
+    _fact(db, "pricing_terms", price, "apr", apor + Decimal(spread), source="system_derived")
+    _fact(db, "pricing_terms", price, "rate_spread", Decimal(spread), source="system_derived")
+    if lien == 1:
+        record_hpml_limit(db, REQUEST, COLLATERAL, by="setup")
+        _determine(db, "AR-03", REQUEST, "covered")
+        _determine(db, "AR-02", COLLATERAL, "evaluated", principal_dwelling_reg_z=True)
+
+    def run():
+        return evaluate("AR-05", RuleContext(DatabaseSource(db.conn, db.catalog, db.params), db.clock.today()), REQUEST)
+
+    actual = run()
+    assert actual.outcome == "hpml", actual
+    assert actual.details["threshold"] == spread
+    assert actual.details["threshold_receipt"]["row_id"] == "continuity-hpml-spreads-snapshot"
+    original = suite_data.read_los_setting
+
+    def altered(conn, key, day, **kwargs):
+        row = original(conn, key, day, **kwargs)
+        return (
+            replace(row, value={**row.value, column: str(Decimal(spread) + Decimal("0.1"))})
+            if key == "hpml.rate_spread_thresholds" and row
+            else row
+        )
+
+    monkeypatch.setattr(suite_data, "read_los_setting", altered)
+    assert run().outcome == "not_hpml"
+    monkeypatch.setattr(
+        suite_data,
+        "read_los_setting",
+        lambda conn, key, day, **kwargs: (
+            None if key == "hpml.rate_spread_thresholds" else original(conn, key, day, **kwargs)
+        ),
+    )
+    assert run().outcome == "indeterminate"
+
+
+@pytest.mark.parametrize("kind", ["certified", "business"])
+def test_cev_matched_threshold_mutation(rt, kind):
+    from los.rules.base import evaluate
+    from los.suite_data import read_los_setting
+    from tests.rules import test_ar13
+
+    day = date(2027, 3, 3)
+    bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+
+    def context():
+        if kind == "certified":
+            ctx = test_ar13.context(value="1000000.01")
+        else:
+            ctx = test_ar13.context(
+                value="900000",
+                purpose="consumer",
+                link_facts={"appraisal_exemption_claimed": "business_loan_not_real_estate_dependent"},
+                amounts={"fca_business_loan_evidence": {"category": "farming_individual", "reference": "DOC-1"}},
+                sale_real_estate="N",
+            )
+        ctx.as_of = day
+        ctx._source.binding_status = lambda: "matched"
+        ctx._source.matched_release = lambda: bundle
+        ctx._source.setting = lambda key, when, **kw: read_los_setting(rt.conn, key, when, **kw)
+        return ctx
+
+    ctx = context()
+    before = evaluate("AR-13", ctx, "CL1")
+    assert before.outcome == ("appraisal_certified" if kind == "certified" else "valuation"), before
+    original = ctx._source.setting
+    field = "certified_above_usd" if kind == "certified" else "business_loan_max_usd"
+    changed = "1200000" if kind == "certified" else "800000"
+
+    def modify(key, when, **kw):
+        row = original(key, when, **kw)
+        return (
+            replace(row, value={**row.value, field: changed}) if key == "cev.fca.appraisal_thresholds" and row else row
+        )
+
+    ctx._source.setting = modify
+    after = evaluate("AR-13", ctx, "CL1")
+    assert after.outcome == "appraisal_licensed_or_certified", after
+    ctx._source.setting = lambda key, when, **kw: (
+        None if key == "cev.fca.appraisal_thresholds" else original(key, when, **kw)
+    )
+    assert evaluate("AR-13", ctx, "CL1").outcome == "indeterminate"
