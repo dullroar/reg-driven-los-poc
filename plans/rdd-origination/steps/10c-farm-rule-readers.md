@@ -9,7 +9,6 @@ touches:
   - src/los/rules/ar14_ybs.py
   - src/los/rules/ar15_lending_limit.py
   - src/los/rules/base.py
-  - src/los/rules/fca_rights_scope.py
   - src/los/rules/sources.py
   - src/los/review/llim.py
   - src/los/review/ybs_owners.py
@@ -31,10 +30,12 @@ Read [shared decisions](../reference/contract.md), [lender decisions](../referen
 
 ## Work
 
-Complete dated checked readers and executed regression/mutation/missing-source tests in `tests/rules/test_rdd_farm_rule_readers.py` for the 37 held farm-domain keys (77 held setting/decision rows) whose readers live outside `10-controls`:
+Resolve the 37 held farm-domain keys (77 held setting and decision rows)
+assigned to this step. Verify the LOS boundary for BRR. For the other keys,
+complete the dated readers and source tests in `tests/rules/test_rdd_farm_rule_readers.py`.
 
 1. **BRR (`src/los/rules/fca_rights_scope.py`):**
-   - Bind `brr.secondary_market.designation_period` (180-day designation window per `12 CFR § 617.7015(b)`) through the checked dated reader when matched, preserving legacy behavior and holding missing/out-of-window rows. Prove elapsed Day 179 (exempt) vs Day 180 (Day 181 onward: rights attach), mutated period, and missing source.
+   - Keep the origination scope. Prove that missing secondary-market designation and sale facts do not exclude an otherwise covered producer request. Preserve the separate rural-home exclusion. Record `brr.secondary_market.designation_period` as a verified boundary at the controls join. Use the independent Compliance evaluator for the synthetic proof at 179 and 180 elapsed days and for actual sale.
 2. **ELIG & Rural Home Cap (`src/los/rules/ar10_eligibility_class.py`, `src/los/rules/ar11_scope_of_financing.py`):**
    - Complete checked dated reader proofs (active, mutated value, missing/out-of-window hold, preserving legal scope caveats) for `elig.farm_related_service.income_share`, `elig.processing_marketing.direct_extension`, `elig.processing_marketing.ownership`, `elig.rural_area.population`, `elig.rural_home.direct_lender_portfolio_cap`, `policy.native.outstanding_loans_prior_fye`, and `policy.native.rural_home_loans_outstanding`.
    - Bind D15 scope/evidence policy checks in `ar11_scope_of_financing.py` for `lender.d15.coverage_separation`, `lender.d15.measure_evidence`, `lender.d15.other_needs_cap`, and `lender.d15.repayment_source_verification` (noting that `lender.d15.part_time_approval` remains owned by `10-controls` in `src/los/workflow/gates/g01_g04.py`). Require explicit review holds when measure, repayment-source, or cap evidence is missing or policy is unavailable; never reuse this screen as Reg Z or HMDA coverage.
@@ -48,7 +49,10 @@ Complete dated checked readers and executed regression/mutation/missing-source t
 
 ## Acceptance
 
-Every one of the 37 assigned keys has a checked dated reader in the listed `src/los/` modules and an executed test function in `tests/rules/test_rdd_farm_rule_readers.py` proving active selection, changed-value effect (or policy enforcement), and missing/out-of-window hold behavior while keeping all existing `test_ar10`–`test_ar15` and `test_farm_policy_rdd` tests green.
+For the 36 active keys, prove dated selection, changed-value effect or policy
+enforcement, and missing or out-of-window behavior. Execute the BRR boundary
+test and the separate Compliance timing test. Preserve all existing
+`test_ar10`–`test_ar15` and `test_farm_policy_rdd` tests.
 
 The exact Bash gate is in the header. Use isolated temporary files and synthetic data. Keep the gate unchanged. Follow the driver for status and evidence.
 
@@ -66,10 +70,17 @@ as the unchanged gate.
 
 ## Resume notes
 
-BRR needs a scope decision. The [LOS transfer issue](../../../docs/spec/issues/audit-brr-transfer-boundaries.md)
-excludes loan designation and sale. The current `decision_scope` reader has no
-recorded designation date or sale evidence. Keep the existing rights handling
-until the owner chooses the LOS boundary check or approves a new recorded fact
-path. The separate Compliance evaluator passed its synthetic elapsed-day 179,
-elapsed-day 180 and actual-sale test at `5494e73a`. That test uses the separate
-reviewer's loan facts. Continue the other Farm Credit readers while BRR waits.
+The owner approved the origination boundary. The
+[LOS transfer issue](../../../docs/spec/issues/audit-brr-transfer-boundaries.md)
+excludes loan designation and sale. Keep existing rights handling. The separate
+Compliance evaluator passed `BRRContinuityTests.test_designation_boundaries_and_sale_on_demo_date`
+at `5494e73a` using its synthetic loan facts.
+
+Terra saved the reader work at `e3fcb63e` on the 10c step branch. The exact
+gate passed 239 tests. `test_brr_missing_secondary_market_facts_preserves_request_scope`
+proves the approved LOS boundary. The booked owner test checks the
+voting candidate with dated evidence and holds a changed owner source. The matched
+lending-limit test retains a proved lower bound when the two receipts proofs
+are missing. The D07 synthetic rows can be selected for an active date.
+The policy adoption reader cannot establish a pre-adoption date for those
+rows. Keep the result under review when there is no applicable source.

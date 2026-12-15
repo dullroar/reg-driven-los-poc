@@ -7,7 +7,6 @@ touches:
   - src/los/rules/ar16_flood.py
   - src/los/rules/flood_escrow.py
   - src/los/review/fzd.py
-  - tests/review/test_fzd_mapping.py
   - tests/rules/test_collateral_policy_rdd.py
   - tests/rules/test_rdd_collateral_rule_readers.py
 lane: none
@@ -53,8 +52,16 @@ The new reader tests still cover a source with no policy proof.
 
 The existing March projection test assumes the dated maximum is absent so it
 can exercise the marked synthetic fallback. Step 07p now supplies an approved
-continuity row at that date. In the fallback test only, omit this one row from
-the source. Keep all assertions and the December source. Add a separate test
-that proves the ordinary March continuity row is used with its provenance.
+continuity row at that date. Baseline repair `460643ad` omits this row only in
+the fallback test. It keeps the assertions and the December source. A separate
+test proves the ordinary March continuity row is used with its provenance.
 Run `python3 scripts/dev.py test tests/review/test_fzd_mapping.py` as well as
 the unchanged gate.
+
+## Resume notes
+
+Terra saved the reader and test work at `ce4ca9a7` on the 10d step branch.
+The exact gate passed 207 tests. The flood mapping tests passed eight tests.
+The required full driver check must pass before merge. The reader keeps
+documented contents values with their recorded source. The local flood rule
+checks the dated NFIP categories. Closing evidence work remains in 10-controls.

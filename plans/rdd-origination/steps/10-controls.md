@@ -37,7 +37,6 @@ touches:
   - tests/test_rdd_reader_deltas.py
   - tests/test_suite_projection.py
   - tests/deadlines/test_conditions.py
-  - tests/review/test_d10_resale_scope.py
   - tests/test_calendars.py
   - tests/test_retention.py
   - tests/api/operation_roles.d/rdd-d11-timing.csv
@@ -128,11 +127,11 @@ To clear all 236 remaining held rows while preserving every existing test and av
    - **Explicit `verified_boundary` rows (13 keys / 27 rows):** Classify `lender.d20.*` (6 keys / 12 rows — Compliance auditor boundary), `policy.native.hmda_lei` (remaining 1 `setting` row aligned with its verified `decision_evidence` row), unknown demo identities (`policy.native.credit_bureau_address`, `policy.native.credit_bureau_phone`, `policy.native.institution_address` — either `verified_boundary` or mapped via `synthetic_demo_profile`), and superseded static seeds (`policy.native.business_day_rule_reg_b_appraisal`, `policy.native.stock_requirement_pct`, `policy.native.stock_requirement_cap`) with real boundary tests in `tests/test_rdd_controls.py` per Section 5.4 of [regulatory-decisions.md](../reference/regulatory-decisions.md).
 3. **Final verification:** Run `python3 scripts/dev.py test tests/test_rdd_reader_deltas.py tests/test_suite_projection.py tests/rules/test_rdd_farm_rule_readers.py tests/rules/test_rdd_collateral_rule_readers.py tests/rules/test_rdd_consumer_rule_readers.py` in addition to the unchanged exact gate in the header, confirming `check_rdd_coverage.py --strict` exits 0 with 0 held setting rows and 0 held reader groups.
 
-The protected HPML resale test uses October 8, 2026 to exercise a newly
+The protected HPML resale test used October 8, 2026 to exercise a newly
 reviewed contract with no dated threshold. Step 07p now supplies the standing
-continuity row on that date. Use an earlier date outside both dated sources
-in that test case and preserve its assertions. Add separate proof that the
-authenticated continuity row can support the October 8 case. Run
+continuity row on that date. Baseline repair `701ba0c9` sets the missing-source
+case outside both dated sources and keeps its assertions. A separate case
+proves the authenticated continuity row supports October 8. Run
 `python3 scripts/dev.py test tests/review/test_d10_resale_scope.py` with the
 unchanged gate.
 
@@ -145,3 +144,8 @@ missing dispute review does not justify rejecting insurance that already
 meets the mandatory acceptance criteria. Prove the missing, supported and
 historical cases in the existing controls tests. Keep the 10d reader's
 protective holds and keep the exact gate.
+
+Record `brr.secondary_market.designation_period` as `verified_boundary` with
+the owner-approved LOS scope and the executed
+`test_brr_missing_secondary_market_facts_preserves_request_scope`. The paired
+Compliance evaluator owns the synthetic day and actual-sale proof.

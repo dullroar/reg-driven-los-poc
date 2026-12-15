@@ -8,7 +8,6 @@ touches:
   - src/los/rules/ar08_hmda.py
   - src/los/rules/ar18_risk_based_pricing.py
   - src/los/rules/ar21_mla_coverage.py
-  - src/los/rules/mla_order_period.py
   - src/los/rules/ar22_ability_to_repay.py
   - src/los/review/hmda.py
   - tests/rules/test_notice_policy_rdd.py
@@ -52,6 +51,10 @@ Every one of the 23 assigned keys has a checked dated reader in the listed `src/
 
 The exact Bash gate is in the header. Use isolated temporary files and synthetic data. Keep the gate unchanged. Follow the driver for status and evidence.
 
+The existing MLA order-period helper already uses the dated threshold. Prove
+its effects through AR-21, including missing or changed rows and separate
+safe-harbor evidence. AR-21 records the selected source in its scope result.
+
 ## Fixture scope amendment
 
 The existing HMDA amount test replaces every selected setting with a dollar
@@ -60,3 +63,10 @@ reporter evidence when AR-08 reads it. Apply both fixture changes only to
 `hmda.excluded.small_amount`. Keep the normal dated source for the reporter
 settings and preserve all existing assertions. The new reader tests cover
 invalid and missing reporter evidence separately.
+
+## Resume notes
+
+Terra saved the reader and test work at `b987aaa3` on the 10e step branch.
+The exact gate passed 213 tests. The ATR tests check the dated rows, a repinned
+asset threshold, and the policy hold through normal evaluation. The required
+full driver check must pass before merge.
