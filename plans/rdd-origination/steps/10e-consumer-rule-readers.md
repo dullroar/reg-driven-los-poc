@@ -63,3 +63,10 @@ reporter evidence when AR-08 reads it. Apply both fixture changes only to
 `hmda.excluded.small_amount`. Keep the normal dated source for the reporter
 settings and preserve all existing assertions. The new reader tests cover
 invalid and missing reporter evidence separately.
+
+## Resume notes
+
+Terra saved the reader and test work at `b987aaa3` on the 10e step branch.
+The exact gate passed 213 tests. The ATR tests check the dated rows, a repinned
+asset threshold, and the policy hold through normal evaluation. The required
+full driver check must pass before merge.
