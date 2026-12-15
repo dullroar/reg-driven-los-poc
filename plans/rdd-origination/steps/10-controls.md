@@ -19,6 +19,8 @@ touches:
   - src/los/workflow/**
   - src/los/operations/**
   - src/los/web/forms.py
+  - src/los/web/routes/applications.py
+  - src/los/web/templates/applications/credit_reports.html
   - src/los/suite_data.py
   - src/los/rules/base.py
   - scripts/check_rdd_coverage.py
@@ -90,5 +92,6 @@ Apply [07p-continuity-overlay](07p-continuity-overlay.md) and Section 5 of [regu
 - Complete the shared D11 notice-reader migration for the dated benchmark and documented shorter-interval review. Preserve the actual borrower and servicer evidence checks. Review the separate D05 no-peer sign-off and D15 part-time approval evidence identified in the farm fragment.
 - Pass the matched release binding and date to the office-closure calendar at runtime construction. Migrate the role catalog at its reference loader. Keep the operation permission registry and actor-specific delegation checks in force.
 - Check an awarded HPML small-loan appraisal exemption against the checked annual amount at actual consummation in `workflow/gates/g05_g07.py`. Keep the independent executed principal and current evidence checks.
+- Display the current fictional bureau score bounds through the credit report reader. Preserve the ordinary report list and the ranges stored on earlier reports. The screen needs an explicit review state when its checked simulator range is unavailable.
 - Preserve the original positive OI-02 escrow assertions in an explicit historical-policy replay in `tests/deadlines/test_conditions.py`. Add a separate matched 2027 case with no independent exemption proof. The current case must require escrow. The operator approved this specific fixture correction.
 - Complete the step so `python3 scripts/check_rdd_coverage.py --strict` and the full gate exit 0 without waiting for a new Foundation release.
