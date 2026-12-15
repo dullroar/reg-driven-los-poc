@@ -100,3 +100,17 @@ def test_real_release_and_recorded_loan_select_march_base(seeded_rt):
     result = llim.limit_case(seeded_rt, "s01-app-1", "s01-cr-1", "ref-request", now, b"secret")
     assert result is not None
     assert result[0]["case"]["limit_base_as_of_date"] == "2027-02-28"
+
+
+def test_approved_local_base_holds_joined_case(monkeypatch):
+    from los import suite_data
+
+    rt, base, _, params = sample(monkeypatch)
+    params["lending_limit_base"] = (base.value + 1, 3)
+    monkeypatch.setattr(
+        suite_data,
+        "select_approved_local_parameter",
+        lambda *args, **kw: SimpleNamespace(status="local_unpublished", value=base.value + 1),
+        raising=False,
+    )
+    assert mapped(rt) == ({"domain": "llim", "state": "stale", "reason": "stale"}, [])

@@ -115,6 +115,7 @@ async def independent_review_page(request: Request, application_id: str, credit_
         application_id=application_id,
         credit_request_id=credit_request_id,
         availability=data.get("availability", "unavailable"),
+        policy_alignment=data.get("policy_alignment", "not_verified"),
         response=response,
         review_role=role,
         synthetic_march=data.get("scenario") == "march-2027-synthetic",
