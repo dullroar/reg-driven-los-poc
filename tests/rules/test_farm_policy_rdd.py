@@ -114,7 +114,7 @@ def _mutate(rt, tmp_path, monkeypatch, key, transform):
 
 def test_ybs_bound_income_boundaries_provenance_and_mutation(farm, tmp_path, monkeypatch):
     result, ctx = run(farm, "AR-14", CR, date(2027, 3, 3))
-    assert result.outcome == "indeterminate"
+    assert result.outcome == "ybs"
     assert result.details["candidate_small"] is True
     assert result.details["candidate_income"] == "349999.99"
     assert result.details["experience_basis"] == "calendar_year_approximation"
@@ -180,6 +180,8 @@ def test_lending_limit_missing_separate_dated_proofs(farm, monkeypatch):
 
 def test_d15_request_portion_is_not_a_legal_decision(farm):
     _determine(farm, "AR-10", APP, "farmer_rancher_aquatic")
+    _fact(farm, "application", APP, "speculation_attestation", "Y")
+    _fact(farm, "party", PARTY, "farming_posture", "part_time")
     _row(farm, "purpose_allocation", "PA-FARM", credit_request_id=CR)
     _row(farm, "purpose_allocation", "PA-OTHER", credit_request_id=CR)
     _fact(farm, "credit_request", CR, "requested_amount", Decimal("100.00"))
@@ -187,12 +189,12 @@ def test_d15_request_portion_is_not_a_legal_decision(farm):
         _fact(farm, "purpose_allocation", key, "amount", Decimal(amount))
         _fact(farm, "purpose_allocation", key, "purpose_class", category)
     result, _ = run(farm, "AR-11", APP, date(2027, 3, 3))
-    assert result.outcome == "indeterminate" and result.details["d15_request_screen"] == "review"
+    assert result.outcome == "part_time" and result.details["d15_review"]["d15_request_screen"] == "review"
     _fact(farm, "purpose_allocation", "PA-FARM", "amount", Decimal("50.01"))
     _fact(farm, "purpose_allocation", "PA-OTHER", "amount", Decimal("49.99"))
     result, _ = run(farm, "AR-11", APP, date(2027, 3, 3))
-    assert result.outcome == "indeterminate" and result.details["d15_request_screen"] == "above_half"
-    assert result.details["d15_aggregate_credit"] == "unavailable"
+    assert result.outcome == "part_time" and result.details["d15_review"]["d15_request_screen"] == "above_half"
+    assert result.details["d15_review"]["d15_aggregate_credit"] == "unavailable"
     _determine(farm, "AR-10", APP, "indeterminate")
     result, _ = run(farm, "AR-11", APP, date(2027, 3, 3))
     assert result.outcome == "indeterminate" and result.details["d15_request_screen"] == "above_half"
@@ -228,7 +230,7 @@ def test_processing_snapshot_and_changed_ownership(farm, tmp_path, monkeypatch):
         "elig.processing_marketing.ownership",
         lambda x: x["rows"][0]["value"].update(minority_min_percent="30"),
     )
-    assert run(farm, "AR-10", APP, day)[0].outcome == "indeterminate"
+    assert run(farm, "AR-10", APP, day)[0].outcome == "ineligible"
 
 
 def test_lending_base_mutation_stays_held(farm, tmp_path, monkeypatch):
@@ -254,11 +256,13 @@ def test_ybs_ignores_later_statement_and_keeps_scope_hold(farm):
     _fact(farm, "financial_statement", "LATER", "period_end", date(2027, 12, 31))
     _fact(farm, "financial_statement", "LATER", "gross_cash_farm_income", Decimal("900000.00"), source="system_derived")
     result, _ = run(farm, "AR-14", CR, date(2027, 3, 3))
-    assert result.outcome == "indeterminate" and result.details["candidate_income"] == "349999.99"
+    assert result.outcome == "ybs" and result.details["candidate_income"] == "349999.99"
 
 
 def test_d15_unrecognized_policy_is_held(farm, tmp_path, monkeypatch):
     _determine(farm, "AR-10", APP, "farmer_rancher_aquatic")
+    _fact(farm, "application", APP, "speculation_attestation", "Y")
+    _fact(farm, "party", PARTY, "farming_posture", "part_time")
     _mutate(
         farm,
         tmp_path,
@@ -267,8 +271,9 @@ def test_d15_unrecognized_policy_is_held(farm, tmp_path, monkeypatch):
         lambda x: x["rows"][0].update(value="unrecognized alternative policy"),
     )
     result, _ = run(farm, "AR-11", APP, date(2027, 3, 3))
-    assert result.outcome == "indeterminate"
-    assert "setting:lender.d15.request_proceeds_screen:supported_dated_row" in result.missing_facts
+    assert result.outcome == "part_time"
+    missing = result.details["d15_review"]["missing_facts"]
+    assert "setting:lender.d15.request_proceeds_screen:supported_dated_row" in missing
 
 
 def test_broken_active_binding_holds(farm):
@@ -317,11 +322,13 @@ def test_ybs_age_and_experience_proxy_boundaries(farm):
     result, _ = run(farm, "AR-14", CR, date(2027, 3, 3))
     assert result.details["candidate_young"] is True
     assert result.details["candidate_beginning"] is True
-    assert result.outcome == "indeterminate"
+    assert result.outcome == "ybs"
+    assert result.details["joined_evidence_status"] == "review_required"
     _fact(farm, "party", PARTY, "date_of_birth", date(1991, 3, 3))
     _fact(farm, "party", PARTY, "year_began_farming", 2016)
     result, _ = run(farm, "AR-14", CR, date(2027, 3, 3))
     assert result.details["candidate_young"] is False
     assert result.details["candidate_beginning"] is False
     assert result.details["experience_basis"] == "calendar_year_approximation"
-    assert result.outcome == "indeterminate"
+    assert result.outcome == "ybs"
+    assert result.details["joined_evidence_status"] == "review_required"

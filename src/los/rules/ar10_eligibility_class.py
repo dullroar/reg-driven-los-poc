@@ -81,8 +81,6 @@ def eligibility_class(ctx: RuleContext, application_id: str) -> Result:
 
     farmer_path = _farmer_path(ctx, party_id)
     if farmer_path is not None:
-        if ctx.binding_status() == "matched":
-            raise MissingFact("setting", "elig.farmer_scope", "verified_dated_authority")
         activity = "owns agricultural land" if farmer_path == PATH_OWNS_LAND else "produces agricultural products"
         return Result(
             FARMER_RANCHER_AQUATIC,
@@ -130,13 +128,6 @@ def eligibility_class(ctx: RuleContext, application_id: str) -> Result:
                 cites=CITES,
             )
 
-    if ctx.binding_status() == "matched":
-        return Result(
-            INDETERMINATE,
-            details=_setting_details(ctx),
-            rationale="Other borrower classes need dated authority before an ineligibility conclusion.",
-            missing_facts=("setting:elig.other_class_scope:verified_dated_authority",),
-        )
     return _ineligible(party_id, f"No eligibility test of 12 CFR part 613 passes for the applicant {party_id}.")
 
 

@@ -233,10 +233,20 @@ def _dated_flags(
     outcome = YBS if (young or beginning or small) else NOT_YBS
     if binding == "matched":
         return Result(
-            INDETERMINATE,
+            outcome,
             details={
                 "scope_status": "included",
                 "transaction_date": transaction_date.isoformat(),
+                "young": young,
+                "beginning": beginning,
+                "small": small,
+                "aggregate_income": str(aggregate),
+                "qualifying_party_ids": sorted(tested),
+                "primary_obligor_party_ids": sorted(obligors),
+                "joined_evidence_status": "review_required",
+                "joined_evidence_missing": [
+                    "ybs:normal_year_and_source_identity:verified", "ybs:experience_start_date:verified"
+                ],
                 "candidate_young": young,
                 "candidate_beginning": beginning,
                 "candidate_small": small,
@@ -255,7 +265,6 @@ def _dated_flags(
                 "The candidate flags are a local screen. Precise experience and signed normal-year "
                 "source evidence need review."
             ),
-            missing_facts=("ybs:normal_year_and_source_identity:verified", "ybs:experience_start_date:verified"),
             cites=CITES,
         )
     return Result(
