@@ -13,3 +13,5 @@ Acceptance test: AT-06.
 - No Loan Estimate deadline exists. The notice N-04 is a requirement of gate G-05.
 
 A demonstration should point at the three outcomes, then at the lack of Loan Estimate tasks.
+
+The fictional planned closing date is 2027-03-15; it is not an actual consummation.
