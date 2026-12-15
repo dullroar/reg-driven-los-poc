@@ -77,6 +77,26 @@ for that synthetic scenario. Its evidence remains separate from a
 release-backed reader that would cover the native parameter's entire
 window. [CFPB Regulation Z, 12 CFR 1026.35(a)(1)](https://www.consumerfinance.gov/rules-policy/regulations/1026/35/).
 
+### Integration checkpoint · 2026-12-15
+
+The branch records actual governance, notice, valuation, HMDA, ATR, stock,
+and closing control checks. The authorized HPML fixture correction at
+`5f99ec79` preserves the original OI-02 exemption and adds the current
+matched case. The unchanged conditions module passed 41 tests. The HMDA
+role and correction cases passed 110 tests at `e7e13720`. The subsequent
+operation declaration at `460e6962` kept the same response and passed
+47 focused role and correction cases and the API parity check.
+
+The last reviewed receipt matched 23 reader groups with none held at
+`c7113d85`. Refresh its exact hashes after further deadline edits.
+At `6dd37ac3` the mapping retains all 617 evidence identities. It maps
+259 rows, verifies 6 draft-only boundaries, and leaves 352 held. Keep the
+strict gate open until the remaining rows have verified scope. The
+protected projection test currently copies
+only API tests into its isolated checkout. The approved receipt names
+other focused tests. A fixture correction for that separate case needs
+operator authorization.
+
 ### Resolution directives · 2026-12-15
 
 Apply [07p-continuity-overlay](07p-continuity-overlay.md) and Section 5 of [regulatory-decisions.md](../reference/regulatory-decisions.md):
