@@ -385,3 +385,95 @@ def test_policy_adoption_same_size_tamper_holds(rt, released_copy, name):
     os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
     assert path.stat().st_size == stat.st_size
     assert read_los_policy_adoption(rt.conn, key, day, root=released_copy, **ARGS).status == "review"
+
+
+@pytest.mark.parametrize("day", [date(2027, 3, 1), date(2027, 3, 3)])
+@pytest.mark.parametrize(
+    ("key", "selector", "unit", "value_type"),
+    [
+        ("llim.borrower.maximum_fraction", "event_date", "percent", "decimal"),
+        ("fzd.coverage_minimum", "event_date", "none", "object"),
+        ("respa.lender.annual_volume", "event_date", "USD", "decimal"),
+        ("mla.active_duty.order_period", "event_date", "day", "integer"),
+        ("hpml.rate_spread_thresholds", "rate_set_date", "none", "object"),
+        ("atr.repayment.income_assets_evidence", "event_date", "none", "object"),
+        ("ecoa.action_notice_timing", "event_date", "none", "object"),
+        ("ecoa.valuation_copy_requirements", "event_date", "none", "object"),
+        ("atr.qm.annual_amounts", "consummation_date", "none", "object"),
+    ],
+)
+def test_continuity_reads_regimes(rt, day, key, selector, unit, value_type):
+    result = read_los_setting(rt.conn, key, day, root=ROOT, selector=selector, unit=unit, value_type=value_type)
+    assert result is not None
+    assert result.authority_class and result.source_url and result.extrapolation_method
+    assert result.counsel_review_required_before_production is True
+
+
+def test_continuity_boundaries_and_local_inputs(rt, released_copy):
+    overlay = released_copy / "docs/rdd-continuity-decisions.json"
+    overlay.parent.mkdir()
+    shutil.copy2(ROOT / "docs/rdd-continuity-decisions.json", overlay)
+    annual = dict(unit="USD", selector="consummation_date", value_type="decimal")
+    key = "atr.qm.small_creditor.asset_threshold"
+    historical = read_los_setting(rt.conn, key, date(2026, 1, 7), root=released_copy, **annual)
+    assert historical.value == Decimal("2785000000") and historical.authority_class is None
+    future = read_los_setting(rt.conn, key, DAY, root=released_copy, **annual)
+    assert future and future.authority_class == "cpi_extrapolation"
+    for local, selector in [
+        ("hpml.apor.synthetic_schedule", "rate_set_date"),
+        ("atr.qm.small_creditor.asset_threshold.grace", "consummation_date"),
+    ]:
+        row = read_los_setting(
+            rt.conn, local, DAY, root=released_copy, unit="none", selector=selector, value_type="object"
+        )
+        assert row and row.source_url and row.value
+        if local.startswith("hpml"):
+            assert row.value["synthetic_extrapolated"] is True
+        else:
+            assert row.value["application_before"] == "2027-04-01"
+    assert (
+        read_los_setting(
+            rt.conn,
+            "respa.referral_records.retention",
+            DAY,
+            root=released_copy,
+            unit="year",
+            selector="event_date",
+            value_type="integer",
+        )
+        is None
+    )
+    overlay.write_bytes(overlay.read_bytes() + b" ")
+    assert read_los_setting(rt.conn, key, DAY, root=released_copy, **annual) is None
+    overlay.unlink()
+    assert read_los_setting(rt.conn, key, DAY, root=released_copy, **annual) is None
+
+
+def test_source_only_requires_overlay_and_exact_bundle(rt, released_copy):
+    overlay = released_copy / "docs/rdd-continuity-decisions.json"
+    overlay.parent.mkdir()
+    shutil.copy2(ROOT / "docs/rdd-continuity-decisions.json", overlay)
+    key = "atr.qm.annual_amounts"
+    args = dict(unit="none", selector="consummation_date", value_type="object")
+    assert read_los_setting(rt.conn, key, DAY, root=released_copy, **args)
+    assert read_los_setting(rt.conn, key, date(2025, 1, 1), root=released_copy, **args) is None
+    config = json.loads((released_copy / "suite_data/config/lending.json").read_bytes())
+    projection = json.loads((released_copy / "suite_data/projections/los.json").read_bytes())
+    projection["extra"] = "different bundle"
+    _bind_both(rt, released_copy, config, projection)
+    assert read_los_setting(rt.conn, key, DAY, root=released_copy, **args) is None
+
+
+def test_unknown_demo_identity_does_not_become_fact(rt):
+    catalog = json.loads((ROOT / "docs/rdd-continuity-decisions.json").read_text())
+    config = json.loads((ROOT / "suite_data/config/lending.json").read_text())["settings"]
+    projection = json.loads((ROOT / "suite_data/projections/los.json").read_text())["settings"]
+    admitted = {s["key"] for s in projection}
+    for row in catalog:
+        if row["value"] != "Unknown" or row["key"] not in admitted:
+            continue
+        item = next(s for s in config if s["key"] == row["key"])
+        selected = read_los_setting(
+            rt.conn, row["key"], DAY, root=ROOT, unit=item["unit"], selector=item["selector"], value_type=item["type"]
+        )
+        assert selected is None or selected.authority_class is None

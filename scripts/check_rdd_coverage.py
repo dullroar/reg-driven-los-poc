@@ -85,6 +85,7 @@ def _held_reader_deltas(root: Path, frozen: Counter) -> int:
     if not isinstance(recorded, list):
         raise ValueError("invalid reader delta groups")
     seen = set()
+    held = 0
     for group in recorded:
         if not isinstance(group, dict) or set(group) != {
             "path",
@@ -103,7 +104,7 @@ def _held_reader_deltas(root: Path, frozen: Counter) -> int:
         seen.add(path)
         test = group["focused_test"]
         if (
-            group["status"] != "held"
+            group["status"] not in {"held", "verified"}
             or not isinstance(group["source_step"], str)
             or not group["source_step"].strip()
             or not isinstance(group["reason"], str)
@@ -116,6 +117,9 @@ def _held_reader_deltas(root: Path, frozen: Counter) -> int:
             or type(group["occurrences"]) is not int
         ):
             raise ValueError(f"invalid held reader delta: {path}")
+        if group["status"] == "verified" and not (root / test).is_file():
+            raise ValueError(f"missing focused test: {path}")
+        held += group["status"] == "held"
         values = groups[path]
         if (
             group["tuples"] != len(values)
@@ -125,7 +129,7 @@ def _held_reader_deltas(root: Path, frozen: Counter) -> int:
             raise ValueError(f"changed reader delta: {path}")
     if seen != set(groups):
         raise ValueError(f"unclassified rule candidate: {sorted(set(groups) - seen)[0]}")
-    return len(seen)
+    return held
 
 
 def inventory(root: Path) -> list[dict[str, str]]:
@@ -204,7 +208,11 @@ def validate_mapping(root: Path, expected: list[dict], actual: list[dict]) -> in
         raise ValueError("mapping differs from released evidence")
     pending = 0
     for row in actual:
-        if row["status"] not in {"held", "mapped"} or not row["owner"] or not row["reason"]:
+        if (
+            row["status"] not in {"held", "mapped", "verified_boundary"}
+            or not row["owner"].strip()
+            or not row["reason"].strip()
+        ):
             raise ValueError(f"unclassified setting: {row['key']}")
         if row["status"] == "mapped":
             for field, prefix in (("reader", "src/"), ("test", "tests/")):
@@ -216,7 +224,22 @@ def validate_mapping(root: Path, expected: list[dict], actual: list[dict]) -> in
                     n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
                 }:
                     raise ValueError(f"invalid mapped {field}: {row['key']}")
-        elif row["kind"] == "setting":
+        elif row["status"] == "verified_boundary":
+            path, separator, symbol = row["test"].partition(":")
+            if (
+                not path.startswith("tests/")
+                or ".." in Path(path).parts
+                or not separator
+                or not symbol
+                or not (root / path).is_file()
+            ):
+                raise ValueError(f"missing boundary test: {row['key']}")
+            tree = ast.parse((root / path).read_text(encoding="utf-8"))
+            if symbol.split(".")[-1] not in {
+                n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
+            }:
+                raise ValueError(f"invalid boundary test: {row['key']}")
+        else:
             pending += 1
     return pending
 
@@ -250,8 +273,7 @@ def main() -> int:
         raw = (ROOT / READER_DELTAS).read_bytes()
         if hashlib.sha256(raw).hexdigest() != READER_DELTAS_SHA256:
             raise ValueError("reader delta receipt digest mismatch")
-        held = len(json.loads(raw)["groups"])
-        # Receipts document review holds, never an approved mapping.
+        held = sum(group["status"] == "held" for group in json.loads(raw)["groups"])
         if args.strict and (pending or held):
             raise ValueError(f"{pending} setting evidence rows and {held} local reader groups remain held")
     except (OSError, ValueError, KeyError, TypeError) as exc:

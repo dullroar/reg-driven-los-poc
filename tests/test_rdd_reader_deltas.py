@@ -132,3 +132,38 @@ def test_flood_reader_group_is_exact_and_held(scanner, isolated):
     path.write_text(source + "\nUNREVIEWED_FLOOD_SITE = 'changed'\n")
     with pytest.raises(ValueError, match="changed reader delta"):
         scanner._held_reader_deltas(isolated, original)
+
+
+def test_verified_delta_requires_existing_focused_test(scanner, isolated, monkeypatch):
+    original = frozen(scanner, isolated)
+    _rewrite_receipt(scanner, isolated, lambda r: r["groups"][0].update(status="verified"), monkeypatch)
+    with pytest.raises(ValueError, match="missing focused test"):
+        scanner._held_reader_deltas(isolated, original)
+    receipt = json.loads((isolated / scanner.READER_DELTAS).read_bytes())
+    test = isolated / receipt["groups"][0]["focused_test"]
+    test.parent.mkdir(parents=True, exist_ok=True)
+    test.write_text("def test_review(): pass\n")
+    assert scanner._held_reader_deltas(isolated, original) == 5
+    _rewrite_receipt(scanner, isolated, lambda r: r["groups"][0].update(sha256="0" * 64), monkeypatch)
+    with pytest.raises(ValueError, match="changed reader delta"):
+        scanner._held_reader_deltas(isolated, original)
+
+
+def test_all_held_mapping_kinds_count_and_boundary_needs_metadata(scanner, tmp_path):
+    row = dict(
+        kind="decision_evidence",
+        key="d",
+        path="p",
+        evidence="e",
+        sha256="s",
+        status="held",
+        owner="owner",
+        reason="reason",
+        reader="",
+        test="",
+    )
+    assert scanner.validate_mapping(tmp_path, [row], [row]) == 1
+    for field in ("owner", "reason"):
+        invalid = dict(row, status="verified_boundary", **{field: "   "})
+        with pytest.raises(ValueError, match="unclassified"):
+            scanner.validate_mapping(tmp_path, [row], [invalid])

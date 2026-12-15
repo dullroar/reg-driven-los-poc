@@ -1,0 +1,2829 @@
+[
+  {
+    "key": "hvcre.exposure.risk_weight",
+    "row_id": "continuity-hvcre-risk-weight-effective-day",
+    "effective_start": "2025-01-01",
+    "effective_end": "ongoing",
+    "value": "150",
+    "authority_class": "regulatory_continuity",
+    "citation": "89 FR 25117",
+    "source_url": "https://www.govinfo.gov/content/pkg/FR-2024-04-10/html/2024-07060.htm",
+    "verified_snapshot_date": "2026-12-12",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 89 FR 25117 adds 12 CFR 628.32(j), effective January 1 2025: a System institution assigns 150 percent to an HVCRE exposure. Exposure classification, exceptions and any FCA implementation guidance remain separate. This bounded row establishes the effective day only."
+  },
+  {
+    "key": "atr.repayment.income_assets_evidence",
+    "row_id": "continuity-atr-income-assets-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "consider": "current_or_reasonably_expected_income_or_assets",
+      "excluded_asset": "value of the dwelling and attached real property securing the loan",
+      "verification": "reasonably_reliable_third_party_records"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1026.43",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=1026&section=1026.43",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1026.43(c)(2)(i), (c)(3) and (c)(4). Missing collateral classification is not proof that a relied-on asset is eligible. Snapshot only."
+  },
+  {
+    "key": "hpml.rate_spread_thresholds",
+    "row_id": "continuity-hpml-spreads-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "first_lien_above_limit": "2.5",
+      "first_lien_at_or_below_limit": "1.5",
+      "operator": "ge",
+      "subordinate_lien": "3.5",
+      "unit": "percentage_point"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1026.35",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1026&section=1026.35",
+    "verified_snapshot_date": "2026-10-08",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1026.35(a)(1). Compare APR with APOR as of rate set; compare principal at consummation with the applicable Freddie Mac limit in effect when the rate is set. The archive confirms this snapshot date only."
+  },
+  {
+    "key": "hpml.resale_appraisal_conditions",
+    "row_id": "continuity-hpml-resale-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": [
+      {
+        "days_max": "90",
+        "days_min": "0",
+        "increase_operator": "gt",
+        "increase_percent": "10"
+      },
+      {
+        "days_max": "180",
+        "days_min": "91",
+        "increase_operator": "gt",
+        "increase_percent": "20"
+      }
+    ],
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1026.35",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1026&section=1026.35",
+    "verified_snapshot_date": "2026-10-08",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1026.35(c)(4)(i). Compare the seller acquisition and consumer agreement dates and the two actual prices. Other conditions and proof requirements remain separate. The archive proves this snapshot date only."
+  },
+  {
+    "key": "llim.borrower.maximum_fraction",
+    "row_id": "continuity-llim-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": "15",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 614.4353",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=614&section=614.4353",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 614.4353(a), subject to the rule's specific exceptions. Use the prior month-end lending-limit base. The archive confirms this snapshot date only."
+  },
+  {
+    "key": "fzd.small_loan.original_principal",
+    "row_id": "continuity-fzd-amount-snapshot",
+    "effective_start": "2026-12-10",
+    "effective_end": "ongoing",
+    "value": "5000",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 614.4932",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-10/title-12.xml?part=614&section=614.4932",
+    "verified_snapshot_date": "2026-12-12",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 614.4932(b). Both original principal and original repayment term must meet the respective limits. The archive confirms this snapshot date only."
+  },
+  {
+    "key": "fzd.small_loan.original_term",
+    "row_id": "continuity-fzd-term-snapshot",
+    "effective_start": "2026-12-10",
+    "effective_end": "ongoing",
+    "value": "1",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 614.4932",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-10/title-12.xml?part=614&section=614.4932",
+    "verified_snapshot_date": "2026-12-12",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 614.4932(b). Both original principal and original repayment term must meet the respective limits. The archive confirms this snapshot date only."
+  },
+  {
+    "key": "hvcre.appendix_a.ltv_limits",
+    "row_id": "continuity-hvcre-ltv-snapshot",
+    "effective_start": "2026-02-25",
+    "effective_end": "ongoing",
+    "value": [
+      {
+        "category": "raw_land",
+        "percent": "65"
+      },
+      {
+        "category": "land_development",
+        "percent": "75"
+      },
+      {
+        "category": "commercial_multifamily_other_nonresidential_construction",
+        "percent": "80"
+      },
+      {
+        "category": "one_to_four_family_residential_construction",
+        "percent": "85"
+      },
+      {
+        "category": "improved_property",
+        "percent": "85"
+      },
+      {
+        "category": "owner_occupied_one_to_four_family_and_home_equity",
+        "percent": "85"
+      }
+    ],
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR Part 628 Appendix A Table A; technical correction 91 FR 3027",
+    "source_url": "https://www.govinfo.gov/content/pkg/FR-2026-01-26/html/2026-01368.htm",
+    "verified_snapshot_date": "2026-02-25",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR part 628 Appendix A Table A, including footnotes and 91 FR 3027 technical correction. Owner occupied and home equity above 85 percent require the specified credit enhancement. Project phase and cross-collateralization conditions also apply. Effective date confirmation: https://www.govinfo.gov/content/pkg/FR-2026-03-06/html/2026-04419.htm."
+  },
+  {
+    "key": "fzd.nfip.regular_program_maxima",
+    "row_id": "continuity-nfip-maxima-snapshot",
+    "effective_start": "2026-12-10",
+    "effective_end": "ongoing",
+    "value": [
+      {
+        "coverage": "building",
+        "maximum_usd": "250000",
+        "property": "single_family"
+      },
+      {
+        "coverage": "building",
+        "maximum_usd": "250000",
+        "property": "two_to_four_family"
+      },
+      {
+        "coverage": "building",
+        "maximum_usd": "500000",
+        "property": "other_residential"
+      },
+      {
+        "coverage": "building",
+        "maximum_usd_per_unit": "250000",
+        "property": "residential_condominium_building"
+      },
+      {
+        "coverage": "building",
+        "maximum_usd": "500000",
+        "property": "nonresidential"
+      },
+      {
+        "coverage": "contents",
+        "maximum_usd": "100000",
+        "property": "residential"
+      },
+      {
+        "coverage": "contents",
+        "maximum_usd": "500000",
+        "property": "nonresidential"
+      }
+    ],
+    "authority_class": "regulatory_continuity",
+    "citation": "nfip-61-6",
+    "source_url": "https://www.ecfr.gov/current/title-44/section-61.6",
+    "verified_snapshot_date": "2026-12-10",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 44 CFR 61.6(a), Table 1. This is the Regular Program only. Table notes and aggregation rules also apply. The archive confirms this snapshot date only."
+  },
+  {
+    "key": "hvcre.definition.conditions",
+    "row_id": "continuity-hvcre-definition-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "contributed_capital_operator": "ge",
+      "contributed_capital_percent": "15",
+      "dwelling_share_operator": "ge",
+      "dwelling_share_percent": "50",
+      "origination_exclusion_before": "2025-01-01",
+      "small_loan_operator": "lt",
+      "small_loan_usd": "500000"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 628.2",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=628&section=628.2",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 628.2 HVCRE definition (2)(i), (2)(iv), (2)(v), and (3). Capital must satisfy the timing, source and retention conditions. The archive proves this snapshot only. The separate FCA memorandum has an implementation date and a material-change condition."
+  },
+  {
+    "key": "hvcre.appendix_a.credit_enhancement",
+    "row_id": "continuity-hvcre-credit-enhancement-snapshot",
+    "effective_start": "2026-12-10",
+    "effective_end": "ongoing",
+    "value": {
+      "base_ltv_percent": "85",
+      "government_guarantee_ltv_percent": "97",
+      "private_mortgage_insurance": "amount above 85 percent must be covered"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "Appendix A to 12 CFR part 628",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-10/title-12.xml?part=628&appendix=Appendix%20A%20to%20Part%20628",
+    "verified_snapshot_date": "2026-12-12",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR part 628 Appendix A Table A footnote 2. Apply only to the owner-occupied one-to-four family and home-equity row and check the terms of the insurance or guarantee. Archive proves this snapshot date only."
+  },
+  {
+    "key": "llim.exposure_and_base",
+    "row_id": "continuity-llim-exposure-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "base": "monthly lending and leasing limit base at preceding month end",
+      "exposure": "consolidated outstanding loans and undisbursed commitments",
+      "operator": "gt",
+      "percent": "15"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 614.4353",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=614&section=614.4353",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 614.4353(a) and 614.4351(a)-(b). Attribution and exceptions require separate facts. See also source ecfr-12-cfr-614-4351-2026-12-07. Archive proves this snapshot date only."
+  },
+  {
+    "key": "llim.merger_and_violation.conditions",
+    "row_id": "continuity-llim-merger-violation-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "advance_basis": "greater of prior-calendar-year advances or average of past three calendar years",
+      "merger_advance_percent": "110",
+      "merger_extension_max_years": "1",
+      "plan_trigger": "identification_of_violation",
+      "violation_plan_days": "90"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 614.4360",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=614&section=614.4360",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 614.4360(b)(3) and (c). The merger exception is conditional and excluded from the specified 90-day plan provision. Other violations and exceptions are separate. Snapshot only."
+  },
+  {
+    "key": "fzd.coverage_minimum",
+    "row_id": "continuity-fzd-coverage-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "amount": "lesser of outstanding principal and maximum available NFIP coverage for the particular property",
+      "condition": "covered building or mobile home in a special flood hazard area where flood insurance is available"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 614.4930",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=614&section=614.4930",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 614.4930(a). Check covered property and applicable coverage separately. Do not infer a negative fact from missing insurance data. The archive proves this snapshot date only."
+  },
+  {
+    "key": "fzd.flood_escrow.small_institution_assets",
+    "row_id": "continuity-fzd-small-institution-assets-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": "1000000000",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 614.4935",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=614&section=614.4935",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 614.4935(c)(1)(i). Total assets must be less than this amount on December 31 of either of the two prior calendar years. The separate historical law and institutional policy conditions also apply. Snapshot only."
+  },
+  {
+    "key": "fzd.flood_escrow.applicability",
+    "row_id": "continuity-fzd-escrow-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "activities": "made, increased, extended or renewed",
+      "activity_on_or_after": "2016-01-01",
+      "collateral": "residential improved real estate or mobile home",
+      "exceptions": "paragraphs (a)(2) and (c)"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 614.4935",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=614&section=614.4935",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 614.4935(a)(1)-(2) and (c). Do not treat the date alone as proof of coverage or an exception. Snapshot only."
+  },
+  {
+    "key": "fzd.force_placement.notice_period",
+    "row_id": "continuity-fzd-force-placement-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": "45",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 614.4945",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=614&section=614.4945",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 614.4945(a). After notice of a coverage lapse or deficiency, purchase follows if the borrower fails to obtain the required coverage within 45 days. The native monitoring reader does not prove that coverage exists. Servicing is outside the paired origination suite. Snapshot only."
+  },
+  {
+    "key": "hmda.annual_reporting",
+    "row_id": "continuity-hmda-annual-reporting-snapshot",
+    "effective_start": "2026-12-10",
+    "effective_end": "ongoing",
+    "value": {
+      "minimum_retention_years": "3",
+      "month_day": "03-01",
+      "scope": "annual_register",
+      "weekend": "next_monday",
+      "year": "following_reporting_year"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "hmda-1003-5",
+    "source_url": "https://www.ecfr.gov/current/title-12/section-1003.5",
+    "verified_snapshot_date": "2026-12-10",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1003.5(a)(1)(i) and (iii). An authorized representative certifies the submission. Quarterly submission has distinct coverage and timing. This archive confirms only the snapshot date."
+  },
+  {
+    "key": "hmda.tract.county_population",
+    "row_id": "continuity-hmda-tract-population-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": "30000",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1003.4",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1003&section=1003.4",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1003.4(a)(9)(ii)(C). Use county population from the most recent decennial census. Other property-location and reporting conditions remain separate. Snapshot only."
+  },
+  {
+    "key": "ecoa.valuation_copy_requirements",
+    "row_id": "continuity-ecoa-valuation-snapshot",
+    "effective_start": "2026-12-10",
+    "effective_end": "ongoing",
+    "value": {
+      "delivery": "promptly on completion or three business days before consummation or account opening whichever is earlier",
+      "notice_business_days": "3",
+      "waived_no_closing_days": "30",
+      "waived_no_closing_trigger": "creditor determines consummation or account opening will not occur",
+      "waiver": "timing waiver subject to paragraph (a)(1), including clerical revision exception"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "reg-b-1002-14",
+    "source_url": "https://www.ecfr.gov/current/title-12/section-1002.14",
+    "verified_snapshot_date": "2026-12-10",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1002.14(a)(1), (2), and (4). Requirements apply to incomplete, withdrawn or denied applications. The 30-day clause in (a)(1) expressly addresses a waived transaction that does not close. This does not replace prompt delivery. Archive proves this snapshot only."
+  },
+  {
+    "key": "trid.loan_estimate_timing",
+    "row_id": "continuity-trid-loan-estimate-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "act": "deliver_or_place_in_mail",
+      "application_calendar": "creditor_open_for_substantially_all_business",
+      "application_notice_business_days": "3",
+      "before_consummation_business_days": "7",
+      "before_consummation_calendar": "precise"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1026.19",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1026&section=1026.19",
+    "verified_snapshot_date": "2026-10-08",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1026.19(e)(1)(iii)(A) and (B), and 1026.2(a)(6). Applicability and exceptions are separate. Sending or mailing does not establish receipt. The archive proves this snapshot date only."
+  },
+  {
+    "key": "ecoa.action_notice_timing",
+    "row_id": "continuity-ecoa-action-notice-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "adverse_incomplete_or_existing_days": "30",
+      "adverse_incomplete_or_existing_trigger": "adverse_action",
+      "completed_application_days": "30",
+      "completed_application_trigger": "receipt_of_completed_application",
+      "counteroffer_condition": "not_expressly_accepted_or_used",
+      "counteroffer_days": "90",
+      "counteroffer_trigger": "notification_of_counteroffer",
+      "unit": "calendar_day"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1002.9",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1002&section=1002.9",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1002.9(a)(1)(i)-(iv). Incomplete-file notice alternatives and business-credit exceptions require their own assessment. The archive proves this snapshot date only."
+  },
+  {
+    "key": "ecoa.reason_notice.request_window",
+    "row_id": "continuity-ecoa-general-reasons-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": "60",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1002.9",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1002&section=1002.9",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1002.9(a)(2)(ii). When the creditor elects the applicable disclosure option, the request window follows notification and the statement is due within 30 days of an eligible request. Business-credit and Farm Credit obligations remain separate. Snapshot only."
+  },
+  {
+    "key": "ecoa.notice.conditional_options",
+    "row_id": "continuity-ecoa-notice-options-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "condition": "approved application and inquiry contemplated",
+      "no_inquiry_days": "30",
+      "no_inquiry_start": "application",
+      "small_volume_max_applications": "150",
+      "small_volume_period": "preceding_calendar_year"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1002.9",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1002&section=1002.9",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1002.9(d)-(e). The small-volume oral notice option does not waive other applicable written duties. Treating an approved application as withdrawn requires the stated inquiry conditions. Snapshot only."
+  },
+  {
+    "key": "deadline.dl_04.row_4",
+    "row_id": "continuity-dl_04-row-4-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "clock": "3 business days",
+      "condition": "Applies when revised estimate is used for good-faith analysis; revised Closing Disclosure can be used subject to timing.",
+      "legal_event": "sufficient information establishing a permissible revision reason",
+      "native_id": "DL-04"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1026.19",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1026&section=1026.19",
+    "verified_snapshot_date": "2026-10-08",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1026.19(e)(4)(i)-(ii); DIV8/P[65], DIV8/P[66]. Applies when revised estimate is used for good-faith analysis; revised Closing Disclosure can be used subject to timing. Archive proves this snapshot date only."
+  },
+  {
+    "key": "deadline.dl_04_receipt.row_5",
+    "row_id": "continuity-dl_04_receipt-row-5-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "clock": "4 business days",
+      "condition": "Revised Loan Estimate cannot be provided on or after Closing Disclosure; receipt presumption is separate.",
+      "legal_event": "receipt before consummation",
+      "native_id": "DL-04 receipt"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1026.19",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1026&section=1026.19",
+    "verified_snapshot_date": "2026-10-08",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1026.19(e)(4)(ii); DIV8/P[66]. Revised Loan Estimate cannot be provided on or after Closing Disclosure; receipt presumption is separate. Archive proves this snapshot date only."
+  },
+  {
+    "key": "deadline.dl_05.row_6",
+    "row_id": "continuity-dl_05-row-6-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "clock": "3 business days",
+      "condition": "Exceptions and the business-day definition remain material.",
+      "legal_event": "consumer receipt before consummation",
+      "native_id": "DL-05"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1026.19",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1026&section=1026.19",
+    "verified_snapshot_date": "2026-10-08",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1026.19(f)(1)(ii)(A); DIV8/P[68]. Exceptions and the business-day definition remain material. Archive proves this snapshot date only."
+  },
+  {
+    "key": "deadline.dl_06.row_7",
+    "row_id": "continuity-dl_06-row-7-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "clock": "3 business days",
+      "condition": "Only listed inaccurate APR, product or added prepayment penalty changes restart the wait.",
+      "legal_event": "consumer receipt before consummation",
+      "native_id": "DL-06"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1026.19",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1026&section=1026.19",
+    "verified_snapshot_date": "2026-10-08",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1026.19(f)(2)(ii); DIV8/P[74], DIV8/P[75], DIV8/P[76], DIV8/P[77], DIV8/P[68]. Only listed inaccurate APR, product or added prepayment penalty changes restart the wait. Archive proves this snapshot date only."
+  },
+  {
+    "key": "deadline.dl_07a.row_8",
+    "row_id": "continuity-dl_07a-row-8-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "clock": "60 calendar days",
+      "condition": "Refund excess and deliver or mail correction; keep both acts distinct.",
+      "legal_event": "consummation",
+      "native_id": "DL-07a"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1026.19",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1026&section=1026.19",
+    "verified_snapshot_date": "2026-10-08",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1026.19(f)(2)(v); DIV8/P[80]. Refund excess and deliver or mail correction; keep both acts distinct. Archive proves this snapshot date only."
+  },
+  {
+    "key": "deadline.dl_07b.row_9",
+    "row_id": "continuity-dl_07b-row-9-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "clock": "30 days",
+      "condition": "Event must occur during 30 days after consummation and change amount actually paid.",
+      "legal_event": "receipt of sufficient information about qualifying event",
+      "native_id": "DL-07b"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1026.19",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1026&section=1026.19",
+    "verified_snapshot_date": "2026-10-08",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1026.19(f)(2)(iii); DIV8/P[78]. Event must occur during 30 days after consummation and change amount actually paid. Archive proves this snapshot date only."
+  },
+  {
+    "key": "deadline.dl_09.row_4",
+    "row_id": "continuity-dl_09-row-4-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "clock": "30 days",
+      "condition": "Only matters applicant can complete; notice of action or incompleteness is an alternative.",
+      "legal_event": "receipt of incomplete application",
+      "native_id": "DL-09"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1002.9",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1002&section=1002.9",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1002.9(c)(1); DIV8/P[19], DIV8/P[20], DIV8/P[21]. Only matters applicant can complete; notice of action or incompleteness is an alternative. Archive proves this snapshot date only."
+  },
+  {
+    "key": "deadline.dl_09a.row_5",
+    "row_id": "continuity-dl_09a-row-5-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "clock": "reasonable period",
+      "condition": "The regulation does not set one numeric period; a fixed number requires separate policy.",
+      "legal_event": "notice specifies missing information",
+      "native_id": "DL-09a"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1002.9",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1002&section=1002.9",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1002.9(c)(2); DIV8/P[22]. The regulation does not set one numeric period; a fixed number requires separate policy. Archive proves this snapshot date only."
+  },
+  {
+    "key": "deadline.dl_09a.row_6",
+    "row_id": "continuity-dl_09a-row-6-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "clock": "reasonable period",
+      "condition": "This is the alternate native trigger for the same duty; avoid double-counting.",
+      "legal_event": "notice specifies missing information",
+      "native_id": "DL-09a"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1002.9",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1002&section=1002.9",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1002.9(c)(2); DIV8/P[22]. This is the alternate native trigger for the same duty; avoid double-counting. Archive proves this snapshot date only."
+  },
+  {
+    "key": "deadline.dl_11.row_8",
+    "row_id": "continuity-dl_11-row-8-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "clock": "30 days",
+      "condition": "Applicant must request within 60 days of notification; oral and written confirmation duties differ.",
+      "legal_event": "request for reasons",
+      "native_id": "DL-11"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1002.9",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1002&section=1002.9",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1002.9(a)(2)(ii); DIV8/P[8]. Applicant must request within 60 days of notification; oral and written confirmation duties differ. Archive proves this snapshot date only."
+  },
+  {
+    "key": "deadline.dl_15.row_16",
+    "row_id": "continuity-dl_15-row-16-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "clock": "3 business days",
+      "condition": "The later-determination legal trigger is distinct from the native EV-03 fallback.",
+      "legal_event": "application receipt or later determination of HPML subject to appraisal rules",
+      "native_id": "DL-15"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1026.35",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1026&section=1026.35",
+    "verified_snapshot_date": "2026-10-08",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1026.35(c)(5)(i)-(ii); DIV8/P[102], DIV8/P[103]. The later-determination legal trigger is distinct from the native EV-03 fallback. Archive proves this snapshot date only."
+  },
+  {
+    "key": "deadline.dl_16.row_17",
+    "row_id": "continuity-dl_16-row-17-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "clock": "3 business days or 30 days",
+      "condition": "Subject to appraisal rule and exceptions; a Regulation B waiver does not itself waive this duty.",
+      "legal_event": "before consummation or after determination no consummation",
+      "native_id": "DL-16"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1026.35",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1026&section=1026.35",
+    "verified_snapshot_date": "2026-10-08",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1026.35(c)(6); DIV8/P[104], DIV8/P[105], DIV8/P[106], DIV8/P[107]. Subject to appraisal rule and exceptions; a Regulation B waiver does not itself waive this duty. Archive proves this snapshot date only."
+  },
+  {
+    "key": "deadline.dl_16_waiting.row_18",
+    "row_id": "continuity-dl_16_waiting-row-18-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "clock": "3 business days",
+      "condition": "Determine applicable legal definition of business day independently of native BD-G label.",
+      "legal_event": "before consummation",
+      "native_id": "DL-16 waiting"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1026.35",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1026&section=1026.35",
+    "verified_snapshot_date": "2026-10-08",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1026.35(c)(6)(ii)(A); DIV8/P[104], DIV8/P[105], DIV8/P[106]. Determine applicable legal definition of business day independently of native BD-G label. Archive proves this snapshot date only."
+  },
+  {
+    "key": "deadline.dl_16_not_closed.row_19",
+    "row_id": "continuity-dl_16_not_closed-row-19-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "clock": "30 days",
+      "condition": "Confirm native event is the actual determination event.",
+      "legal_event": "creditor determination no consummation",
+      "native_id": "DL-16 not closed"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1026.35",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1026&section=1026.35",
+    "verified_snapshot_date": "2026-10-08",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1026.35(c)(6)(ii)(B); DIV8/P[104], DIV8/P[105], DIV8/P[107]. Confirm native event is the actual determination event. Archive proves this snapshot date only."
+  },
+  {
+    "key": "deadline.dl_18.row_20",
+    "row_id": "continuity-dl_18-row-20-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "clock": "prompt",
+      "condition": "Source does not supply a fixed number; lender target is separate from legal promptness.",
+      "legal_event": "decision on application",
+      "native_id": "DL-18"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 617.7300",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=617&section=617.7300",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 617.7300; DIV8/P[1]. Source does not supply a fixed number; lender target is separate from legal promptness. Archive proves this snapshot date only."
+  },
+  {
+    "key": "deadline.dl_19.row_21",
+    "row_id": "continuity-dl_19-row-21-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "clock": "30 days",
+      "condition": "Source text describes notice of applicant request deadline; actual receipt evidence matters.",
+      "legal_event": "applicant receives lender notice",
+      "native_id": "DL-19"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 617.7300",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=617&section=617.7300",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 617.7300(c); DIV8/P[4]. Source text describes notice of applicant request deadline; actual receipt evidence matters. Archive proves this snapshot date only."
+  },
+  {
+    "key": "deadline.dl_20.row_22",
+    "row_id": "continuity-dl_20-row-22-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "clock": "15 days",
+      "condition": "Native trigger is scheduling, but due date is relative to the meeting; do not substitute days after scheduling.",
+      "legal_event": "before committee meeting",
+      "native_id": "DL-20"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 617.7310",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=617&section=617.7310",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 617.7310(a); DIV8/P[1]. Native trigger is scheduling, but due date is relative to the meeting; do not substitute days after scheduling. Archive proves this snapshot date only."
+  },
+  {
+    "key": "deadline.dl_21.row_23",
+    "row_id": "continuity-dl_21-row-23-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "clock": "30 days",
+      "condition": "Native scheduling trigger must not replace the actual meeting date; written notice must be prompt.",
+      "legal_event": "after the meeting",
+      "native_id": "DL-21"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 617.7310",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=617&section=617.7310",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 617.7310(e); DIV8/P[8]. Native scheduling trigger must not replace the actual meeting date; written notice must be prompt. Archive proves this snapshot date only."
+  },
+  {
+    "key": "deadline.dl_22.row_24",
+    "row_id": "continuity-dl_22-row-24-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "clock": "30 days",
+      "condition": "Three approved independent evaluators; other appraisal standards apply.",
+      "legal_event": "request for independent collateral evaluation",
+      "native_id": "DL-22"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 617.7310",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=617&section=617.7310",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 617.7310(d)(1); DIV8/P[5]. Three approved independent evaluators; other appraisal standards apply. Archive proves this snapshot date only."
+  },
+  {
+    "key": "deadline.dl_23.row_25",
+    "row_id": "continuity-dl_23-row-25-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "clock": "30 days",
+      "condition": "Written contract for services; completion within reasonable time.",
+      "legal_event": "receipt of approved evaluator names",
+      "native_id": "DL-23"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 617.7310",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=617&section=617.7310",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 617.7310(d)(2); DIV8/P[6]. Written contract for services; completion within reasonable time. Archive proves this snapshot date only."
+  },
+  {
+    "key": "deadline.dl_31.row_26",
+    "row_id": "continuity-dl_31-row-26-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "clock": "30 calendar days",
+      "condition": "Native final-action trigger must use the end of its quarter, not 30 days from action.",
+      "legal_event": "end of calendar quarter of final action",
+      "native_id": "DL-31"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1003.4",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1003&section=1003.4",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1003.4(f); DIV8/P[84]. Native final-action trigger must use the end of its quarter, not 30 days from action. Archive proves this snapshot date only."
+  },
+  {
+    "key": "mla.mapr.maximum",
+    "row_id": "continuity-mla-mapr-snapshot",
+    "effective_start": "2016-10-03",
+    "effective_end": "ongoing",
+    "value": "36",
+    "authority_class": "regulatory_continuity",
+    "citation": "32 CFR 232.4",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-32.xml?part=232&section=232.4",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "Continuity from the general compliance date; the pinned snapshot verifies the rule on its snapshot date.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 32 CFR 232.4(b). Apply only to covered credit and a covered borrower. MAPR includes the prescribed charges; it is not simply APR. For open-end credit test each applicable billing cycle. The pinned snapshot verifies the rule on its snapshot date."
+  },
+  {
+    "key": "mla.covered_borrower.safe_harbor_timing",
+    "row_id": "continuity-mla-safe-harbor-snapshot",
+    "effective_start": "2016-10-03",
+    "effective_end": "ongoing",
+    "value": {
+      "before_initiation_or_application_days": "30",
+      "evidence": "per-consumer method and retained record",
+      "firm_offer_response_days": "60",
+      "firm_offer_rule": "covered status used in developing or processing the offer"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "32 CFR 232.5",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-32.xml?part=232&section=232.5",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "Continuity from the general compliance date; the pinned snapshot verifies the rule on its snapshot date.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 32 CFR 232.5(b)(3)(i)-(iii). The 30-day period is tied to initiation or application, not a generic expiration date. Offer checks have their own conditions. The pinned snapshot verifies the rule on its snapshot date."
+  },
+  {
+    "key": "vmi.dwelling.maximum_units",
+    "row_id": "continuity-vmi-dwelling-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": "4",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1002.13",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1002&section=1002.13",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1002.13(b)(2) defines dwelling as a residential structure with one to four units. Other collection conditions and the monitoring firewall are separate. Snapshot only."
+  },
+  {
+    "key": "esign.prior_consent.exception",
+    "row_id": "continuity-esign-prior-consent-snapshot",
+    "effective_start": "2025-01-06",
+    "effective_end": "ongoing",
+    "value": {
+      "before": "2000-10-01",
+      "condition": "prior consent to electronic records as permitted by applicable law",
+      "operator": "lt"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "15 U.S.C. 7001",
+    "source_url": "https://www.govinfo.gov/content/pkg/USCODE-2024-title15/html/USCODE-2024-title15-chap96-subchapI-sec7001.htm",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 15 USC 7001(c)(5) and effective-date note. The captured 2024 code states current through 2025-01-06. The date alone does not establish valid consent or withdrawal."
+  },
+  {
+    "key": "fcra.information_request.timing",
+    "row_id": "continuity-fcra-information-timing-snapshot",
+    "effective_start": "2025-01-06",
+    "effective_end": "ongoing",
+    "value": {
+      "affiliate_disclosure_days": "30",
+      "affiliate_disclosure_start": "request_receipt",
+      "affiliate_request_days": "60",
+      "affiliate_start": "notice_transmission",
+      "third_party_disclosure": "reasonable_period",
+      "third_party_request_days": "60",
+      "third_party_start": "consumer_learns_of_action"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "15 U.S.C. 1681m",
+    "source_url": "https://www.govinfo.gov/content/pkg/USCODE-2024-title15/html/USCODE-2024-title15-chap41-subchapIII-sec1681m.htm",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 15 USC 1681m(b)(1) and (b)(2)(A)(ii). Third-party and affiliate routes use different events. The captured 2024 code states current through 2025-01-06."
+  },
+  {
+    "key": "fcra.risk_pricing.notice_timing",
+    "row_id": "continuity-fcra-risk-notice-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "closed_end_latest": "before_consummation",
+      "earliest": "approval_communicated",
+      "open_end_latest": "before_first_transaction",
+      "separate_cases": "account_review_and_contemporaneous_purchase"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1022.73",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=1022&section=1022.73",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1022.73(c)(1) and (3). Same-day events require order evidence. Account review and contemporaneous purchase have distinct provisions. Snapshot only."
+  },
+  {
+    "key": "fcra.multiple_consumers.notice",
+    "row_id": "continuity-fcra-multiple-consumers-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "risk_notice_with_score": "separate_notice_each_consumer",
+      "risk_notice_without_score_same_address": "joint_notice_permitted",
+      "score_content": "recipient_score_only",
+      "score_exception_notice": "separate_notice_each_consumer"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1022.75",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=1022&section=1022.75",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1022.75(c)(1)-(2). The shared-address exception applies only to the specified no-score risk notice. The credit-score exception notices remain separate. Snapshot only."
+  },
+  {
+    "key": "respa.counseling_list.maximum_age",
+    "row_id": "continuity-respa-counseling-list-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": "30",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1024.20",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=1024&section=1024.20",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1024.20(a)(1). The list must come from a permitted source no earlier than 30 days before it is provided. Coverage and the three-business-day delivery duty are separate. Snapshot only."
+  },
+  {
+    "key": "respa.initial_escrow_statement.timing",
+    "row_id": "continuity-respa-initial-escrow-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "days": "45",
+      "later_account_trigger": "account_establishment",
+      "loan_condition_account_trigger": "settlement",
+      "unit": "calendar_day"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1024.17",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=1024&section=1024.17",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1024.17(g)(1)-(2). The triggering event differs for accounts established after settlement that are not a loan condition. Snapshot only."
+  },
+  {
+    "key": "respa.lender.annual_volume",
+    "row_id": "continuity-respa-lender-volume-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": "1000000",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1024.2",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=1024&section=1024.2",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1024.2 federally related mortgage loan definition. This is one federal-connection alternative and also requires the specified creditor status. Snapshot only."
+  },
+  {
+    "key": "respa.temporary_and_vacant.coverage",
+    "row_id": "continuity-respa-temporary-vacant-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "construction_operator": "ge",
+      "construction_term_years": "2",
+      "other_conditions": "property, loan purpose, builder, lien and construction facts",
+      "vacant_land_operator": "le",
+      "vacant_land_years": "2"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1024.5",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=1024&section=1024.5",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1024.5(b)(3)-(4). Each two-year figure has different scope and direction; other stated alternatives remain separate. Snapshot only."
+  },
+  {
+    "key": "respa.referral_records.retention",
+    "row_id": "continuity-respa-referral-retention-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": "5",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1024.14",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=1024&section=1024.14",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1024.14(h); compare 1024.15(d). The record requirement covers the specified documents from execution; it is not a universal retention rule. Snapshot only."
+  },
+  {
+    "key": "respa.escrow.calculation_fractions",
+    "row_id": "continuity-respa-escrow-fractions-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "lower_limit": "apply any lesser state or mortgage-document limit",
+      "maximum_cushion_denominator": "6",
+      "monthly_annual_payment_denominator": "12"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1024.17",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=1024&section=1024.17",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1024.17(c)(1)(ii), (c)(5) and (d)(2)(ii). Nonmonthly terms and native rounding need separate review; future servicing is outside this suite. Snapshot only."
+  },
+  {
+    "key": "elig.processing_marketing.ownership",
+    "row_id": "continuity-elig-processing-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "conditions": "eligible owners, regular production and management representation as applicable",
+      "majority_operator": "gt",
+      "majority_percent": "50",
+      "minority_min_percent": "25",
+      "minority_operator": "ge",
+      "minority_throughput_percent": "20",
+      "throughput_operator": "ge"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 613.3010",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=613&section=613.3010",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 613.3010(a)(2)-(4). The direct-extension alternatives in (a)(5) use distinct denominators. Ownership alone does not establish eligibility. Snapshot only."
+  },
+  {
+    "key": "elig.processing_marketing.direct_extension",
+    "row_id": "continuity-elig-extension-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "borrower_output_percent": "50",
+      "conditions": "direct extension, created primarily for eligible borrower throughput, support and functional integration",
+      "entity_throughput_percent": "20",
+      "operator": "ge"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 613.3010",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=613&section=613.3010",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 613.3010(a)(5), including (iv)(A)-(B). The alternatives use different denominators and require the other listed conditions. Snapshot only."
+  },
+  {
+    "key": "cev.fca.appraisal_thresholds",
+    "row_id": "continuity-cev-appraisal-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "business_loan_max_usd": "1000000",
+      "business_loan_operator": "le",
+      "certified_above_usd": "1000000",
+      "licensed_above_usd": "250000",
+      "operator_for_appraiser_requirement": "gt"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 614.4260",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=614&section=614.4260",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 614.4260(b)(1)-(2) and (c)(1)-(2). The business-loan exception requires its own repayment conditions. Other exemptions and stricter HPML appraisal duties remain separate. Snapshot only."
+  },
+  {
+    "key": "cev.fca.income_capacity_threshold",
+    "row_id": "continuity-cev-income-capacity-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": "250000",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 614.4265",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=614&section=614.4265",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 614.4265(c). Above this transaction value, the prescribed income and debt-servicing capacity evaluation also requires the collateral and repayment conditions in that paragraph. This is distinct from the appraisal threshold. Snapshot only."
+  },
+  {
+    "key": "brr.secondary_market.designation_period",
+    "row_id": "continuity-brr-secondary-market-designation-snapshot",
+    "effective_start": "2026-12-10",
+    "effective_end": "ongoing",
+    "value": "180",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 617.7015",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-10/title-12.xml?part=617&section=617.7015",
+    "verified_snapshot_date": "2026-12-12",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 617.7015(b)(1)-(2). The period begins on the designation date. Designation at loan making, an actual sale and the application of rights are separate facts. Snapshot only."
+  },
+  {
+    "key": "brr.independent_evaluators.minimum_count",
+    "row_id": "continuity-brr-evaluator-count-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": "3",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 617.7310",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=617&section=617.7310",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 617.7310(d)(1). The committee provides a list of three approved independent evaluators within 30 days of the request. Selection and engagement are separate acts. Snapshot only."
+  },
+  {
+    "key": "terr.chartered_territory.conditions",
+    "row_id": "continuity-terr-conditions-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "fdic_purchase": "separate notice and subsequent financing conditions",
+      "headquarters_and_operations_inside_partial_outside": "notice_to_all_similar_credit_institutions",
+      "headquarters_outside_partial_inside": "concurrence_of_similar_credit_institutions",
+      "wholly_outside": "policy authorization, no significant shift, concurrence, designation and monitoring"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 614.4070",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=614&section=614.4070",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 614.4070(a)-(d). Headquarters, all financed locations and relevant institutions are separate facts. An empty search does not establish a complete set or prove notice sequence. Snapshot only."
+  },
+  {
+    "key": "ecoa.business_notice.revenue_boundary",
+    "row_id": "continuity-ecoa-business-revenue-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": "1000000",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1002.9",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1002&section=1002.9",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1002.9(a)(3)(i)-(ii). Use gross revenues in the preceding fiscal year. Trade credit, factoring and similar credit have separate treatment. Farm Credit borrower-rights duties are separate. Snapshot only."
+  },
+  {
+    "key": "ecoa.business_notice.reasons_request_days",
+    "row_id": "continuity-ecoa-business-reasons-request-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": "60",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1002.9",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1002&section=1002.9",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1002.9(a)(3)(ii)(B). The written request is within 60 days of creditor notification in the specified business-credit branch. Other Reg B and Farm Credit rights are separate. Snapshot only."
+  },
+  {
+    "key": "hmda.excluded.small_amount",
+    "row_id": "continuity-hmda-small-amount-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": "500",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1003.3",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1003&section=1003.3",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1003.3(c)(7). Exclusion applies when the total dollar amount is less than 500 dollars; equality does not meet this exclusion. Snapshot only."
+  },
+  {
+    "key": "hmda.institution.origination_thresholds",
+    "row_id": "continuity-hmda-institution-volume-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "closed_end_count": "25",
+      "open_end_count": "200",
+      "operator": "ge",
+      "period": "each_of_two_preceding_calendar_years"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1003.2",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1003&section=1003.2",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1003.2(g)(1)(v) and (g)(2)(ii). Count only loans and lines within the cited rules; institution coverage has other criteria. The LOS reporter flags are not independent proof of the raw counts. Snapshot only."
+  },
+  {
+    "key": "hmda.transaction.origination_exclusions",
+    "row_id": "continuity-hmda-transaction-volume-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "closed_end_count": "25",
+      "exclusion_operator": "lt_in_either_year",
+      "open_end_count": "200",
+      "period": "two_preceding_calendar_years"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1003.3",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1003&section=1003.3",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1003.3(c)(11)-(12). These transaction exclusions are distinct from the financial institution definition in 1003.2(g). Optional reporting is subject to the specified conditions. Snapshot only."
+  },
+  {
+    "key": "hmda.partial_exemption.origination_threshold",
+    "row_id": "continuity-hmda-partial-exemption-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": "500",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1003.3",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1003&section=1003.3",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1003.3(d)(2)-(3) and (6). The applicable insured depository or credit union must have fewer than 500 covered originations in each of the two preceding years. Account for product class, excluded loans and CRA conditions. Snapshot only."
+  },
+  {
+    "key": "hmda.business_purpose.nonexcluded_purposes",
+    "row_id": "continuity-hmda-business-purpose-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "cash_out_refinancing": "only when it meets the refinancing definition",
+      "purposes": [
+        "home_improvement",
+        "home_purchase",
+        "refinancing"
+      ],
+      "refinancing": "new dwelling-secured debt satisfies and replaces existing dwelling-secured debt of the same borrower"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1003.3",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1003&section=1003.3",
+    "verified_snapshot_date": "2026-10-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1003.3(c)(10) and 1003.2(p). These purposes avoid that specific business-purpose exclusion; other exclusions and institution coverage still apply. Snapshot only."
+  },
+  {
+    "key": "trid.estimated_charges.aggregate_tolerance",
+    "row_id": "continuity-trid-aggregate-tolerance-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": "10",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1026.19",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1026&section=1026.19",
+    "verified_snapshot_date": "2026-10-08",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1026.19(e)(3)(ii). The test concerns the aggregate of the specified third-party services and recording fees; it is not a tolerance for all charges. Apply the conditions and permitted revisions separately. Snapshot only."
+  },
+  {
+    "key": "trid.revision.aggregate_changed_circumstance",
+    "row_id": "continuity-trid-revision-aggregate-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": "10",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1026.19",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1026&section=1026.19",
+    "verified_snapshot_date": "2026-10-08",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1026.19(e)(3)(iv)(A). Apply to the specified aggregate charges and an established changed circumstance. The permissible revision timing and other conditions are separate. Snapshot only."
+  },
+  {
+    "key": "trid.revision.construction_delay",
+    "row_id": "continuity-trid-construction-revision-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": {
+      "expected_settlement_after_original_days": "60",
+      "expected_settlement_operator": "gt",
+      "reservation_required": "clear and conspicuous statement in original disclosures",
+      "revision_before_consummation_days": "60"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1026.19",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1026&section=1026.19",
+    "verified_snapshot_date": "2026-10-08",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1026.19(e)(3)(iv)(F). The initial reasonable expectation and original reservation are distinct requirements. Other permissible revision reasons remain separate. Snapshot only."
+  },
+  {
+    "key": "mla.active_duty.order_period",
+    "row_id": "continuity-mla-order-period-snapshot",
+    "effective_start": "2016-10-03",
+    "effective_end": "ongoing",
+    "value": "30",
+    "authority_class": "regulatory_continuity",
+    "citation": "32 CFR 232.3",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-32.xml?part=232&section=232.3",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "Continuity from the general compliance date; the pinned snapshot verifies the rule on its snapshot date.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 32 CFR 232.3(g)(1)(i). The order must not specify a period of 30 days or fewer. An absent or ambiguous order and other covered-borrower conditions require review. The pinned snapshot verifies the rule on its snapshot date."
+  },
+  {
+    "key": "mla.consumer_credit.installments",
+    "row_id": "continuity-mla-installments-snapshot",
+    "effective_start": "2016-10-03",
+    "effective_end": "ongoing",
+    "value": {
+      "additional_scope": "personal, family or household purposes and natural person",
+      "alternative": "finance_charge",
+      "installments": "4",
+      "installments_operator": "gt"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "32 CFR 232.3",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-32.xml?part=232&section=232.3",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "Continuity from the general compliance date; the pinned snapshot verifies the rule on its snapshot date.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 32 CFR 232.3(f)(1). More than four installments under a written agreement is an alternative to a finance charge. Four or fewer installments alone cannot exclude credit with a finance charge. Other exclusions remain separate. The pinned snapshot verifies the rule on its snapshot date."
+  },
+  {
+    "key": "mla.compliance_dates",
+    "row_id": "continuity-mla-compliance-dates-snapshot",
+    "effective_start": "2016-10-03",
+    "effective_end": "ongoing",
+    "value": {
+      "credit_card_exemption_until": "2017-10-03",
+      "event": "consummated_or_account_established",
+      "extension_authority": "separate order may extend the exemption within the rule's limit",
+      "general_date": "2016-10-03"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "32 CFR 232.13",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-10/title-32.xml?part=232&section=232.13",
+    "verified_snapshot_date": "2026-12-12",
+    "extrapolation_method": "Continuity from the general compliance date; the pinned snapshot verifies the rule on its snapshot date.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 32 CFR 232.13(a)-(c). General compliance and the limited credit-card exemption are separate; verify any applicable order. The pinned snapshot verifies the rule on its snapshot date."
+  },
+  {
+    "key": "fcra.proxy.recalculation_timing",
+    "row_id": "continuity-fcra-proxy-timing-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "extension": "separate conditions for insufficient new-consumer data",
+      "external_cutoff_first_use_years": "1",
+      "recalculation_years": "2"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1022.72",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=1022&section=1022.72",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1022.72(b)(1)(iii)(C). The external-data period is measured from beginning use; insufficient-data exceptions and subsequent recalculation conditions must be checked. Snapshot only."
+  },
+  {
+    "key": "fcra.tiered_pricing.thresholds",
+    "row_id": "continuity-fcra-tiers-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "minimum_top_tiers_for_five_or_more": "2",
+      "one_top_tier_maximum_tiers": "4",
+      "top_group_max_percent": "40",
+      "top_group_min_percent": "30"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1022.72",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=1022&section=1022.72",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1022.72(b)(2)(ii)-(iii). The native protective rounding interpretation is separate from the cited numeric text. Method and tier facts are required. Snapshot only."
+  },
+  {
+    "key": "fcra.credit_score.maximum_key_factors",
+    "row_id": "continuity-fcra-score-factors-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "maximum_with_enquiries": "5",
+      "ordinary_maximum": "4"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1022.73",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=1022&section=1022.73",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 1022.73(a)(1)(ix)(D). The maximum is five when enquiries are one of the key factors; it is otherwise four. Snapshot only."
+  },
+  {
+    "key": "llim.related_borrower.attribution",
+    "row_id": "continuity-llim-attribution-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": {
+      "operator": "ge",
+      "receipts_condition": "obligation to supply receipts and debt service depends on continuing income",
+      "receipts_percent": "50",
+      "stock_percent": "50",
+      "voting_condition": "one of the stated control conditions",
+      "voting_percent": "25"
+    },
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 614.4359",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=614&section=614.4359",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 614.4359(a)(2)-(3). A share alone does not establish every attribution path. The 50 percent receipts test also requires the specified repayment dependency. Snapshot only."
+  },
+  {
+    "key": "elig.rural_area.population",
+    "row_id": "continuity-elig-rural-population-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": "2500",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 613.3030",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=613&section=613.3030",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 613.3030(a)(3). Rural area means open country and may include a town or village with not more than 2500 persons. Other rural-home eligibility conditions remain separate. Snapshot only."
+  },
+  {
+    "key": "elig.rural_home.direct_lender_portfolio_cap",
+    "row_id": "continuity-elig-rural-home-portfolio-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": "15",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 613.3030",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=613&section=613.3030",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 613.3030(d)(2). Compare direct lender association rural home loans with its total outstanding loans at preceding fiscal year end, subject to prior funding-bank approval. Other bank and combined-association limits are distinct. Snapshot only."
+  },
+  {
+    "key": "elig.farm_related_service.income_share",
+    "row_id": "continuity-elig-service-income-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": "50",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 613.3020",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=613&section=613.3020",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. 12 CFR 613.3020(b)(1)-(2). More than 50 percent and 50 percent or less have different activity scopes; apply the consistent gross or net sales measure and other eligibility conditions. Snapshot only."
+  },
+  {
+    "key": "atr.qm.portfolio.maximum_term_months",
+    "row_id": "continuity-atr-qm-term-reader-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": "360",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1026.43",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=1026&section=1026.43",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. The thirty-year limit is represented as 360 months for the native term field. The cited cross-reference and other QM conditions remain separate."
+  },
+  {
+    "key": "atr.qm.small_creditor.transfer_count",
+    "row_id": "continuity-atr-qm-transfer-reader-snapshot",
+    "effective_start": "2026-10-07",
+    "effective_end": "ongoing",
+    "value": "2000",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1026.35",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-10-07/title-12.xml?part=1026&section=1026.35",
+    "verified_snapshot_date": "2026-10-08",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. Covered first-lien transfers and acquisition commitments require the specified affiliate and preceding-year tests, including the qualifying pre-April alternative."
+  },
+  {
+    "key": "atr.qm.small_creditor.higher_priced_spread",
+    "row_id": "continuity-atr-qm-spread-reader-snapshot",
+    "effective_start": "2026-12-07",
+    "effective_end": "ongoing",
+    "value": "3.5",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 1026.43",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-12.xml?part=1026&section=1026.43",
+    "verified_snapshot_date": "2026-12-09",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. The listed small-creditor and balloon QM or subordinate-lien cases compare APR to comparable APOR as of rate set; ordinary first-lien scope is separate."
+  },
+  {
+    "key": "llim.transition.pre_effective_commitment",
+    "row_id": "continuity-llim-transition-reader-snapshot",
+    "effective_start": "2026-12-10",
+    "effective_end": "ongoing",
+    "value": "2012-07-01",
+    "authority_class": "regulatory_continuity",
+    "citation": "12 CFR 614.4361",
+    "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-10/title-12.xml?part=614&section=614.4361",
+    "verified_snapshot_date": "2026-12-12",
+    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline demonstration continuity decision. Existing loans and qualifying pre-effective commitments have separate conditions; final rule effective date is recorded in fr-77-39387. Funding cannot exceed a lawful commitment and section 614.4360 governs applicable above-limit advances."
+  },
+  {
+    "key": "policy.native.chartered_territory",
+    "row_id": "overlay-policy.native.chartered_territory",
+    "effective_start": "2025-01-01",
+    "effective_end": "ongoing",
+    "value": [
+      {
+        "county_fips": "19151",
+        "county_name": "Pocahontas County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19091",
+        "county_name": "Humboldt County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19197",
+        "county_name": "Wright County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19069",
+        "county_name": "Franklin County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19023",
+        "county_name": "Butler County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19025",
+        "county_name": "Calhoun County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19187",
+        "county_name": "Webster County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19079",
+        "county_name": "Hamilton County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19083",
+        "county_name": "Hardin County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19075",
+        "county_name": "Grundy County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19073",
+        "county_name": "Greene County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19015",
+        "county_name": "Boone County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19169",
+        "county_name": "Story County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19127",
+        "county_name": "Marshall County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19171",
+        "county_name": "Tama County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19077",
+        "county_name": "Guthrie County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19049",
+        "county_name": "Dallas County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19153",
+        "county_name": "Polk County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19099",
+        "county_name": "Jasper County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19157",
+        "county_name": "Poweshiek County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19001",
+        "county_name": "Adair County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19121",
+        "county_name": "Madison County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19181",
+        "county_name": "Warren County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19125",
+        "county_name": "Marion County",
+        "state_fips": "19"
+      },
+      {
+        "county_fips": "19123",
+        "county_name": "Mahaska County",
+        "state_fips": "19"
+      }
+    ],
+    "authority_class": "institutional_policy",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/chapter-VI",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "The offline decision extends the exact pinned native snapshot. It does not prove a historical act. Synthetic county set observed at the pinned revision."
+  },
+  {
+    "key": "policy.native.role_catalog",
+    "row_id": "overlay-policy.native.role_catalog",
+    "effective_start": "2026-01-01",
+    "effective_end": "ongoing",
+    "value": [
+      {
+        "description": "Owns the relationship with the customer and the loan file.",
+        "label": "Loan Officer",
+        "read_only": "N",
+        "role": "loan_officer",
+        "sort_order": "1"
+      },
+      {
+        "description": "Enters the data, makes the documents and calls the customer for missing items.",
+        "label": "Customer Service Representative",
+        "read_only": "N",
+        "role": "customer_service_rep",
+        "sort_order": "2"
+      },
+      {
+        "description": "Analyses the credit and writes the credit narrative.",
+        "label": "Credit Analyst",
+        "read_only": "N",
+        "role": "underwriter",
+        "sort_order": "3"
+      },
+      {
+        "description": "Values the property.",
+        "label": "Appraiser",
+        "read_only": "N",
+        "role": "appraiser",
+        "sort_order": "4"
+      },
+      {
+        "description": "Monitors compliance for the lender.",
+        "label": "Compliance Specialist",
+        "read_only": "N",
+        "role": "compliance",
+        "sort_order": "5"
+      },
+      {
+        "description": "Audits the work. This role reads and does not change data.",
+        "label": "Examiner",
+        "read_only": "Y",
+        "role": "examiner",
+        "sort_order": "6"
+      },
+      {
+        "description": "Decides credit requests within a delegated authority.",
+        "label": "Approver",
+        "read_only": "N",
+        "role": "approver",
+        "sort_order": "7"
+      },
+      {
+        "description": "Prepares and records the loan closing.",
+        "label": "Closer",
+        "read_only": "N",
+        "role": "closer",
+        "sort_order": "8"
+      },
+      {
+        "description": "Authorizes a disbursement.",
+        "label": "Funding Authorizer",
+        "read_only": "N",
+        "role": "funding_authorizer",
+        "sort_order": "9"
+      },
+      {
+        "description": "Releases an authorized disbursement.",
+        "label": "Funding Releaser",
+        "read_only": "N",
+        "role": "funding_releaser",
+        "sort_order": "10"
+      },
+      {
+        "description": "Manages the parameters and the settings of the demonstration.",
+        "label": "Administrator",
+        "read_only": "N",
+        "role": "administrator",
+        "sort_order": "11"
+      }
+    ],
+    "authority_class": "institutional_policy",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/chapter-VI",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "The offline decision extends the exact pinned native snapshot. It does not prove a historical act. Native role catalog at the pinned revision, not an operation grant."
+  },
+  {
+    "key": "policy.native.role_wide_delegations",
+    "row_id": "overlay-policy.native.role_wide_delegations",
+    "effective_start": "2026-01-01",
+    "effective_end": "ongoing",
+    "value": [
+      {
+        "actor_scope": "role_wide",
+        "can_approve_exceptions": "false",
+        "delegation_id": "DEL-LO",
+        "max_exposure": "250000.00",
+        "native_effective_from": "2026-01-01",
+        "native_effective_to": "",
+        "role": "loan_officer",
+        "weakest_risk_rating": "6"
+      },
+      {
+        "actor_scope": "role_wide",
+        "can_approve_exceptions": "false",
+        "delegation_id": "DEL-UW",
+        "max_exposure": "1000000.00",
+        "native_effective_from": "2026-01-01",
+        "native_effective_to": "",
+        "role": "underwriter",
+        "weakest_risk_rating": "8"
+      }
+    ],
+    "authority_class": "institutional_policy",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/chapter-VI",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "The offline decision extends the exact pinned native snapshot. It does not prove a historical act. Two fictional role-wide tiers observed at the pinned LOS revision."
+  },
+  {
+    "key": "policy.native.retention_class_anchors",
+    "row_id": "overlay-policy.native.retention_class_anchors",
+    "effective_start": "2026-01-01",
+    "effective_end": "ongoing",
+    "value": [
+      {
+        "native_runs_from": "final_disposition",
+        "period_parameter": "retention_policy_years_after_payoff",
+        "record_type": "credit_review_file",
+        "runtime_anchor": "committee_decision_made"
+      },
+      {
+        "native_runs_from": "payoff",
+        "period_parameter": "retention_policy_years_after_payoff",
+        "record_type": "appraisal_exemption",
+        "runtime_anchor": "loan_ownership_ended"
+      },
+      {
+        "native_runs_from": "payoff",
+        "period_parameter": "retention_policy_years_after_payoff",
+        "record_type": "origination_snapshot",
+        "runtime_anchor": "loan_ownership_ended"
+      }
+    ],
+    "authority_class": "institutional_policy",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/chapter-VI",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "The offline decision extends the exact pinned native snapshot. It does not prove a historical act. Three P-marked classes observed at the pinned LOS revision."
+  },
+  {
+    "key": "policy.native.office_closures",
+    "row_id": "overlay-policy.native.office_closures",
+    "effective_start": "2026-01-01",
+    "effective_end": "ongoing",
+    "value": [],
+    "authority_class": "institutional_policy",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/chapter-VI",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "The offline decision extends the exact pinned native snapshot. It does not prove a historical act. The pinned office closure file contains its header and no rows."
+  },
+  {
+    "key": "reference.atr.native_dti_agreement_tolerance_points",
+    "row_id": "overlay-reference.atr.native_dti_agreement_tolerance_points",
+    "effective_start": "2026-01-01",
+    "effective_end": "ongoing",
+    "value": "0.05",
+    "authority_class": "audit_standard",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://pcaobus.org/oversight/standards/auditing-standards/details/AS2105",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "The offline decision extends the exact pinned native snapshot. It does not prove a historical act. Native pack snapshot; not an underwriting threshold."
+  },
+  {
+    "key": "reference.atr.native_residual_agreement_tolerance_dollars",
+    "row_id": "overlay-reference.atr.native_residual_agreement_tolerance_dollars",
+    "effective_start": "2026-01-01",
+    "effective_end": "ongoing",
+    "value": "0.50",
+    "authority_class": "audit_standard",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://pcaobus.org/oversight/standards/auditing-standards/details/AS2105",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "The offline decision extends the exact pinned native snapshot. It does not prove a historical act. Native pack snapshot; not an underwriting threshold."
+  },
+  {
+    "key": "reference.audit.native_expected_agents",
+    "row_id": "overlay-reference.audit.native_expected_agents",
+    "effective_start": "2026-01-01",
+    "effective_end": "ongoing",
+    "value": [
+      {
+        "field": "expected_agents.0",
+        "value": "hmda"
+      },
+      {
+        "field": "expected_agents.1",
+        "value": "ecoa"
+      },
+      {
+        "field": "expected_agents.2",
+        "value": "hvcre"
+      },
+      {
+        "field": "expected_agents.3",
+        "value": "hpml"
+      },
+      {
+        "field": "expected_agents.4",
+        "value": "trid"
+      },
+      {
+        "field": "expected_agents.5",
+        "value": "fzd"
+      },
+      {
+        "field": "expected_agents.6",
+        "value": "ybs"
+      },
+      {
+        "field": "expected_agents.7",
+        "value": "vmi"
+      },
+      {
+        "field": "expected_agents.8",
+        "value": "atr"
+      },
+      {
+        "field": "expected_agents.9",
+        "value": "respa"
+      },
+      {
+        "field": "expected_agents.10",
+        "value": "mla"
+      },
+      {
+        "field": "expected_agents.11",
+        "value": "fcra"
+      },
+      {
+        "field": "expected_agents.12",
+        "value": "esign"
+      },
+      {
+        "field": "expected_agents.13",
+        "value": "brr"
+      },
+      {
+        "field": "expected_agents.14",
+        "value": "elig"
+      },
+      {
+        "field": "expected_agents.15",
+        "value": "terr"
+      },
+      {
+        "field": "expected_agents.16",
+        "value": "cev"
+      },
+      {
+        "field": "expected_agents.17",
+        "value": "llim"
+      }
+    ],
+    "authority_class": "institutional_policy",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/chapter-VI",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "The offline decision extends the exact pinned native snapshot. It does not prove a historical act. Draft native pack snapshot at the pinned revision."
+  },
+  {
+    "key": "reference.audit.native_lender_kind",
+    "row_id": "overlay-reference.audit.native_lender_kind",
+    "effective_start": "2026-01-01",
+    "effective_end": "ongoing",
+    "value": [
+      {
+        "field": "related_facts.lender_kind.brr_case.lender_kind.bank_for_cooperatives.0",
+        "value": "bank_for_cooperatives"
+      },
+      {
+        "field": "related_facts.lender_kind.brr_case.lender_kind.not_qualified_lender.0",
+        "value": "not_a_system_lender"
+      },
+      {
+        "field": "related_facts.lender_kind.brr_case.lender_kind.other_financing_institution.0",
+        "value": "other_financing_institution"
+      },
+      {
+        "field": "related_facts.lender_kind.brr_case.lender_kind.system_institution.0",
+        "value": "association"
+      },
+      {
+        "field": "related_facts.lender_kind.brr_case.lender_kind.system_institution.1",
+        "value": "farm_credit_bank"
+      },
+      {
+        "field": "related_facts.lender_kind.brr_case.lender_kind.system_institution.2",
+        "value": "agricultural_credit_bank"
+      },
+      {
+        "field": "related_facts.lender_kind.cev_case.lender_is_system_institution.false.0",
+        "value": "not_a_system_lender"
+      },
+      {
+        "field": "related_facts.lender_kind.cev_case.lender_is_system_institution.true.0",
+        "value": "association"
+      },
+      {
+        "field": "related_facts.lender_kind.cev_case.lender_is_system_institution.true.1",
+        "value": "farm_credit_bank"
+      },
+      {
+        "field": "related_facts.lender_kind.cev_case.lender_is_system_institution.true.2",
+        "value": "agricultural_credit_bank"
+      },
+      {
+        "field": "related_facts.lender_kind.cev_case.lender_is_system_institution.true.3",
+        "value": "bank_for_cooperatives"
+      },
+      {
+        "field": "related_facts.lender_kind.cev_case.lender_is_system_institution.true.4",
+        "value": "other_financing_institution"
+      },
+      {
+        "field": "related_facts.lender_kind.elig_case.lender_kind.agricultural_credit_bank.0",
+        "value": "agricultural_credit_bank"
+      },
+      {
+        "field": "related_facts.lender_kind.elig_case.lender_kind.association.0",
+        "value": "association"
+      },
+      {
+        "field": "related_facts.lender_kind.elig_case.lender_kind.bank_for_cooperatives.0",
+        "value": "bank_for_cooperatives"
+      },
+      {
+        "field": "related_facts.lender_kind.elig_case.lender_kind.farm_credit_bank.0",
+        "value": "farm_credit_bank"
+      },
+      {
+        "field": "related_facts.lender_kind.elig_case.lender_kind.not_farm_credit.0",
+        "value": "not_a_system_lender"
+      },
+      {
+        "field": "related_facts.lender_kind.elig_case.lender_kind.other_financing_institution.0",
+        "value": "other_financing_institution"
+      },
+      {
+        "field": "related_facts.lender_kind.llim_case.lender_kind.agricultural_credit_bank.0",
+        "value": "agricultural_credit_bank"
+      },
+      {
+        "field": "related_facts.lender_kind.llim_case.lender_kind.bank_for_cooperatives.0",
+        "value": "bank_for_cooperatives"
+      },
+      {
+        "field": "related_facts.lender_kind.llim_case.lender_kind.direct_lender_association.0",
+        "value": "association"
+      },
+      {
+        "field": "related_facts.lender_kind.llim_case.lender_kind.farm_credit_bank.0",
+        "value": "farm_credit_bank"
+      },
+      {
+        "field": "related_facts.lender_kind.llim_case.lender_kind.other.0",
+        "value": "other_financing_institution"
+      },
+      {
+        "field": "related_facts.lender_kind.llim_case.lender_kind.other.1",
+        "value": "not_a_system_lender"
+      },
+      {
+        "field": "related_facts.lender_kind.terr_case.lender_kind.agricultural_credit_association.0",
+        "value": "association"
+      },
+      {
+        "field": "related_facts.lender_kind.terr_case.lender_kind.agricultural_credit_bank.0",
+        "value": "agricultural_credit_bank"
+      },
+      {
+        "field": "related_facts.lender_kind.terr_case.lender_kind.farm_credit_bank.0",
+        "value": "farm_credit_bank"
+      },
+      {
+        "field": "related_facts.lender_kind.terr_case.lender_kind.federal_land_bank_association.0",
+        "value": "association"
+      },
+      {
+        "field": "related_facts.lender_kind.terr_case.lender_kind.federal_land_credit_association.0",
+        "value": "association"
+      },
+      {
+        "field": "related_facts.lender_kind.terr_case.lender_kind.other.0",
+        "value": "bank_for_cooperatives"
+      },
+      {
+        "field": "related_facts.lender_kind.terr_case.lender_kind.other.1",
+        "value": "other_financing_institution"
+      },
+      {
+        "field": "related_facts.lender_kind.terr_case.lender_kind.other.2",
+        "value": "not_a_system_lender"
+      },
+      {
+        "field": "related_facts.lender_kind.terr_case.lender_kind.production_credit_association.0",
+        "value": "association"
+      }
+    ],
+    "authority_class": "institutional_policy",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/chapter-VI",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "The offline decision extends the exact pinned native snapshot. It does not prove a historical act. Draft native pack snapshot at the pinned revision."
+  },
+  {
+    "key": "reference.audit.native_regz_categories",
+    "row_id": "overlay-reference.audit.native_regz_categories",
+    "effective_start": "2026-01-01",
+    "effective_end": "ongoing",
+    "value": [
+      {
+        "field": "related_facts.regulation_z_coverage.covered_classifications.0",
+        "value": "TRID Covered"
+      },
+      {
+        "field": "related_facts.regulation_z_coverage.covered_classifications.1",
+        "value": "Covered"
+      },
+      {
+        "field": "related_facts.regulation_z_coverage.covered_classifications.2",
+        "value": "Exempt From Repayment Ability"
+      },
+      {
+        "field": "related_facts.regulation_z_coverage.covered_classifications.3",
+        "value": "HPML"
+      },
+      {
+        "field": "related_facts.regulation_z_coverage.covered_classifications.4",
+        "value": "Not HPML"
+      }
+    ],
+    "authority_class": "institutional_policy",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/chapter-VI",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "The offline decision extends the exact pinned native snapshot. It does not prove a historical act. Draft native pack snapshot at the pinned revision."
+  },
+  {
+    "key": "reference.fzd.native_notice_lead_days",
+    "row_id": "overlay-reference.fzd.native_notice_lead_days",
+    "effective_start": "2026-01-01",
+    "effective_end": "ongoing",
+    "value": "10",
+    "authority_class": "institutional_policy",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/chapter-VI",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "The offline decision extends the exact pinned native snapshot. It does not prove a historical act. Native engineering pack value observed at the pinned revision."
+  },
+  {
+    "key": "reference.hvcre.native_implementation_date",
+    "row_id": "overlay-reference.hvcre.native_implementation_date",
+    "effective_start": "2026-01-01",
+    "effective_end": "ongoing",
+    "value": "2026-01-01",
+    "authority_class": "institutional_policy",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/chapter-VI",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "The offline decision extends the exact pinned native snapshot. It does not prove a historical act. Native engineering pack value observed at the pinned revision."
+  },
+  {
+    "key": "reference.trid.native_creditor_open_weekdays",
+    "row_id": "overlay-reference.trid.native_creditor_open_weekdays",
+    "effective_start": "2026-01-01",
+    "effective_end": "ongoing",
+    "value": [
+      {
+        "day": "mon"
+      },
+      {
+        "day": "tue"
+      },
+      {
+        "day": "wed"
+      },
+      {
+        "day": "thu"
+      },
+      {
+        "day": "fri"
+      }
+    ],
+    "authority_class": "institutional_policy",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/chapter-VI",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "The offline decision extends the exact pinned native snapshot. It does not prove a historical act. Native engineering pack value observed at the pinned revision."
+  },
+  {
+    "key": "policy.native.lending_limit_base",
+    "row_id": "overlay-policy.native.lending_limit_base",
+    "effective_start": "2026-01-01",
+    "effective_end": "2027-07-01",
+    "value": "200000000",
+    "authority_class": "institutional_policy",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/chapter-VI",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Approved offline demonstration setting; production review is required."
+  },
+  {
+    "key": "policy.native.flood_escrow_lender_profile",
+    "row_id": "overlay-policy.native.flood_escrow_lender_profile",
+    "effective_start": "2026-01-01",
+    "effective_end": "ongoing",
+    "value": "{\"assets_by_year\":{\"2025\":\"2450000000\",\"2026\":\"2450000000\"},\"claim\":false,\"small_lender_escrow_exempt\":false,\"total_assets_usd\":\"2450000000\"}",
+    "authority_class": "institutional_policy",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/chapter-VI",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Synthetic lender profile; asset dates are scenario evidence only."
+  },
+  {
+    "key": "policy.native.hpml_small_creditor_escrow_exempt",
+    "row_id": "overlay-policy.native.hpml_small_creditor_escrow_exempt",
+    "effective_start": "2027-01-01",
+    "effective_end": "ongoing",
+    "value": "false",
+    "authority_class": "institutional_policy",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/chapter-VI",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Approved offline demonstration setting; production review is required."
+  },
+  {
+    "key": "policy.native.ecoa_agency_name_address",
+    "row_id": "overlay-policy.native.ecoa_agency_name_address",
+    "effective_start": "2025-01-01",
+    "effective_end": "ongoing",
+    "value": "Farm Credit Administration, 1501 Farm Credit Drive, McLean, VA 22102-5090",
+    "authority_class": "regulatory_alignment_policy",
+    "citation": "Regulation B Appendix A, item 8",
+    "source_url": "https://www.consumerfinance.gov/rules-policy/regulations/1002/a/",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Approved offline demonstration setting; production review is required."
+  },
+  {
+    "key": "policy.native.hmda_lei",
+    "row_id": "overlay-policy.native.hmda_lei",
+    "effective_start": "2025-01-01",
+    "effective_end": "ongoing",
+    "value": "DEMO00FARMCREDIT0000",
+    "authority_class": "synthetic_demo_profile",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/part-1003",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Synthetic demonstration value from data/reference/parameters/base.csv; Unknown is a placeholder, never evidence of identity or filing readiness."
+  },
+  {
+    "key": "policy.native.hmda_contact_name",
+    "row_id": "overlay-policy.native.hmda_contact_name",
+    "effective_start": "2025-01-01",
+    "effective_end": "ongoing",
+    "value": "Unknown",
+    "authority_class": "synthetic_demo_profile",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/part-1003",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Synthetic demonstration value from data/reference/parameters/base.csv; Unknown is a placeholder, never evidence of identity or filing readiness."
+  },
+  {
+    "key": "policy.native.hmda_contact_phone",
+    "row_id": "overlay-policy.native.hmda_contact_phone",
+    "effective_start": "2025-01-01",
+    "effective_end": "ongoing",
+    "value": "Unknown",
+    "authority_class": "synthetic_demo_profile",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/part-1003",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Synthetic demonstration value from data/reference/parameters/base.csv; Unknown is a placeholder, never evidence of identity or filing readiness."
+  },
+  {
+    "key": "policy.native.hmda_contact_email",
+    "row_id": "overlay-policy.native.hmda_contact_email",
+    "effective_start": "2025-01-01",
+    "effective_end": "ongoing",
+    "value": "Unknown",
+    "authority_class": "synthetic_demo_profile",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/part-1003",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Synthetic demonstration value from data/reference/parameters/base.csv; Unknown is a placeholder, never evidence of identity or filing readiness."
+  },
+  {
+    "key": "policy.native.hmda_contact_street",
+    "row_id": "overlay-policy.native.hmda_contact_street",
+    "effective_start": "2025-01-01",
+    "effective_end": "ongoing",
+    "value": "Unknown",
+    "authority_class": "synthetic_demo_profile",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/part-1003",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Synthetic demonstration value from data/reference/parameters/base.csv; Unknown is a placeholder, never evidence of identity or filing readiness."
+  },
+  {
+    "key": "policy.native.hmda_contact_city",
+    "row_id": "overlay-policy.native.hmda_contact_city",
+    "effective_start": "2025-01-01",
+    "effective_end": "ongoing",
+    "value": "Unknown",
+    "authority_class": "synthetic_demo_profile",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/part-1003",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Synthetic demonstration value from data/reference/parameters/base.csv; Unknown is a placeholder, never evidence of identity or filing readiness."
+  },
+  {
+    "key": "policy.native.hmda_contact_postal_abbreviation",
+    "row_id": "overlay-policy.native.hmda_contact_postal_abbreviation",
+    "effective_start": "2025-01-01",
+    "effective_end": "ongoing",
+    "value": "Unknown",
+    "authority_class": "synthetic_demo_profile",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/part-1003",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Synthetic demonstration value from data/reference/parameters/base.csv; Unknown is a placeholder, never evidence of identity or filing readiness."
+  },
+  {
+    "key": "policy.native.hmda_contact_zip",
+    "row_id": "overlay-policy.native.hmda_contact_zip",
+    "effective_start": "2025-01-01",
+    "effective_end": "ongoing",
+    "value": "Unknown",
+    "authority_class": "synthetic_demo_profile",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/part-1003",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Synthetic demonstration value from data/reference/parameters/base.csv; Unknown is a placeholder, never evidence of identity or filing readiness."
+  },
+  {
+    "key": "policy.native.hmda_federal_agency",
+    "row_id": "overlay-policy.native.hmda_federal_agency",
+    "effective_start": "2025-01-01",
+    "effective_end": "ongoing",
+    "value": "Unknown",
+    "authority_class": "synthetic_demo_profile",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/part-1003",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Synthetic demonstration value from data/reference/parameters/base.csv; Unknown is a placeholder, never evidence of identity or filing readiness."
+  },
+  {
+    "key": "policy.native.hmda_tax_id",
+    "row_id": "overlay-policy.native.hmda_tax_id",
+    "effective_start": "2025-01-01",
+    "effective_end": "ongoing",
+    "value": "Unknown",
+    "authority_class": "synthetic_demo_profile",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/part-1003",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Synthetic demonstration value from data/reference/parameters/base.csv; Unknown is a placeholder, never evidence of identity or filing readiness."
+  },
+  {
+    "key": "policy.native.credit_bureau_name",
+    "row_id": "overlay-policy.native.credit_bureau_name",
+    "effective_start": "2025-01-01",
+    "effective_end": "ongoing",
+    "value": "Dewey, Scorem & Howe Credit Bureau",
+    "authority_class": "synthetic_demo_profile",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/part-1003",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Synthetic demonstration value from data/reference/parameters/d01-bureau.csv; Unknown is a placeholder, never evidence of identity or filing readiness."
+  },
+  {
+    "key": "policy.native.credit_bureau_address",
+    "row_id": "overlay-policy.native.credit_bureau_address",
+    "effective_start": "2025-01-01",
+    "effective_end": "ongoing",
+    "value": "1 Algorithm Way, Nowhere, IA 50000",
+    "authority_class": "synthetic_demo_profile",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/part-1003",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Synthetic demonstration value from data/reference/parameters/d01-bureau.csv; Unknown is a placeholder, never evidence of identity or filing readiness."
+  },
+  {
+    "key": "policy.native.credit_bureau_phone",
+    "row_id": "overlay-policy.native.credit_bureau_phone",
+    "effective_start": "2025-01-01",
+    "effective_end": "ongoing",
+    "value": "515-555-0100",
+    "authority_class": "synthetic_demo_profile",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/part-1003",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Synthetic demonstration value from data/reference/parameters/d01-bureau.csv; Unknown is a placeholder, never evidence of identity or filing readiness."
+  },
+  {
+    "key": "policy.native.credit_bureau_score_name",
+    "row_id": "overlay-policy.native.credit_bureau_score_name",
+    "effective_start": "2025-01-01",
+    "effective_end": "ongoing",
+    "value": "DSH Score",
+    "authority_class": "synthetic_demo_profile",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/part-1003",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Synthetic demonstration value from data/reference/parameters/d01-bureau.csv; Unknown is a placeholder, never evidence of identity or filing readiness."
+  },
+  {
+    "key": "policy.native.institution_address",
+    "row_id": "overlay-policy.native.institution_address",
+    "effective_start": "2025-01-01",
+    "effective_end": "ongoing",
+    "value": "1204 S Duff Ave, Ames, IA 50010",
+    "authority_class": "synthetic_demo_profile",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.ecfr.gov/current/title-12/part-1003",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Synthetic demonstration value from data/reference/parameters/systest-s03-notice-address.csv; Unknown is a placeholder, never evidence of identity or filing readiness."
+  },
+  {
+    "key": "atr.qm.annual_amounts",
+    "row_id": "overlay-atr.qm.annual_amounts",
+    "effective_start": "2027-01-01",
+    "effective_end": "2028-01-01",
+    "value": {
+      "five_percent": "28643",
+      "high": "143215",
+      "low": "17902",
+      "low_fee": "1432",
+      "middle": "85929",
+      "middle_fee": "4296"
+    },
+    "authority_class": "federal_published_2027",
+    "citation": "12 CFR 1026.43(e)(2)(vi) and (e)(3), 91 FR 80837.",
+    "source_url": "https://www.govinfo.gov/content/pkg/FR-2026-12-10/html/2026-25165.htm",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; published amount or tier from pinned Foundation.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Approved offline demonstration setting; production review is required."
+  },
+  {
+    "key": "atr.qm.points_fees_tiers",
+    "row_id": "overlay-atr.qm.points_fees_tiers",
+    "effective_start": "2027-01-01",
+    "effective_end": "2028-01-01",
+    "value": [
+      {
+        "limit": "3",
+        "limit_kind": "percent",
+        "maximum": "none",
+        "minimum": "high"
+      },
+      {
+        "limit": "middle_fee",
+        "limit_kind": "USD",
+        "maximum": "high",
+        "minimum": "middle"
+      },
+      {
+        "limit": "5",
+        "limit_kind": "percent",
+        "maximum": "middle",
+        "minimum": "five_percent"
+      },
+      {
+        "limit": "low_fee",
+        "limit_kind": "USD",
+        "maximum": "five_percent",
+        "minimum": "low"
+      },
+      {
+        "limit": "8",
+        "limit_kind": "percent",
+        "maximum": "low",
+        "minimum": "zero"
+      }
+    ],
+    "authority_class": "federal_published_2027",
+    "citation": "12 CFR 1026.43(e)(3), comments 1.x through 1.xiii in 91 FR 80837. Minimum is inclusive and maximum exclusive. Amount names refer to atr.qm.annual_amounts.",
+    "source_url": "https://www.govinfo.gov/content/pkg/FR-2026-12-10/html/2026-25165.htm",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; published amount or tier from pinned Foundation.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Approved offline demonstration setting; production review is required."
+  },
+  {
+    "key": "atr.qm.rate_spread_tiers",
+    "row_id": "overlay-atr.qm.rate_spread_tiers",
+    "effective_start": "2027-01-01",
+    "effective_end": "2028-01-01",
+    "value": [
+      {
+        "lien": "first",
+        "maximum": "none",
+        "minimum": "high",
+        "property": "other",
+        "threshold_percentage_points": "2.25"
+      },
+      {
+        "lien": "first",
+        "maximum": "high",
+        "minimum": "middle",
+        "property": "other",
+        "threshold_percentage_points": "3.5"
+      },
+      {
+        "lien": "first",
+        "maximum": "middle",
+        "minimum": "zero",
+        "property": "other",
+        "threshold_percentage_points": "6.5"
+      },
+      {
+        "lien": "first",
+        "maximum": "high",
+        "minimum": "zero",
+        "property": "manufactured_home",
+        "threshold_percentage_points": "6.5"
+      },
+      {
+        "lien": "first",
+        "maximum": "none",
+        "minimum": "high",
+        "property": "manufactured_home",
+        "threshold_percentage_points": "2.25"
+      },
+      {
+        "lien": "subordinate",
+        "maximum": "none",
+        "minimum": "middle",
+        "property": "any",
+        "threshold_percentage_points": "3.5"
+      },
+      {
+        "lien": "subordinate",
+        "maximum": "middle",
+        "minimum": "zero",
+        "property": "any",
+        "threshold_percentage_points": "6.5"
+      }
+    ],
+    "authority_class": "federal_published_2027",
+    "citation": "12 CFR 1026.43(e)(2)(vi), comments 1.x through 1.xiii in 91 FR 80837. A spread at or above the threshold fails this General QM pricing condition. Minimum is inclusive and maximum exclusive. Amount names refer to atr.qm.annual_amounts.",
+    "source_url": "https://www.govinfo.gov/content/pkg/FR-2026-12-10/html/2026-25165.htm",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; published amount or tier from pinned Foundation.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Approved offline demonstration setting; production review is required."
+  },
+  {
+    "key": "hpml.appraisal.small_loan_exemption",
+    "row_id": "overlay-hpml.appraisal.small_loan_exemption",
+    "effective_start": "2027-01-01",
+    "effective_end": "2028-01-01",
+    "value": "35500",
+    "authority_class": "federal_published_2027",
+    "citation": "12 CFR 1026.35(c)(2)(ii), comment 3.xiv. Use amount at consummation.",
+    "source_url": "https://www.govinfo.gov/content/pkg/FR-2026-11-30/pdf/2026-24344.pdf",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; published amount or tier from pinned Foundation.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Approved offline demonstration setting; production review is required."
+  },
+  {
+    "key": "hpml.fhfa.national_one_unit",
+    "row_id": "overlay-hpml.fhfa.national_one_unit",
+    "effective_start": "2027-01-01",
+    "effective_end": "2028-01-01",
+    "value": "855400",
+    "authority_class": "federal_published_2027",
+    "citation": "FHFA 2027 national baseline. The applicable property limit can differ by area and unit count.",
+    "source_url": "https://www.fhfa.gov",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; published amount or tier from pinned Foundation.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Approved offline demonstration setting; production review is required."
+  },
+  {
+    "key": "atr.qm.small_creditor.asset_threshold",
+    "row_id": "overlay-atr.qm.small_creditor.asset_threshold",
+    "effective_start": "2027-01-01",
+    "effective_end": "2028-01-01",
+    "value": "2885000000",
+    "authority_class": "cpi_extrapolation",
+    "citation": "BLS CPI-W November 2026 and 12 CFR 1026.35",
+    "source_url": "https://www.bls.gov/news.release/archives/cpi_12102026.htm",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "2785000000 times 1.036, rounded to nearest million. November-over-November proxy; not the statutory two-12-month-average calculation.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Demonstration extrapolation only; the 2026 grace alternative requires 2027 consummation, application before April 1 2027, and qualifying assets on December 31 2025."
+  },
+  {
+    "key": "atr.qm.small_creditor.asset_threshold.grace",
+    "row_id": "overlay-atr.qm.small_creditor.asset_threshold.grace",
+    "effective_start": "2027-01-01",
+    "effective_end": "2028-01-01",
+    "value": {
+      "threshold_usd": "2785000000",
+      "consummation_start": "2027-01-01",
+      "consummation_end": "2028-01-01",
+      "application_before": "2027-04-01",
+      "assets_as_of": "2025-12-31"
+    },
+    "authority_class": "federal_published_2026_grace",
+    "citation": "CFPB 2026 asset-size threshold final rule; 12 CFR 1026.35 comment 35(b)(2)(iii)-1.iii.E",
+    "source_url": "https://www.govinfo.gov/content/pkg/FR-2026-01-07/pdf/2026-00085.pdf",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; offline demonstration decision.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Approved offline demonstration setting; production review is required."
+  },
+  {
+    "key": "hmda.depository.asset_threshold",
+    "row_id": "overlay-hmda.depository.asset_threshold",
+    "effective_start": "2027-01-01",
+    "effective_end": "2028-01-01",
+    "value": "61000000",
+    "authority_class": "cpi_extrapolation",
+    "citation": "Offline demonstration decision register",
+    "source_url": "https://www.bls.gov/news.release/archives/cpi_12102026.htm",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "59000000 times 1.036, rounded to nearest million; November-over-November proxy.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Reference only; not the FCS non-depository coverage test."
+  },
+  {
+    "key": "hpml.apor.synthetic_schedule",
+    "row_id": "overlay-hpml.apor.synthetic_schedule",
+    "effective_start": "2027-01-01",
+    "effective_end": "2028-01-01",
+    "value": {
+      "synthetic_extrapolated": true,
+      "anchor_effective_date": "2026-12-14",
+      "rates": {
+        "ref-apor-fixed-1-year": "6.56",
+        "ref-apor-fixed-2-year": "6.44",
+        "ref-apor-fixed-3-year": "6.34",
+        "ref-apor-fixed-4-year": "6.34",
+        "ref-apor-fixed-5-year": "6.51",
+        "ref-apor-fixed-6-year": "6.51",
+        "ref-apor-fixed-7-year": "6.60",
+        "ref-apor-fixed-8-year": "6.60",
+        "ref-apor-fixed-9-year": "6.93",
+        "ref-apor-fixed-10-year": "6.93",
+        "ref-apor-fixed-11-year": "6.93",
+        "ref-apor-fixed-12-year": "6.93",
+        "ref-apor-fixed-13-year": "6.78",
+        "ref-apor-fixed-14-year": "6.78",
+        "ref-apor-fixed-15-year": "6.78",
+        "ref-apor-fixed-16-year": "6.78",
+        "ref-apor-fixed-17-year": "6.78",
+        "ref-apor-fixed-18-year": "6.96",
+        "ref-apor-fixed-19-year": "6.96",
+        "ref-apor-fixed-20-year": "6.96",
+        "ref-apor-fixed-21-year": "6.96",
+        "ref-apor-fixed-22-year": "6.96",
+        "ref-apor-fixed-23-year": "6.96",
+        "ref-apor-fixed-24-year": "6.96",
+        "ref-apor-fixed-25-year": "6.96",
+        "ref-apor-fixed-26-year": "7.30",
+        "ref-apor-fixed-27-year": "7.30",
+        "ref-apor-fixed-28-year": "7.30",
+        "ref-apor-fixed-29-year": "7.30",
+        "ref-apor-fixed-30-year": "7.30",
+        "ref-apor-fixed-31-year": "7.30",
+        "ref-apor-fixed-32-year": "7.30",
+        "ref-apor-fixed-33-year": "7.30",
+        "ref-apor-fixed-34-year": "7.30",
+        "ref-apor-fixed-35-year": "7.30",
+        "ref-apor-fixed-36-year": "7.30",
+        "ref-apor-fixed-37-year": "7.30",
+        "ref-apor-fixed-38-year": "7.30",
+        "ref-apor-fixed-39-year": "7.30",
+        "ref-apor-fixed-40-year": "7.30",
+        "ref-apor-fixed-41-year": "7.30",
+        "ref-apor-fixed-42-year": "7.30",
+        "ref-apor-fixed-43-year": "7.30",
+        "ref-apor-fixed-44-year": "7.30",
+        "ref-apor-fixed-45-year": "7.30",
+        "ref-apor-fixed-46-year": "7.30",
+        "ref-apor-fixed-47-year": "7.30",
+        "ref-apor-fixed-48-year": "7.30",
+        "ref-apor-fixed-49-year": "7.30",
+        "ref-apor-fixed-50-year": "7.30"
+      }
+    },
+    "authority_class": "extrapolated_benchmark",
+    "citation": "FFIEC fixed APOR table, effective 2026-12-14",
+    "source_url": "https://files.ffiec.cfpb.gov/apor/YieldTableFixed.txt",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "Constant synthetic extension of the published anchor; no drift.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Offline synthetic benchmark. Missing product and stale-date checks remain required."
+  }
+]
