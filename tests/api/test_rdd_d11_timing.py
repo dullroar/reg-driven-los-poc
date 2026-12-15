@@ -59,7 +59,7 @@ def body(deadline_id, receipt_id, doc):
 
 @pytest.mark.operation("flood.record_notice_timing_review")
 def test_independent_review_is_authorized_and_current_evidence_bound(api):
-    clock(api, "2027-03-03T09:00:00-06:00")
+    clock(api, "2027-03-03T10:00:00-06:00")
     deadline, receipt = setup_notice(api)
     doc = document(api, app=APP)
     value = body(deadline, receipt, doc)
@@ -80,7 +80,7 @@ def test_independent_review_is_authorized_and_current_evidence_bound(api):
 
 @pytest.mark.parametrize("actor", ["sender", "receipt"])
 def test_reviewer_must_differ_from_sender_and_receipt_recorder(api, actor):
-    clock(api, "2027-03-03T09:00:00-06:00")
+    clock(api, "2027-03-03T10:00:00-06:00")
     deadline, receipt = setup_notice(
         api,
         sender="u-comp" if actor == "sender" else "u-officer",
@@ -89,4 +89,5 @@ def test_reviewer_must_differ_from_sender_and_receipt_recorder(api, actor):
     doc = document(api, app=APP)
     response = api.post(PATH, body(deadline, receipt, doc), "u-comp")
     assert response.status_code == 422
+    assert "different reviewer" in response.text
     assert blocked(api, date(2027, 3, 12))
