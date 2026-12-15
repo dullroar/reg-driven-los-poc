@@ -98,3 +98,111 @@ def test_retention_anchor_mismatch_keeps_record(rt, monkeypatch):
     assert disposal_date(rt, RECORD) is None
     _mutate(monkeypatch, "policy.native.retention_class_anchors", lambda row: None)
     assert disposal_date(rt, RECORD) is None
+
+
+def test_d19_actual_valuation_scope_transitions_without_changing_legacy(rt, monkeypatch):
+    from datetime import UTC, datetime
+
+    from los.calendars import BD_G, BD_P
+    from los.deadlines.engine import REG_B, _arithmetic, copy_receipt_day, dated_reg_b_calendar, load_rules
+    from los.deadlines.notice_clocks import appraisal_copy_waiting
+    from los.rules.base import evaluate
+    from los.rules.sources import DatabaseSource
+    from los.workflow.events import Event
+    from tests.rules import test_ar07
+
+    rt.conn.execute("INSERT INTO application (id,created_at,created_by) VALUES ('CAL-APP','2027-03-01','test')")
+    rt.conn.execute(
+        "INSERT INTO credit_request (id,application_id,created_at,created_by) "
+        "VALUES ('CAL-R','CAL-APP','2027-03-01','test')"
+    )
+    day = date(2027, 3, 4)
+    when = datetime(2027, 3, 4, 18, tzinfo=UTC)
+    trigger = Event(1, "CAL-APP", "EV-15", when, when, "test", {})
+    rule = next(x for x in load_rules(rt.reference_dir) if x.spec_id == "DL-13")
+    assert _arithmetic(rt, rule, trigger).due_at == date(2027, 3, 8)
+    ctx = test_ar07.context()
+    ctx.as_of = day
+    ctx._source._facts[("collateral", "C1")]["residential_units"] = 4
+    ctx._source._facts[("application", "APP1")] = {"received_at": datetime(2027, 3, 1, 18, tzinfo=UTC)}
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    ctx._source.setting = source.setting
+    ctx._source.binding_status = source.binding_status
+    ctx._source.matched_release = source.matched_release
+    result = evaluate("AR-07", ctx, "CR1")
+    assert result.details["valuation_timing_source"] == "selected"
+    rt.conn.execute(
+        "INSERT INTO determination (rule_id,rule_version,subject_entity,subject_id,outcome,details,evaluated_at) "
+        "VALUES ('AR-07','1','credit_request','CAL-R',?,?,?)",
+        (result.outcome, json.dumps(result.details), when.isoformat()),
+    )
+    assert dated_reg_b_calendar(rt, day, notice=True, application_id="CAL-APP") == BD_G
+    assert dated_reg_b_calendar(rt, day, notice=False, application_id="CAL-APP") == BD_P
+    assert _arithmetic(rt, rule, trigger).due_at == date(2027, 3, 9)
+    friday = datetime(2027, 3, 5, 18, tzinfo=UTC)
+    copy = Event(2, "CAL-APP", "appraisal_copy_delivered", friday, friday, "test", {"method": "in_person"})
+    assert appraisal_copy_waiting(rt, "CAL-APP", rule, copy).due_at == date(2027, 3, 9)
+    mail = Event(3, "CAL-APP", "appraisal_copy_delivered", friday, friday, "test", {"method": "us_mail"})
+    assert copy_receipt_day(rt, mail, hpml=True) == date(2027, 3, 10)
+    loan_rule = next(x for x in load_rules(rt.reference_dir) if x.spec_id == "DL-01")
+    assert _arithmetic(rt, loan_rule, trigger).due_at == date(2027, 3, 9)
+    original = suite_data.read_los_setting
+
+    def changed(conn, key, selected_day, **kwargs):
+        row = original(conn, key, selected_day, **kwargs)
+        if key == "trid.loan_estimate_timing":
+            return replace(row, value={**row.value, "application_notice_business_days": "4"})
+        return row
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    assert _arithmetic(rt, loan_rule, trigger).due_at == date(2027, 3, 10)
+    monkeypatch.setattr(suite_data, "read_los_setting", original)
+    _mutate(monkeypatch, "ecoa.valuation_copy_requirements", lambda row: None)
+    assert dated_reg_b_calendar(rt, day, notice=True, application_id="CAL-APP") is None
+    assert _arithmetic(rt, rule, trigger) is None
+    assert REG_B != BD_G
+
+
+def test_d23_active_inquiry_context_is_per_person_and_missing_is_logged(rt):
+    from los import monitoring
+    from los.errors import ControlError
+    from tests.test_monitoring import mrt, requested
+
+    database = mrt.__wrapped__(rt)
+    requested(database)
+    database.clock.set(at(2027, 3, 3))
+    with pytest.raises(ControlError, match="channel and presence"):
+        monitoring.record(database, "APP1", "P1", {"sex": "female"}, by="officer", user_roles=["loan_officer"])
+    assert monitoring.access_log_of(database, "APP1")[-1].allowed is False
+    monitoring.record(
+        database,
+        "APP1",
+        "P1",
+        {"sex": "female", "collection_context": {"channel": "in_person", "present": True}},
+        by="officer",
+        user_roles=["loan_officer"],
+    )
+    assert monitoring.access_log_of(database, "APP1")[-1].allowed is True
+
+
+def test_electronic_send_requires_current_d04_policy_and_preserves_paper(rt, monkeypatch):
+    from los.errors import ControlError
+    from tests.notices import test_send
+
+    app = test_send.app_rt.__wrapped__(rt)
+    app.clock.set(test_send.at(2027, 3, 3))
+    test_send.evidence_for(app, "P1")
+    original = suite_data.read_los_policy_adoption
+
+    def missing(conn, key, when, **kwargs):
+        if key == "lender.d04.withdrawal_suppression":
+            return suite_data.PolicyAdoption("review")
+        return original(conn, key, when, **kwargs)
+
+    monkeypatch.setattr(suite_data, "read_los_policy_adoption", missing)
+    with pytest.raises(ControlError, match="electronic-delivery policy"):
+        test_send.send(app, method="electronic")
+    assert app.conn.execute("SELECT COUNT(*) FROM communication").fetchone()[0] == 0
+    assert len(test_send.send(app, method="us_mail")) == 1
+    monkeypatch.setattr(suite_data, "read_los_policy_adoption", original)
+    assert len(test_send.send(app, method="electronic")) == 1

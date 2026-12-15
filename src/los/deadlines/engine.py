@@ -241,14 +241,107 @@ def _count(rt: Runtime, rule: DeadlineRule, start: date) -> int:
     return int(found[0])
 
 
+def dated_reg_b_calendar(rt: Runtime, day: date, *, notice: bool, application_id: str) -> str | None:
+    """Select adopted Reg B calendar, or preserve legacy behavior before adoption."""
+    from los.rules import determinations
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_policy_adoption, read_los_setting
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() == "legacy":
+        return REG_B
+    if source.binding_status() != "matched":
+        return None
+    requests = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ?", (application_id,)).fetchall()
+    current = [determinations.current(rt.conn, "AR-07", row[0]) for row in requests]
+    scoped = [item for item in current if item is not None and item.details.get("appraisal_copies_required") is True]
+    statuses = [item.details.get("valuation_timing_source") for item in scoped]
+    if not statuses or all(status is None for status in statuses):
+        return REG_B
+    if any(status != "selected" for status in statuses):
+        return None
+    for item in scoped:
+        evidence = item.details.get("valuation_timing_evidence")
+        if (
+            not isinstance(evidence, dict)
+            or evidence.get("bundle_id") != source.matched_release()
+            or not evidence.get("row_id")
+            or not evidence.get("source")
+        ):
+            return None
+    legal = read_los_setting(
+        rt.conn, "ecoa.valuation_copy_requirements", day, unit="none", selector="event_date", value_type="object"
+    )
+    if legal is None or legal.bundle_id != source.matched_release() or legal.value.get("notice_business_days") != "3":
+        return None
+    keys = {
+        "lender.d19.creditor_open_days": "Monday through Friday",
+        "lender.d19.holidays_closures": "exclude observed holidays and dated office closures",
+        "lender.d19.precise_calendar_separate": "precise business days and calendar days separate",
+    }
+    adoption = [
+        read_los_policy_adoption(rt.conn, key, day, unit="none", selector="event_date", value_type="text")
+        for key in keys
+    ]
+    if all(row.status == "before_adoption" and row.bundle_id == source.matched_release() for row in adoption):
+        return REG_B
+    if not all(
+        row.status == "active"
+        and row.selected is not None
+        and row.selected.bundle_id == source.matched_release()
+        and row.selected.value == expected
+        for row, expected in zip(adoption, keys.values(), strict=True)
+    ):
+        return None
+    return BD_G if notice else BD_P
+
+
+def _trid_loan_estimate_count(rt: Runtime, day: date) -> int | None:
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_setting
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() == "legacy":
+        return 3
+    selected = read_los_setting(
+        rt.conn, "trid.loan_estimate_timing", day, unit="none", selector="event_date", value_type="object"
+    )
+    if (
+        source.binding_status() != "matched"
+        or selected is None
+        or selected.bundle_id != source.matched_release()
+        or selected.value.get("act") != "deliver_or_place_in_mail"
+        or selected.value.get("application_calendar") != "creditor_open_for_substantially_all_business"
+    ):
+        return None
+    try:
+        count = int(selected.value["application_notice_business_days"])
+        return count if count > 0 else None
+    except (TypeError, ValueError, KeyError):
+        return None
+
+
 def _arithmetic(rt: Runtime, rule: DeadlineRule, trigger: Event) -> Computed | None:
     if rule.method == "condition":
         return Computed(None, rule.title)
     start = event_day(trigger)
     count = _count(rt, rule, start)
+    if rule.spec_id == "DL-01":
+        count = _trid_loan_estimate_count(rt, start)
+        if count is None:
+            return None
     if rule.calendar == REG_B:
         direction = WAITING if rule.method == NOT_BEFORE else DEADLINE
-        return Computed(reg_b_business_days(start, count, direction, rt.calendars))
+        calendar = dated_reg_b_calendar(
+            rt, start, notice=rule.spec_id == "DL-13", application_id=trigger.application_id
+        )
+        if calendar is None:
+            return None
+        return Computed(
+            reg_b_business_days(start, count, direction, rt.calendars)
+            if calendar == REG_B
+            else add_days(start, count, calendar, rt.calendars)
+        )
     return Computed(add_days(start, count, rule.calendar, rt.calendars))
 
 
@@ -812,8 +905,13 @@ def copy_receipt_day(rt: Runtime, event: Event, *, hpml: bool = True) -> date | 
     if actual is not None and actual < sent:
         actual = None
     if payload.get("method") == "us_mail":
+        calendar = BD_G if hpml else dated_reg_b_calendar(rt, sent, notice=False, application_id=event.application_id)
+        if calendar is None:
+            return actual
         presumed = (
-            add_days(sent, 3, BD_G, rt.calendars) if hpml else reg_b_business_days(sent, 3, WAITING, rt.calendars)
+            reg_b_business_days(sent, 3, WAITING, rt.calendars)
+            if calendar == REG_B
+            else add_days(sent, 3, calendar, rt.calendars)
         )
         return min(actual, presumed) if actual else presumed
     if payload.get("method") == "in_person":

@@ -19,7 +19,17 @@ from zoneinfo import ZoneInfo
 from los.calendars import BD_G, CD, WAITING, add_days, reg_b_business_days
 from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
-from los.deadlines.engine import Computed, DeadlineRule, copy_receipt_day, deadline, event_day, load_rules, parse_day
+from los.deadlines.engine import (
+    REG_B,
+    Computed,
+    DeadlineRule,
+    copy_receipt_day,
+    dated_reg_b_calendar,
+    deadline,
+    event_day,
+    load_rules,
+    parse_day,
+)
 from los.deadlines.fca_notice_evidence import latest_actual_receipt, valid_actual_receipt
 from los.deadlines.valuation_evidence import eligible_valuation_applicants
 from los.errors import FactError
@@ -251,7 +261,14 @@ def appraisal_copy_waiting(rt: Runtime, application_id: str, rule: DeadlineRule,
     received = copy_receipt_day(rt, trigger, hpml=False)
     if received is None:
         return None
-    due = reg_b_business_days(received, APPRAISAL_COPY_WAIT, WAITING, rt.calendars)
+    calendar = dated_reg_b_calendar(rt, received, notice=False, application_id=application_id)
+    if calendar is None:
+        return None
+    due = (
+        reg_b_business_days(received, APPRAISAL_COPY_WAIT, WAITING, rt.calendars)
+        if calendar == REG_B
+        else add_days(received, APPRAISAL_COPY_WAIT, calendar, rt.calendars)
+    )
     return Computed(due, "DL-14 waiting")
 
 
