@@ -177,3 +177,12 @@ The full runner also exposed a recursive witness launch during collection in
 its scratch worktree. Repair `726806a4` keeps imports from launching either
 witness script and lets direct CLI runs use the configured locked environment.
 Scratch collection succeeded after the repair.
+
+The running full check found the same missing planned date in the IC-5 funding
+fixture. Commit `86c389f3` supplies the date in the shared fixture when it is
+absent. The five IC-3 and IC-5 tests passed with their existing assertions.
+
+The IC-7 threshold history test expects an approved local amount to take
+effect while a release is bound. Step 04-history holds a divergent amount
+until a matching release is installed. A change to the protected IC-7 fixture
+needs the owner's decision. Keep the matched-release hold while it is open.
