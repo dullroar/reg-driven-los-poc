@@ -206,3 +206,189 @@ def test_electronic_send_requires_current_d04_policy_and_preserves_paper(rt, mon
     assert len(test_send.send(app, method="us_mail")) == 1
     monkeypatch.setattr(suite_data, "read_los_policy_adoption", original)
     assert len(test_send.send(app, method="electronic")) == 1
+
+
+def test_mapr_checked_cap_changes_exact_live_quote(rt, monkeypatch):
+    from types import SimpleNamespace
+
+    from los.workflow.gates import mla_mapr_draft
+
+    rt.conn.execute(
+        "INSERT INTO document (id, created_at, created_by) VALUES (?, ?, ?)",
+        ("mapr-source", rt.clock.now().isoformat(), "tester"),
+    )
+    terms = {
+        "amount": "120000.00",
+        "rate": "36.000",
+        "maturity_date": "2027-04-01",
+        "first_payment_date": "2027-04-01",
+        "accrual_basis": "actual_365",
+        "payment_frequency": "monthly",
+        "payment_amount": "123600.00",
+    }
+    event = SimpleNamespace(
+        occurred_at=rt.clock.now(),
+        recorded_at=rt.clock.now(),
+        evidence_document_ids=("mapr-source",),
+        payload={
+            "credit_request_id": "R",
+            "advance_on": "2027-03-01",
+            "terms": terms,
+            "document_id": "mapr-source",
+            "fee_ids": [],
+            "fees": [],
+        },
+    )
+    monkeypatch.setattr(mla_mapr_draft, "events_of", lambda *args: [event])
+
+    def quote():
+        return mla_mapr_draft.assessed_quote(rt, "A", "R", {"R": terms})
+
+    assert quote().status == "at_limit"
+    original = suite_data.read_los_setting
+
+    def cap(value):
+        def read(conn, key, day, **kwargs):
+            row = original(conn, key, day, **kwargs)
+            return (
+                (replace(row, value=Decimal(value)) if value is not None and row else None)
+                if key == "mla.mapr.maximum"
+                else row
+            )
+
+        monkeypatch.setattr(suite_data, "read_los_setting", read)
+
+    cap("35")
+    assert quote().status == "above"
+    cap("37")
+    assert quote().status == "below"
+    cap(None)
+    assert quote() is None
+
+
+def test_escrow_statement_checked_event_date_and_missing_source(seeded_rt, monkeypatch):
+    from types import SimpleNamespace
+
+    from los.deadlines import escrow_statement
+    from los.workflow.events import record_event
+
+    rt = seeded_rt
+    row = rt.conn.execute("SELECT id, application_id FROM credit_request ORDER BY id LIMIT 1").fetchone()
+    request, app = row["id"], row["application_id"]
+    event = record_event(
+        rt,
+        app,
+        "escrow_account_established",
+        by="tester",
+        payload={"credit_request_id": request, "loan_condition": False},
+    )
+    monkeypatch.setattr(escrow_statement, "valid_account", lambda *args, **kwargs: True)
+    monkeypatch.setattr(escrow_statement, "current", lambda *args: SimpleNamespace(outcome="covered"))
+    monkeypatch.setattr(escrow_statement, "sync_task", lambda *args, **kwargs: None)
+
+    def sync():
+        escrow_statement.sync_escrow_statements(rt, app, rt.clock.now().isoformat())
+        return rt.conn.execute(
+            "SELECT due_at FROM deadline WHERE trigger_event_id=? AND deadline_rule_id='DL-40'", (event.event_id,)
+        ).fetchone()[0]
+
+    assert sync() == "2027-04-15"
+    original = suite_data.read_los_setting
+
+    def changed(conn, key, day, **kwargs):
+        row = original(conn, key, day, **kwargs)
+        return (
+            replace(row, value={**row.value, "days": "30"})
+            if key == "respa.initial_escrow_statement.timing" and row
+            else row
+        )
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    assert sync() == "2027-03-31"
+
+    def missing(conn, key, day, **kwargs):
+        return None if key == "respa.initial_escrow_statement.timing" else original(conn, key, day, **kwargs)
+
+    monkeypatch.setattr(suite_data, "read_los_setting", missing)
+    assert sync() is None
+
+
+def test_respa_fee_guard_uses_event_volume_and_direct_fca(seeded_rt, monkeypatch):
+    from types import SimpleNamespace
+
+    from los.errors import WorkflowError
+    from los.workflow import respa_fee_guard
+
+    rt = seeded_rt
+    row = rt.conn.execute("SELECT id, application_id FROM credit_request ORDER BY id LIMIT 1").fetchone()
+    request, app = row["id"], row["application_id"]
+    party = rt.conn.execute("SELECT id FROM party LIMIT 1").fetchone()[0]
+    rt.conn.execute(
+        "INSERT INTO document (id, created_at, created_by) VALUES (?, ?, ?)",
+        ("fee-source", rt.clock.now().isoformat(), "tester"),
+    )
+    proposal = {
+        "document_id": "fee-source",
+        "payer_party_id": party,
+        "imposing_institution_id": "FCA",
+        "charged_by": "lender",
+        "loan_scope": "federally_related_made_by_lender",
+        "statement": "hud_1",
+        "charge_purpose": "preparation_or_distribution",
+    }
+    value = {
+        "request_id": request,
+        "application_id": app,
+        "document_id": "fee-source",
+        "event_date": "2027-03-01",
+        "as_of_date": "2027-03-01",
+        "limbs": [
+            {
+                "kind": "creditor_volume",
+                "source": "reviewed",
+                "maker_id": "FCA",
+                "funds_this_loan": True,
+                "is_creditor": True,
+                "state_agency_or_instrumentality": False,
+                "period_start": "2026-01-01",
+                "period_end": "2026-12-31",
+                "annual_period_applies_to_this_loan": True,
+                "annual_residential_real_estate_loans": "1000000",
+            }
+        ],
+    }
+    original_get = rt.store.get
+
+    def get(entity, identity, name, *args, **kwargs):
+        if (entity, identity, name) == ("credit_request", request, "respa_lender_basis"):
+            return SimpleNamespace(value=value, supporting_document_id="fee-source")
+        if (entity, identity, name) == ("application", app, "originating_institution_id"):
+            return SimpleNamespace(value="FCA")
+        return original_get(entity, identity, name, *args, **kwargs)
+
+    monkeypatch.setattr(rt.store, "get", get)
+    monkeypatch.setattr(respa_fee_guard._FreshCoverage, "outcome", lambda *args: SimpleNamespace(outcome="covered"))
+
+    def check():
+        respa_fee_guard.check_proposal(rt, app, request, proposal)
+
+    with pytest.raises(WorkflowError, match="current connection"):
+        check()
+    value["limbs"][0]["annual_residential_real_estate_loans"] = "1000000.01"
+    with pytest.raises(WorkflowError, match="prohibited"):
+        check()
+    _mutate(monkeypatch, "respa.lender.annual_volume", lambda row: None)
+    with pytest.raises(WorkflowError, match="current connection"):
+        check()
+    value["limbs"] = [
+        {
+            "kind": "regulated_or_insured",
+            "source": "FCA charter",
+            "maker_id": "FCA",
+            "funds_this_loan": True,
+            "federal_agency": "FCA",
+            "regulated_by_federal_agency": True,
+        }
+    ]
+    with pytest.raises(WorkflowError, match="prohibited"):
+        check()
