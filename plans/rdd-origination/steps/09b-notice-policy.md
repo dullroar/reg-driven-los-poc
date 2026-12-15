@@ -12,6 +12,10 @@ touches:
   - src/los/rules/ar08_hmda.py
   - src/los/rules/ar09_fca_eir_disclosure.py
   - src/los/services/disclosures.py
+  - src/los/services/credit_bureau.py
+  - src/los/notices/render.py
+  - src/los/reports/hmda_transmittal.py
+  - src/los/suite_data.py
   - src/los/monitoring.py
   - src/los/rules/ar17_fcra_adverse_action.py
   - src/los/rules/ar18_risk_based_pricing.py
@@ -57,4 +61,5 @@ Unblocked by [07p-continuity-overlay](07p-continuity-overlay.md) and [regulatory
 - Read `ecoa.*` (`12 CFR §§ 1002.9, 1002.14`), `vmi.dwelling.maximum_units` (`12 CFR § 1002.13`), `fcra.*` (`15 U.S.C. §§ 1681b, 1681m`, `12 CFR §§ 1022.70–1022.75`), `trid.*` (`12 CFR §§ 1026.19, 1026.2(a)(6)`), and `hmda.*` (`12 CFR Part 1003`) through `src/los/suite_data.py` with the continuity overlay (`ongoing`).
 - Apply the harmonized Regulation B business-day calendar per Section 4.5 (`authority_class: regulatory_alignment_policy`, aligned with `12 CFR § 1026.2(a)(6)` / `§ 1024.2`): creditor-open business days (D19 / OI-04) for `§ 1002.14(a)(2)` valuation notice after application, and specific business days (excluding Sundays and federal holidays) for `§ 1002.14(a)(1)` pre-consummation valuation delivery/waiver.
 - Apply `policy.native.ecoa_agency_name_address` (official FCA McLean address) and `policy.native.credit_bureau_*` / `hmda_*` demo-profile settings (`demo_identity: true`). Note any remaining shared-workflow writer changes for `10-controls` without blocking this policy step.
+- Use the notice renderer, simulated bureau report and HMDA transmittal profile for the three identity paths. Omit or hold unavailable identity values according to the existing caller contract. Admit only exact pinned source keys that these rules use in scope. Keep the source-only depository asset estimate outside the nondepository LOS scope.
 - Reconcile from checkpoint `2efce3b` or current branch, run the exact gate, and mark this step done when green.
