@@ -1,15 +1,15 @@
 ---
 id: 08d-d16-warning-proof
-status: pending
+status: done
 depends_on: [08c-d16-warning]
 touches:
   - tests/test_suite_projection.py
 lane: none
 gate: python3 scripts/check_rdd_coverage.py --inventory && python3 scripts/dev.py test tests/test_suite_projection.py tests/rules/test_ar15.py tests/acceptance/test_at_12.py
 requirements: [R1, R5]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: claude sonnet
+claimed_at: "2026-12-15T00:42:38Z"
+evidence: gate passed 2026-12-15 (driver-verified)
 ---
 
 # Exercise the warning when some exposure is missing
