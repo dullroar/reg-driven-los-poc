@@ -948,3 +948,120 @@ def test_d17_review_preserves_history_and_names_independent_gaps(seeded_rt, monk
         "d17_reconciliation_tolerance_unavailable"
         in _d17_review(active, request, calculation, {"status": "not_provided"}, set())["reviews"]
     )
+
+
+def test_d08_real_revision_binds_policy_and_preserves_original(rt, monkeypatch):
+    import los.operations.documents  # noqa: F401 - register the document link event
+    from los.errors import FactError
+    from los.services import valuation
+    from los.services.facts import create_row, record_facts
+    from los.workflow.events import events_of, record_event
+    from tests.services.test_valuation import CONFIRMED, collateral
+
+    rt.clock.set(at(2027, 3, 3))
+    app, collateral_id = collateral(rt)
+    rt.conn.execute(
+        "INSERT INTO app_user (user_id,display_name,roles,party_id) "
+        "VALUES ('eval','Evaluator','[\"appraiser\"]','eval-party')"
+    )
+    valuation_id = valuation.order_valuation(rt, collateral_id, by="u1", evaluator_party_id="eval-party")
+    initial = {
+        "valuation_kind": "appraisal",
+        "value": "80000.00",
+        "value_basis": "as_is",
+        "effective_date": date(2027, 3, 1),
+        "report_date": date(2027, 3, 3),
+        "approaches_used": ["sales_comparison"],
+        **CONFIRMED,
+    }
+    valuation.complete_valuation(rt, valuation_id, initial, by="eval")
+    (original,) = events_of(rt, app, "EV-08")
+    assert original.payload["d08_policy"]["board_record"] == "BRD-2026-CEV-01"
+    assert original.payload["d08_policy"]["bank_approval"] == "review"
+    document = create_row(rt, "document", by="u1")
+    record_facts(
+        rt,
+        "document",
+        document,
+        {
+            "document_type": "appraisal_report",
+            "source": "synthetic",
+            "hash": "synthetic-hash",
+            "received_or_generated_at": rt.clock.now(),
+        },
+        by="u1",
+        source="staff_observed",
+    )
+    record_event(rt, app, "application_document_recorded", by="u1", payload={"document_id": document})
+    revision = {**initial, "value": "81000.00"}
+    original_read = suite_data.read_los_policy_adoption
+
+    def missing(conn, key, day, **kw):
+        return (
+            suite_data.PolicyAdoption("review")
+            if key == "lender.d08.material_review"
+            else original_read(conn, key, day, **kw)
+        )
+
+    monkeypatch.setattr(suite_data, "read_los_policy_adoption", missing)
+    with pytest.raises(FactError, match="valuation policy"):
+        valuation.revise_valuation(
+            rt,
+            valuation_id,
+            revision,
+            by="eval",
+            predecessor_event_id=original.event_id,
+            document_id=document,
+            reason="synthetic correction",
+        )
+    assert len(events_of(rt, app, "EV-08")) == 1
+
+    def changed(conn, key, day, **kw):
+        row = original_read(conn, key, day, **kw)
+        return (
+            replace(row, selected=replace(row.selected, value="different"))
+            if key == "lender.d08.material_review"
+            else row
+        )
+
+    monkeypatch.setattr(suite_data, "read_los_policy_adoption", changed)
+    with pytest.raises(FactError, match="valuation policy"):
+        valuation.revise_valuation(
+            rt,
+            valuation_id,
+            revision,
+            by="eval",
+            predecessor_event_id=original.event_id,
+            document_id=document,
+            reason="synthetic correction",
+        )
+    monkeypatch.setattr(suite_data, "read_los_policy_adoption", original_read)
+    with pytest.raises(FactError, match="dates need review"):
+        valuation.revise_valuation(
+            rt,
+            valuation_id,
+            {**revision, "report_date": date(2027, 3, 4)},
+            by="eval",
+            predecessor_event_id=original.event_id,
+            document_id=document,
+            reason="synthetic correction",
+        )
+    assert len(events_of(rt, app, "EV-08")) == 1
+    (new_id,) = valuation.revise_valuation(
+        rt,
+        valuation_id,
+        revision,
+        by="eval",
+        predecessor_event_id=original.event_id,
+        document_id=document,
+        reason="synthetic correction",
+    )
+    row = rt.conn.execute(
+        "SELECT predecessor_event_id, materiality, facts_json FROM valuation_version WHERE event_id=?", (new_id,)
+    ).fetchone()
+    assert row["predecessor_event_id"] == original.event_id and row["materiality"] == "material"
+    prior = rt.conn.execute(
+        "SELECT facts_json FROM valuation_version WHERE event_id=?", (original.event_id,)
+    ).fetchone()
+    assert json.loads(prior[0])["value"] == "80000.00"
+    assert json.loads(row["facts_json"])["value"] == "81000.00"
