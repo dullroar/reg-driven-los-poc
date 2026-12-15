@@ -491,6 +491,12 @@ def project_base_parameters(native: bytes, settings: list[dict]) -> bytes:
             ("institution", "Int", "calendar days", "P-10"),
             integer,
         ),
+        (
+            "internal_hold_limit_pct",
+            ("policy", "effective_date", "decimal", "percent"),
+            ("institution", "Decimal", "percent of the lending limit base", "P-9"),
+            rf"{integer}(?:\.[0-9]+)?",
+        ),
     )
     setting_fields = ("kind", "scope", "selector", "type", "unit")
     for name, contract, native_contract, value_pattern in parameters:
@@ -506,6 +512,12 @@ def project_base_parameters(native: bytes, settings: list[dict]) -> bytes:
         value = rows[0]["value"]
         if not isinstance(value, str) or not re.fullmatch(value_pattern, value):
             raise ValueError(f"invalid {decision} {value_type} value: {name}")
+        try:
+            date.fromisoformat(rows[0]["start"])
+        except (TypeError, ValueError):
+            raise ValueError(f"invalid {decision} effective date: {name}") from None
+        if name.endswith("_pct") and not 0 <= Decimal(value) <= 100:
+            raise ValueError(f"invalid {decision} percent range: {name}")
         selected = [row for row in records[1:] if row and row[0] == name]
         if len(selected) != 1 or len(selected[0]) != len(header):
             raise ValueError(f"missing or duplicate {decision} parameter: {name}")
