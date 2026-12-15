@@ -652,6 +652,8 @@ def test_escrow_real_small_creditor_exemption_applies(seeded_rt):
     from los.services.pricing import price
 
     app, request = "s01-app-1", "s01-cr-1"
+    # Isolated legacy replay: OI-02 predates the matched prospective decision.
+    seeded_rt.conn.execute("DELETE FROM rdd_binding")
     run_rules(seeded_rt, app)
     assert current(seeded_rt.conn, "AR-03", request).outcome == "covered", current(seeded_rt.conn, "AR-03", request)
     price(seeded_rt, request, {"note_rate": "10.000", "rate_type": "fixed", "rate_set_date": date(2027, 3, 1)}, by="u1")
@@ -664,6 +666,32 @@ def test_escrow_real_small_creditor_exemption_applies(seeded_rt):
     from los.workflow.gates import check
 
     assert "DL-17_NOT_MET" not in {blocker.code for blocker in check(seeded_rt, "G-05", app).blockers}
+
+
+@pytest.mark.spec("DL-17", "G-05", "AR-05")
+def test_matched_march_small_creditor_needs_independent_exemption(seeded_rt):
+    from los.rules.determinations import current
+    from los.rules.engine import run_rules
+    from los.services.pricing import price
+
+    app, request = "s01-app-1", "s01-cr-1"
+    seeded_rt.store.set(
+        "credit_request",
+        request,
+        "expected_closing_date",
+        date(2027, 3, 3),
+        source="staff_observed",
+        collected_by="u1",
+        change_reason="Synthetic expected closing",
+    )
+    run_rules(seeded_rt, app)
+    price(seeded_rt, request, {"note_rate": "10.000", "rate_type": "fixed", "rate_set_date": date(2027, 3, 1)}, by="u1")
+    run_rules(seeded_rt, app)
+    determination = current(seeded_rt.conn, "AR-05", request)
+    assert determination.outcome == "hpml"
+    assert determination.details["escrow_required"] is True, (determination.details, determination.missing_facts)
+    assert determination.details["escrow_exemption"] == ""
+    assert condition_state(seeded_rt, app, "DL-17") == "open"
 
 
 @pytest.mark.spec("DL-25", "DT-1")

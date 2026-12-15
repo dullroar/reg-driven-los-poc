@@ -1,8 +1,10 @@
 ---
 id: 10d-collateral-rule-readers
 status: pending
-depends_on: [08-farm-values]
+depends_on: [08-farm-values, 10c-farm-rule-readers]
 touches:
+  - scripts/check_rdd_coverage.py
+  - src/los/rdd_reader_deltas.json
   - src/los/rules/ar13_collateral_evaluation_type.py
   - src/los/rules/ar16_flood.py
   - src/los/rules/flood_escrow.py
@@ -21,7 +23,7 @@ evidence: ""
 
 ## Inputs and boundaries
 
-Read [shared decisions](../reference/contract.md), [lender decisions](../reference/lender-decisions.md), [regulatory-decisions.md](../reference/regulatory-decisions.md) (especially Sections 1, 3, 4.3, and 5), and [08-farm-values](08-farm-values.md). Preserve every existing test assertion, historical replay, and legacy-binding fallback. Do NOT edit `docs/rdd-mapping.csv`, `src/los/rdd_reader_deltas.json`, `scripts/check_rdd_coverage.py`, or any file outside `touches` — [10-controls](10-controls.md) reconciles the mapping ledger and reader delta receipt hashes after this step merges.
+Read [shared decisions](../reference/contract.md), [lender decisions](../reference/lender-decisions.md), [regulatory-decisions.md](../reference/regulatory-decisions.md) (especially Sections 1, 3, 4.3, and 5), and [08-farm-values](08-farm-values.md). Preserve every existing test assertion, historical replay, and legacy-binding fallback. Update the exact reader receipt for the groups this step changes, keep them held, and update only the receipt hash in `scripts/check_rdd_coverage.py`. Keep the mapping ledger for [10-controls](10-controls.md).
 
 ## Work
 

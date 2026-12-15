@@ -247,10 +247,12 @@ def _threshold(
 ) -> tuple[Decimal, str]:
     """Return the spread threshold of 12 CFR 1026.35(a)(1) and a short name of the lien kind."""
     binding = _binding(ctx)
-    spreads = None
-    if binding != "legacy":
-        if binding != "matched":
-            raise MissingFact("parameter", "hpml.rate_spread_thresholds", "verified_release")
+    if binding not in ("legacy", "matched"):
+        raise MissingFact("parameter", "hpml.rate_spread_thresholds", "verified_release")
+
+    def checked_spreads() -> dict[str, Decimal] | None:
+        if binding == "legacy":
+            return None
         row = ctx.setting(
             "hpml.rate_spread_thresholds",
             unit="none",
@@ -274,7 +276,10 @@ def _threshold(
                 raise ValueError
         except (KeyError, TypeError, ValueError, ArithmeticError):
             raise MissingFact("parameter", "hpml.rate_spread_thresholds", "invalid_row") from None
+        return spreads
+
     if not first_lien:
+        spreads = checked_spreads()
         return (
             spreads["subordinate_lien"] if spreads is not None else ctx.param("hpml_spread_subordinate")
         ), "subordinate lien"
@@ -307,6 +312,7 @@ def _threshold(
         if not applicable.is_finite() or applicable < limit or not evidence.get("source_sha256"):
             raise MissingFact("credit_request", credit_request_id, "hpml_limit_evidence")
         limit = applicable
+    spreads = checked_spreads()
     if amount > limit:
         return (
             spreads["first_lien_above_limit"] if spreads is not None else ctx.param("hpml_spread_first_lien_jumbo")

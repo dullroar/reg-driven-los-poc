@@ -57,8 +57,8 @@ Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decis
 | [10a-retention](steps/10a-retention.md) | Select retention policy at final committee disposition | 07j-policy-adoption | worker |
 | [10b-scorecard-projection](steps/10b-scorecard-projection.md) | Project the dated fictional scorecard settings | 08d-d16-warning-proof | worker |
 | [10c-farm-rule-readers](steps/10c-farm-rule-readers.md) | Bind remaining Farm Credit, eligibility, territory, YBS and lending-limit readers | 08-farm-values | worker |
-| [10d-collateral-rule-readers](steps/10d-collateral-rule-readers.md) | Bind remaining valuation and flood rule readers | 08-farm-values | worker |
-| [10e-consumer-rule-readers](steps/10e-consumer-rule-readers.md) | Bind remaining ECOA, VMI, FCRA, HMDA, ATR and MLA rule readers | 09-consumer-values | worker |
+| [10d-collateral-rule-readers](steps/10d-collateral-rule-readers.md) | Bind remaining valuation and flood rule readers | 08-farm-values, 10c-farm-rule-readers | worker |
+| [10e-consumer-rule-readers](steps/10e-consumer-rule-readers.md) | Bind remaining ECOA, VMI, FCRA, HMDA, ATR and MLA rule readers | 09-consumer-values, 10d-collateral-rule-readers | worker |
 | [10-controls](steps/10-controls.md) | Remove remaining lender defaults and enforce drift checks | 08-farm-values, 09-consumer-values, 07i-flood-order, 07k-escrow-evidence, 07l-review-wire-v11, 07m-flood-reader-inventory, 07n-ybs-experience-evidence, 10a-retention, 20b-poc-prep, 10b-scorecard-projection, 10c-farm-rule-readers, 10d-collateral-rule-readers, 10e-consumer-rule-readers | worker |
 | [11-snapshot](steps/11-snapshot.md) | Build a minimized, dated snapshot of one credit request | 10-controls | worker |
 | [12-map-farm](steps/12-map-farm.md) | Map ELIG, TERR, LLIM, BRR using native evidence | 11-snapshot | worker |

@@ -7,7 +7,7 @@
       "path": "src/los/deadlines/conditions.py",
       "reason": "Rate-review notice conditions changed; review the legal and policy reader separation.",
       "sha256": "056281d8e3c685095d33115513be286c8ef3cdbf6effaa0f30442bcad3e63b1a",
-      "source_step": "07-rights",
+      "source_step": "07-rights (baseline f3dd7bef)",
       "status": "held",
       "tuples": 19
     },
@@ -17,19 +17,29 @@
       "path": "src/los/deadlines/engine.py",
       "reason": "Pricing and notice clock conditions changed; review each dated reader and hold.",
       "sha256": "79db92d01d851a253d7d3ff938a3b018ddb4999389b6dd4b4f56cdbf16de4c6c",
-      "source_step": "06-pricing, 07-rights",
+      "source_step": "06-pricing, 07-rights (baseline db5acb08)",
       "status": "held",
       "tuples": 18
     },
     {
       "focused_test": "tests/api/test_rdd_flood_order.py",
-      "occurrences": 100,
+      "occurrences": 149,
       "path": "src/los/deadlines/flood_duties.py",
       "reason": "Held origination proof can open separate building duties; review D12 readers, dated applicability and closing-time evidence before conversion.",
-      "sha256": "557ad10d41311a1071a3f8710160173170656c9decf0f64f37abfd20d278b302",
-      "source_step": "07i-flood-order",
+      "sha256": "8a1a364593fa3bf9b4d4eb33b877f526817cf1e2cec5e1765d029a6959ac221a",
+      "source_step": "07i-flood-order (baseline 189a0b6b)",
       "status": "held",
-      "tuples": 62
+      "tuples": 88
+    },
+    {
+      "focused_test": "tests/api/test_rdd_flood_order.py",
+      "occurrences": 30,
+      "path": "src/los/deadlines/flood_sibling_evidence.py",
+      "reason": "Baseline reader changes await independent source and behavior review.",
+      "sha256": "fb38fabb2901823a237246b6ab003eb0be2214f377c4587fbceea908ec95dcb0",
+      "source_step": "baseline source commit 240d482c",
+      "status": "held",
+      "tuples": 26
     },
     {
       "focused_test": "tests/api/test_rdd_year_end.py",
@@ -37,7 +47,7 @@
       "path": "src/los/deadlines/notice_clocks.py",
       "reason": "Pricing and HMDA final-action timing changed; review their source and dated scope.",
       "sha256": "165569a97376ce9603cfc808223be1b108837c358a64fa53b504118de4687f76",
-      "source_step": "06-pricing, 07b-year-end",
+      "source_step": "06-pricing, 07b-year-end (baseline 4308b73c)",
       "status": "held",
       "tuples": 46
     },
@@ -47,19 +57,169 @@
       "path": "src/los/deadlines/rdd_rights.py",
       "reason": "D02 policy selection uses authenticated versioned projection; the remaining local rights readers stay held for independent review.",
       "sha256": "38bfbe954cc7c8a50d9e98d003fdc83ff394df79160f0a874b71e8fe839cdd51",
-      "source_step": "07-rights",
+      "source_step": "07-rights (baseline 49ede238)",
       "status": "held",
       "tuples": 244
     },
     {
       "focused_test": "tests/rules/test_ar05.py",
-      "occurrences": 84,
+      "occurrences": 275,
       "path": "src/los/rules/ar05_hpml.py",
       "reason": "HPML pricing and principal evidence changed; review each local reader during the settings migration. Provisional determination wording updated for the screen standard.",
-      "sha256": "211642f781ad9c9dc964d503c4302b9fe8a0a68e3d60a6e1b7f7482f52dd02a3",
-      "source_step": "06-pricing, 06a-baseline, 07a-hpml-close",
+      "sha256": "ed8dadcb8f37726159fad1469961ffeb80dde1295932f33dfcccc4d0fa454747",
+      "source_step": "06-pricing, 06a-baseline, 07a-hpml-close (baseline f2648eed)",
       "status": "held",
-      "tuples": 60
+      "tuples": 146
+    },
+    {
+      "focused_test": "tests/rules/test_ar06.py",
+      "occurrences": 106,
+      "path": "src/los/rules/ar06_reg_b_notice_regime.py",
+      "reason": "Baseline reader changes await independent source and behavior review.",
+      "sha256": "e962a78121bfafa2c237149ae4b64b615ffe1296b321779d0c59846b69844b32",
+      "source_step": "baseline source commit 2efce3b4",
+      "status": "held",
+      "tuples": 76
+    },
+    {
+      "focused_test": "tests/rules/test_ar07.py",
+      "occurrences": 85,
+      "path": "src/los/rules/ar07_reg_b_appraisal_and_monitoring.py",
+      "reason": "Baseline reader changes await independent source and behavior review.",
+      "sha256": "0e9154bc45e097ce32aaf3021c54a869c4cc06330bed461fbf3e0efdf3aae70c",
+      "source_step": "baseline source commit 4a03565a",
+      "status": "held",
+      "tuples": 67
+    },
+    {
+      "focused_test": "tests/rules/test_ar08.py",
+      "occurrences": 19,
+      "path": "src/los/rules/ar08_hmda.py",
+      "reason": "Baseline reader changes await independent source and behavior review.",
+      "sha256": "a5b78c7a81d812cfd6c639dc5f67092dec3e1d3a26b41a31a8ace7df2c0020f6",
+      "source_step": "baseline source commit 0978ea0a",
+      "status": "held",
+      "tuples": 16
+    },
+    {
+      "focused_test": "tests/rules/test_ar10.py",
+      "occurrences": 110,
+      "path": "src/los/rules/ar10_eligibility_class.py",
+      "reason": "Baseline reader changes await independent source and behavior review.",
+      "sha256": "b5af3027de5e5d9b0ac120d5b32a5d82ec294d4ada3006671365b82e36b25a23",
+      "source_step": "baseline source commit faf684c8",
+      "status": "held",
+      "tuples": 61
+    },
+    {
+      "focused_test": "tests/rules/test_ar11.py",
+      "occurrences": 104,
+      "path": "src/los/rules/ar11_scope_of_financing.py",
+      "reason": "Baseline reader changes await independent source and behavior review.",
+      "sha256": "56bae325d9061b0eb1fcc164c590862c2405465d499b1854e3ddbc4db407566f",
+      "source_step": "baseline source commit faf684c8",
+      "status": "held",
+      "tuples": 71
+    },
+    {
+      "focused_test": "tests/rules/test_ar12.py",
+      "occurrences": 131,
+      "path": "src/los/rules/ar12_territory.py",
+      "reason": "Baseline reader changes await independent source and behavior review.",
+      "sha256": "0c0814bb0dbf0154d23b39fdea2a25d7f2b05a158c6905f39c461ccdb56b6751",
+      "source_step": "baseline source commit 94848d48",
+      "status": "held",
+      "tuples": 86
+    },
+    {
+      "focused_test": "tests/rules/test_ar13.py",
+      "occurrences": 94,
+      "path": "src/los/rules/ar13_collateral_evaluation_type.py",
+      "reason": "Baseline reader changes await independent source and behavior review.",
+      "sha256": "c2af06c9457a3e023269e4cf2bb9ee1fb71df41be104e767c75c83154aac8a75",
+      "source_step": "baseline source commit ec5790c2",
+      "status": "held",
+      "tuples": 62
+    },
+    {
+      "focused_test": "tests/rules/test_ar14.py",
+      "occurrences": 130,
+      "path": "src/los/rules/ar14_ybs.py",
+      "reason": "Baseline reader changes await independent source and behavior review.",
+      "sha256": "a5523b8fbbf36dab05900ad8f1e3f5e6680805958e068198781e3ed0536e5e6f",
+      "source_step": "baseline source commit 9116d9a6",
+      "status": "held",
+      "tuples": 94
+    },
+    {
+      "focused_test": "tests/rules/test_ar15.py",
+      "occurrences": 124,
+      "path": "src/los/rules/ar15_lending_limit.py",
+      "reason": "Baseline reader changes await independent source and behavior review.",
+      "sha256": "4af18c1b37c565c00d05d81453a08d570dd691c2b00546d05da3675120af61aa",
+      "source_step": "baseline source commit 01921d65",
+      "status": "held",
+      "tuples": 85
+    },
+    {
+      "focused_test": "tests/rules/test_ar16.py",
+      "occurrences": 268,
+      "path": "src/los/rules/ar16_flood.py",
+      "reason": "Baseline reader changes await independent source and behavior review.",
+      "sha256": "1896bed81bba8f30ebd803235735a4b78ac2da0de5600735024d56e2a601fbf0",
+      "source_step": "baseline source commit 3518c5d1",
+      "status": "held",
+      "tuples": 137
+    },
+    {
+      "focused_test": "tests/rules/test_ar18.py",
+      "occurrences": 69,
+      "path": "src/los/rules/ar18_risk_based_pricing.py",
+      "reason": "Baseline reader changes await independent source and behavior review.",
+      "sha256": "94da9b88b3af9c708038d35b11879392bbd4cd93e2b96d8c2d0b1e55dc4e57f9",
+      "source_step": "baseline source commit 2efce3b4",
+      "status": "held",
+      "tuples": 56
+    },
+    {
+      "focused_test": "tests/rules/test_ar19.py",
+      "occurrences": 202,
+      "path": "src/los/rules/ar19_hvcre.py",
+      "reason": "Baseline reader changes await independent source and behavior review.",
+      "sha256": "8a0bcef887b56fd9a9afc07c5b19007917b8c88082063dd0588a17220b89ccae",
+      "source_step": "baseline source commit 701ba0c9",
+      "status": "held",
+      "tuples": 116
+    },
+    {
+      "focused_test": "tests/rules/test_ar20.py",
+      "occurrences": 67,
+      "path": "src/los/rules/ar20_respa_coverage.py",
+      "reason": "Baseline reader changes await independent source and behavior review.",
+      "sha256": "532c09f5702106432db92d321c642423dabc252daf46db33f2879ef95b362b06",
+      "source_step": "baseline source commit 5141cbcf",
+      "status": "held",
+      "tuples": 43
+    },
+    {
+      "focused_test": "tests/rules/test_mla_order_period.py",
+      "occurrences": 132,
+      "path": "src/los/rules/ar21_mla_coverage.py",
+      "reason": "Baseline reader changes await independent source and behavior review.",
+      "sha256": "6854cbf66b4a4e367f7b8d62e4e87f74d0df7bee1124ed7e65b669c106fcb8ec",
+      "source_step": "baseline source commit ce96e2c0",
+      "status": "held",
+      "tuples": 85
+    },
+    {
+      "focused_test": "tests/rules/test_ar22.py",
+      "occurrences": 176,
+      "path": "src/los/rules/ar22_ability_to_repay.py",
+      "reason": "Baseline reader changes await independent source and behavior review.",
+      "sha256": "da390573f89858511819453c153e8c355e1c1938033b411a0e178b7b408f7b20",
+      "source_step": "baseline source commit 7fad839f",
+      "status": "held",
+      "tuples": 103
     }
   ],
   "version": 1
