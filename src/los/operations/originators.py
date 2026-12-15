@@ -332,10 +332,10 @@ def correct(call: Call) -> dict:
                 raise WorkflowError("The evidence versions do not match the original correction.")
             result = {"correction_id": previous["correction_id"], "disposition": previous["disposition"]}
         else:
-            if not _correction_policy(call.rt, action):
-                raise WorkflowError("The dated originator correction policy is unavailable or needs review.")
             if hmda.is_locked(call.rt, quarter) and not _locked_correction_policy(call.rt):
                 raise WorkflowError("The dated locked-amendment policy is unavailable or needs review.")
+            if not _correction_policy(call.rt, action):
+                raise WorkflowError("The dated originator correction policy is unavailable or needs review.")
             stored = conn.execute(
                 'SELECT r."row", l.sources FROM hmda_register_row r JOIN hmda_register_lineage l '
                 "USING (credit_request_id,quarter) WHERE r.credit_request_id=? AND r.application_id=? AND r.quarter=?",
