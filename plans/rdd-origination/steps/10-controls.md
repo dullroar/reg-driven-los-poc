@@ -172,3 +172,8 @@ date before funding and keeps the booking assertion. The full check still
 needs the reader inventory repair. The baseline code has 22 change groups.
 The record contains six groups, including two with stale digests. Keep the
 pending groups held when the record is refreshed.
+
+The full runner also exposed a recursive witness launch during collection in
+its scratch worktree. Repair `726806a4` keeps imports from launching either
+witness script and lets direct CLI runs use the configured locked environment.
+Scratch collection succeeded after the repair.

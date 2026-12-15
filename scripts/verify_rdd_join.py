@@ -22,7 +22,10 @@ from decimal import Decimal
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-if Path(sys.prefix).resolve() != (ROOT / ".venv").resolve():
+configured_venv = Path(os.environ.get("UV_PROJECT_ENVIRONMENT") or ".venv")
+if not configured_venv.is_absolute():
+    configured_venv = ROOT / configured_venv
+if __name__ == "__main__" and Path(sys.prefix).resolve() != configured_venv.resolve():
     os.execv(
         sys.executable, [sys.executable, str(ROOT / "scripts/dev.py"), "run", "--", "python", __file__, *sys.argv[1:]]
     )
