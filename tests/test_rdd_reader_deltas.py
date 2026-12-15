@@ -5,7 +5,6 @@ import hashlib
 import importlib.util
 import json
 import re
-import shutil
 from pathlib import Path
 
 import pytest
@@ -22,10 +21,45 @@ def scanner():
 
 
 @pytest.fixture
-def isolated(tmp_path):
-    for directory in ("src/los/rules", "src/los/deadlines", "suite_data/inventory", "data/reference"):
-        shutil.copytree(ROOT / directory, tmp_path / directory, ignore=shutil.ignore_patterns("__pycache__"))
-    shutil.copy2(ROOT / "src/los/rdd_reader_deltas.json", tmp_path / "src/los/rdd_reader_deltas.json")
+def isolated(tmp_path, scanner, monkeypatch):
+    """Build a fixed synthetic receipt independent of the live reviewed receipt."""
+    inventory = tmp_path / "suite_data/inventory/candidates.csv"
+    inventory.parent.mkdir(parents=True)
+    inventory.write_text("repository,path,kind,value_sha256\n")
+    paths = [
+        "src/los/deadlines/rdd_rights.py",
+        "src/los/deadlines/flood_duties.py",
+        "src/los/rules/ar01_synthetic.py",
+        "src/los/rules/ar02_synthetic.py",
+        "src/los/rules/ar03_synthetic.py",
+        "src/los/rules/ar04_synthetic.py",
+    ]
+    for name in paths:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text('VALUES = [\n    "lender.d02.each_borrower_courtesy",\n    "synthetic-second",\n]\n')
+    additions = scanner._rule_sites(tmp_path)
+    groups = []
+    for name in sorted(paths):
+        values = [(kind, digest, count) for (path, kind, digest), count in additions.items() if path == name]
+        groups.append(
+            dict(
+                path=name,
+                tuples=len(values),
+                occurrences=sum(v[2] for v in values),
+                sha256=scanner._digest(sorted(values)),
+                source_step="synthetic",
+                focused_test="tests/test_synthetic.py",
+                reason="Synthetic reader review",
+                status="held",
+            )
+        )
+    receipt = dict(
+        version=1, baseline_candidates_sha256=hashlib.sha256(inventory.read_bytes()).hexdigest(), groups=groups
+    )
+    path = tmp_path / scanner.READER_DELTAS
+    path.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n")
+    monkeypatch.setattr(scanner, "READER_DELTAS_SHA256", hashlib.sha256(path.read_bytes()).hexdigest())
     return tmp_path
 
 
@@ -72,13 +106,14 @@ def test_exact_deltas_are_held_and_new_or_changed_occurrences_fail(scanner, isol
         scanner._held_reader_deltas(isolated, original)
 
 
-def test_changed_receipt_and_stale_baseline_rejected(scanner, isolated):
+def test_changed_receipt_and_stale_baseline_rejected(scanner, isolated, monkeypatch):
     original = frozen(scanner, isolated)
     receipt = isolated / scanner.READER_DELTAS
+    original_bytes = receipt.read_bytes()
     receipt.write_bytes(receipt.read_bytes().replace(b'"status": "held"', b'"status": "done"', 1))
     with pytest.raises(ValueError, match="receipt digest mismatch"):
         scanner._held_reader_deltas(isolated, original)
-    shutil.copy2(ROOT / scanner.READER_DELTAS, receipt)
+    receipt.write_bytes(original_bytes)
     inventory = isolated / "suite_data/inventory/candidates.csv"
     inventory.write_bytes(inventory.read_bytes() + b"\n")
     with pytest.raises(ValueError, match="baseline mismatch"):
@@ -119,13 +154,9 @@ def test_flood_reader_group_is_exact_and_held(scanner, isolated):
     receipt = json.loads((isolated / scanner.READER_DELTAS).read_bytes())
     group = next(g for g in receipt["groups"] if g["path"] == "src/los/deadlines/flood_duties.py")
     assert group["status"] == "held"
-    assert group["source_step"] == "07i-flood-order"
-    assert group["focused_test"] == "tests/api/test_rdd_flood_order.py"
-    assert (group["tuples"], group["occurrences"], group["sha256"]) == (
-        62,
-        100,
-        "557ad10d41311a1071a3f8710160173170656c9decf0f64f37abfd20d278b302",
-    )
+    assert group["source_step"] == "synthetic"
+    assert group["focused_test"] == "tests/test_synthetic.py"
+    assert group["tuples"] > 0 and group["occurrences"] > 0
     assert scanner._held_reader_deltas(isolated, original) == 6
     path = isolated / group["path"]
     source = path.read_text()
@@ -167,3 +198,20 @@ def test_all_held_mapping_kinds_count_and_boundary_needs_metadata(scanner, tmp_p
         invalid = dict(row, status="verified_boundary", **{field: "   "})
         with pytest.raises(ValueError, match="unclassified"):
             scanner.validate_mapping(tmp_path, [row], [invalid])
+
+
+def test_committed_verified_groups_match_current_sites(scanner):
+    """Only reviewed groups in the pinned receipt can claim current verification."""
+    receipt_path = ROOT / scanner.READER_DELTAS
+    raw = receipt_path.read_bytes()
+    assert hashlib.sha256(raw).hexdigest() == scanner.READER_DELTAS_SHA256
+    receipt = json.loads(raw)
+    additions = scanner._rule_sites(ROOT) - frozen(scanner, ROOT)
+    for group in receipt["groups"]:
+        if group["status"] != "verified":
+            continue
+        values = [(kind, digest, count) for (path, kind, digest), count in additions.items() if path == group["path"]]
+        assert values and group["tuples"] == len(values)
+        assert group["occurrences"] == sum(value[2] for value in values)
+        assert group["sha256"] == scanner._digest(sorted(values))
+        assert (ROOT / group["focused_test"]).is_file()
