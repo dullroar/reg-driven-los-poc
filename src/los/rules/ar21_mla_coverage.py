@@ -128,6 +128,30 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
             missing_facts=(f"determination:AR-01:{request}",),
             cites=("32 CFR 232.3(f)(1)",),
         )
+    installment_threshold = 4
+    if binding == "matched":
+        installments = ctx.setting(
+            "mla.consumer_credit.installments", unit="none", selector="event_date", value_type="object"
+        )
+        compliance = ctx.setting("mla.compliance_dates", unit="none", selector="event_date", value_type="object")
+        safe_harbor = ctx.setting(
+            "mla.covered_borrower.safe_harbor_timing", unit="none", selector="event_date", value_type="object"
+        )
+        try:
+            definition = installments.value
+            if definition["installments_operator"] != "gt" or definition["alternative"] != "finance_charge":
+                raise ValueError
+            installment_threshold = int(definition["installments"])
+            effective = datetime.fromisoformat(compliance.value["general_date"]).date()
+            if installment_threshold < 0 or ctx.as_of < effective:
+                raise ValueError
+            timing = safe_harbor.value
+            if int(timing["before_initiation_or_application_days"]) < 0 or int(timing["firm_offer_response_days"]) < 0:
+                raise ValueError
+        except (AttributeError, KeyError, TypeError, ValueError):
+            return Result(
+                INDETERMINATE, details={"basis": "source_unavailable"}, rationale="Dated MLA scope needs review."
+            )
     app = ctx.parent("credit_request", request, "application")
     primary = set()
     for link in ctx.children("application", app, "application_party"):
@@ -171,7 +195,7 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
         and mla_personal_scope.same_scope(ctx, request, tx["payload"])
         and (
             mla_personal_scope.cash_out_proved(ctx, request, tx["payload"])
-            or mla_personal_scope.current(ctx, request, tx["payload"])
+            or mla_personal_scope.current(ctx, request, tx["payload"], installment_threshold=installment_threshold)
         )
         and tx["payload"].get("consumer_credit") is True
         and tx["payload"].get("reg_z_disclosures_apply") is True
@@ -259,19 +283,6 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
             consumers.append(item)
         actual = next((item for item in consumers if item["status"] == "covered"), None)
         if actual:
-            if binding == "matched":
-                # The order row does not establish the dated consumer-credit applicability window.
-                return Result(
-                    INDETERMINATE,
-                    details={
-                        **actual,
-                        "consumers": consumers,
-                        "transaction_event_id": tx["id"],
-                        "basis": "legal_coverage_unverified",
-                    },
-                    rationale="The recorded status needs separately supported current consumer-credit applicability.",
-                    cites=("32 CFR 232.3(g)", "32 CFR 232.5(a)"),
-                )
             return Result(
                 "covered",
                 details={**actual, "consumers": consumers, "transaction_event_id": tx["id"]},

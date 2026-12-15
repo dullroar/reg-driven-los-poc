@@ -40,7 +40,7 @@ def same_scope(ctx, request, payload):
     return payload.get("credit_request_id") == request and payload.get("scope_snapshot") == scope
 
 
-def current(ctx, request, payload):
+def current(ctx, request, payload, *, installment_threshold=4):
     fresh = type(ctx)(ctx._source, ctx.as_of)
     scope = snapshot(fresh, request)
     ctx.facts_read.update(fresh.facts_read)
@@ -51,7 +51,7 @@ def current(ctx, request, payload):
         and payload.get("consumer_credit") is True
         and payload.get("reg_z_disclosures_apply") is True
         and type(payload.get("written_installment_count")) is int
-        and payload["written_installment_count"] > 4
+        and payload["written_installment_count"] > installment_threshold
         and bool(payload.get("written_agreement_document_id"))
         and _security_scope(ctx, request, payload, scope)
         and payload.get("scope_snapshot") == scope
