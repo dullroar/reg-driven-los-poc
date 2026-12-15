@@ -58,7 +58,7 @@ def body(deadline_id, receipt_id, doc):
 
 
 @pytest.mark.operation("flood.record_notice_timing_review")
-def test_independent_review_is_authorized_and_current_evidence_bound(api):
+def test_independent_review_is_authorized_and_current_evidence_bound(api, monkeypatch):
     clock(api, "2027-03-03T10:00:00-06:00")
     deadline, receipt = setup_notice(api)
     doc = document(api, app=APP)
@@ -73,6 +73,11 @@ def test_independent_review_is_authorized_and_current_evidence_bound(api):
     assert api.post(PATH, value, "u-comp").json()["event_id"] == result.json()["event_id"]
     assert not blocked(api, date(2027, 3, 12))
     assert blocked(api, date(2027, 3, 11))
+    from los.services import flood_timing_review
+
+    with monkeypatch.context() as scoped:
+        scoped.setattr(flood_timing_review, "read_los_setting", lambda *args, **kwargs: None)
+        assert blocked(api, date(2027, 3, 12))
     changed = fact(api, "document", doc, {"hash": "b" * 64})
     assert changed.status_code == 200, changed.text
     assert blocked(api, date(2027, 3, 12))
