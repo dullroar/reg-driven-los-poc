@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 import los.rules  # noqa: F401
+import los.suite_data as suite_data
 from los.rules.base import RuleContext, evaluate
 from los.rules.sources import DatabaseSource
 from los.suite_data import _canonical, _sha, read_los_setting
@@ -140,9 +141,13 @@ def test_territory_bound_charter_window_and_changed_county(farm, tmp_path, monke
     _fact(farm, "address", "TERR1", "county_fips", "19153")
     day = date(2026, 12, 13)
     result, _ = run(farm, "AR-12", APP, day)
-    assert result.outcome == "indeterminate" and result.details["candidate_territory"] == "in_territory"
-    assert result.details["settings"][0]["row_id"]
-    assert result.details["d05_policy"] == "review_required"
+    assert result.outcome == "in_territory"
+    with monkeypatch.context() as patch:
+        patch.setattr(suite_data, "select_continuity_overlay", lambda *args: None)
+        old, _ = run(farm, "AR-12", APP, day)
+        assert old.outcome == "indeterminate" and old.details["candidate_territory"] == "in_territory"
+        assert old.details["d05_policy"] == "review_required"
+        assert run(farm, "AR-12", APP, date(2026, 12, 14))[0].outcome == "indeterminate"
     assert run(farm, "AR-12", APP, date(2026, 12, 14))[0].outcome == "indeterminate"
     _mutate(
         farm,
@@ -155,15 +160,20 @@ def test_territory_bound_charter_window_and_changed_county(farm, tmp_path, monke
     assert changed.outcome == "indeterminate" and changed.details["candidate_territory"] == "board_policy_required"
 
 
-def test_lending_limit_missing_separate_dated_proofs(farm):
+def test_lending_limit_missing_separate_dated_proofs(farm, monkeypatch):
     _fact(farm, "party", PARTY, "existing_exposure", Decimal("30000000.01"))
     result, ctx = run(farm, "AR-15", APP, date(2027, 3, 3))
     assert result.outcome == "indeterminate"
     assert result.details["legal_threshold"] == "unavailable"
     assert any(x.key == "policy.native.lending_limit_base" for x in ctx.setting_reads)
-    assert "setting:llim.borrower.maximum_fraction:verified_dated_row" in result.missing_facts
-    result, _ = run(farm, "AR-15", APP, date(2026, 12, 7))
-    assert result.outcome == "indeterminate"
+    assert result.missing_facts == (f"application:{APP}:portfolio_reconciliation",)
+    with monkeypatch.context() as patch:
+        patch.setattr(suite_data, "select_continuity_overlay", lambda *args: None)
+        old, _ = run(farm, "AR-15", APP, date(2027, 3, 3))
+        assert "setting:llim.borrower.maximum_fraction:verified_dated_row" in old.missing_facts
+        old, _ = run(farm, "AR-15", APP, date(2026, 12, 7))
+        assert "setting:policy.native.lending_limit_base:verified_dated_row" in old.missing_facts
+    result, _ = run(farm, "AR-15", APP, date(2027, 8, 1))
     assert "setting:policy.native.lending_limit_base:verified_dated_row" in result.missing_facts
 
 
@@ -206,7 +216,10 @@ def test_processing_snapshot_and_changed_ownership(farm, tmp_path, monkeypatch):
     result, _ = run(farm, "AR-10", APP, day)
     assert result.outcome == "processing_marketing" and result.details["path"] == "pm_25_20_representation"
     assert result.details["settings"][0]["key"] == "elig.processing_marketing.ownership"
-    assert run(farm, "AR-10", APP, date(2026, 12, 8))[0].outcome == "indeterminate"
+    with monkeypatch.context() as patch:
+        patch.setattr(suite_data, "select_continuity_overlay", lambda *args: None)
+        assert run(farm, "AR-10", APP, date(2026, 12, 8))[0].outcome == "indeterminate"
+    assert run(farm, "AR-10", APP, date(2026, 12, 8))[0].outcome == "processing_marketing"
     _mutate(
         farm,
         tmp_path,
@@ -220,17 +233,17 @@ def test_processing_snapshot_and_changed_ownership(farm, tmp_path, monkeypatch):
 def test_lending_base_mutation_stays_held(farm, tmp_path, monkeypatch):
     _fact(farm, "party", PARTY, "existing_exposure", Decimal("20000000.01"))
     day = date(2027, 3, 3)
-    baseline, _ = run(farm, "AR-15", APP, day)
-    assert baseline.details["candidate_base"] == "200000000.00"
+    baseline, ctx = run(farm, "AR-15", APP, day)
+    base = next(x.value for x in ctx.setting_reads if x.key == "policy.native.lending_limit_base")
+    assert base == Decimal("200000000")
+    assert baseline.missing_facts == (f"application:{APP}:portfolio_reconciliation",)
     _mutate(
-        farm,
-        tmp_path,
-        monkeypatch,
-        "policy.native.lending_limit_base",
+        farm, tmp_path, monkeypatch, "policy.native.lending_limit_base",
         lambda x: x["rows"][1].update(value="210000000.00"),
     )
     changed, _ = run(farm, "AR-15", APP, day)
     assert changed.outcome == "indeterminate" and changed.details["candidate_base"] == "210000000.00"
+    assert "setting:llim.borrower.maximum_fraction:verified_dated_row" in changed.missing_facts
     assert changed.details["internal_warning"] == "unavailable"
 
 
