@@ -1,6 +1,6 @@
 ---
 id: 07q-continuity-guidance
-status: pending
+status: done
 depends_on: [07p-continuity-overlay]
 touches:
   - docs/rdd-continuity-decisions.json
@@ -10,9 +10,9 @@ touches:
 lane: none
 gate: python3 scripts/import_rdd.py --check && python3 scripts/project_rdd.py --check && python3 scripts/dev.py test tests/test_rdd_continuity.py tests/test_rdd_setting_reader.py tests/test_rdd_reader_deltas.py
 requirements: [R1, R2]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-15T16:48:49Z"
+evidence: gate passed 2026-12-15 (driver-verified)
 ---
 
 # Complete the dated YBS, HVCRE and TRID inputs

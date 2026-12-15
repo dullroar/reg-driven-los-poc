@@ -477,3 +477,60 @@ def test_unknown_demo_identity_does_not_become_fact(rt):
             rt.conn, row["key"], DAY, root=ROOT, unit=item["unit"], selector=item["selector"], value_type=item["type"]
         )
         assert selected is None or selected.authority_class is None
+
+
+@pytest.mark.parametrize(
+    ("key", "selector", "unit", "value_type", "start", "snapshot", "value"),
+    [
+        (
+            "ybs.fca.small_income_guidance",
+            "origination_date",
+            "none",
+            "object",
+            date(2024, 1, 1),
+            date(2024, 1, 1),
+            {
+                "accrual_fallback": "when cash basis information is unavailable",
+                "amount_usd": "350000",
+                "measure": "gross_cash_farm_income",
+                "operator": "lt",
+            },
+        ),
+        (
+            "hvcre.fca.implementation_guidance",
+            "origination_date",
+            "none",
+            "object",
+            date(2026, 1, 1),
+            date(2026, 1, 1),
+            {
+                "implementation_date": "2026-01-01",
+                "material_change": "reevaluate as new exposure when conditions in footnote 1 apply",
+                "prior_loans": "not subject to HVCRE risk weight",
+            },
+        ),
+        (
+            "trid.presumed_receipt.after_mailing",
+            "event_date",
+            "business_day",
+            "integer",
+            date(2026, 12, 10),
+            date(2026, 12, 10),
+            3,
+        ),
+    ],
+)
+def test_guidance_continuity_and_pinned_precedence(rt, key, selector, unit, value_type, start, snapshot, value):
+    from datetime import timedelta
+
+    args = dict(root=ROOT, selector=selector, unit=unit, value_type=value_type)
+    assert read_los_setting(rt.conn, key, start - timedelta(days=1), **args) is None
+    original = read_los_setting(rt.conn, key, snapshot, **args)
+    assert original is not None and original.value == value and original.authority_class is None
+    for day in (date(2027, 3, 1), date(2027, 3, 3)):
+        selected = read_los_setting(rt.conn, key, day, **args)
+        assert selected is not None and selected.value == value
+        assert selected.authority_class == "regulatory_alignment_policy"
+        assert selected.source and selected.source_url and selected.verified_snapshot_date
+        assert selected.extrapolation_method and selected.counsel_review_required_before_production is True
+        assert read_los_setting(rt.conn, key, day, root=ROOT, selector=selector, unit=unit, value_type="text") is None
