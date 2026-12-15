@@ -2296,6 +2296,7 @@ def test_hvcre_2025_source_dates_are_informational_and_stay_held(rt, monkeypatch
     assert result.outcome == "indeterminate" and result.details["applicability"] == "review_required"
     assert result.details["rule_effective_date"] == "2025-01-01"
     assert result.details["fca_implementation_date"] == "2026-01-01"
+    assert result.details["origination_date_basis"] == "expected_closing_provisional"
     rows = {row["key"]: row["row_id"] for row in result.details["setting_evidence"]}
     assert rows["hvcre.definition.conditions"] == "continuity-hvcre-definition-snapshot"
     assert rows["hvcre.fca.implementation_guidance"] == "hvcre-fca-guidance-2026"

@@ -136,6 +136,7 @@ def hvcre(ctx: RuleContext, credit_request_id: str) -> Result:
                     "rule_effective_date": "2025-01-01",
                     "fca_implementation_date": "2026-01-01",
                     "applicability": "review_required",
+                    "origination_date_basis": date_basis,
                     "setting_evidence": [
                         {
                             "key": row.key,
