@@ -182,7 +182,10 @@ The running full check found the same missing planned date in the IC-5 funding
 fixture. Commit `86c389f3` supplies the date in the shared fixture when it is
 absent. The five IC-3 and IC-5 tests passed with their existing assertions.
 
-The IC-7 threshold history test expects an approved local amount to take
-effect while a release is bound. Step 04-history holds a divergent amount
-until a matching release is installed. A change to the protected IC-7 fixture
-needs the owner's decision. Keep the matched-release hold while it is open.
+The owner directed us to keep the IC-7 test unchanged on the bound runtime.
+Use the independently approved local lending-limit base in standalone AR-15.
+Record the divergent value and provenance in the determination and its
+history. Keep the joined lending-limit review on hold for that mismatch until
+the matching release is installed. Keep the standalone hold for a loader
+value with no matching independent approval. Contract item 7 defines this
+split between standalone and joined review.
