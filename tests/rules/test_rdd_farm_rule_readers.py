@@ -240,3 +240,38 @@ def test_d15_policy_holds_separate_other_needs_and_pre_adoption():
         ctx.changed = None
     ctx.state = "before_adoption"
     assert _d15_policy_holds(ctx, "app", True) == []
+
+
+def test_d07_policy_candidate_holds_without_complete_inventory():
+    from los.rules.ar14_ybs import _D07_POLICIES, _d07_review
+
+    class Context:
+        state = "active"
+        missing = None
+
+        def matched_release(self):
+            return "bundle"
+
+        def policy_adoption(self, key, **kwargs):
+            return SimpleNamespace(status=self.state, bundle_id="bundle")
+
+        def setting(self, key, **kwargs):
+            name = key.rsplit(".", 1)[-1]
+            if name == self.missing:
+                return None
+            unit, kind, expected = _D07_POLICIES[name]
+            assert kwargs == {"unit": unit, "selector": "origination_date", "value_type": kind}
+            return SimpleNamespace(value=expected if expected is not None else Decimal("5"), bundle_id="bundle")
+
+        def fact(self, *args):
+            return "legal_entity"
+
+    ctx = Context()
+    result = _d07_review(ctx, ["entity"])
+    assert result["status"] == "review_required"
+    assert "party:entity:complete_owner_inventory_and_complex_structure_review" in result["missing_facts"]
+    for key in _D07_POLICIES:
+        ctx.missing = key
+        assert any(key in item for item in _d07_review(ctx, ["entity"])["missing_facts"])
+    ctx.state = "before_adoption"
+    assert _d07_review(ctx, ["entity"])["status"] == "before_adoption"

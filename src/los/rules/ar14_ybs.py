@@ -166,9 +166,73 @@ def _is_farmer(ctx: RuleContext, party_id: str) -> bool:
 def _flags(ctx: RuleContext, obligors: list[str], farmer_obligors: list[str], transaction_date: date) -> Result:
     dated = ctx.dated(transaction_date)
     try:
-        return _dated_flags(ctx, dated, obligors, farmer_obligors, transaction_date)
+        result = _dated_flags(ctx, dated, obligors, farmer_obligors, transaction_date)
+        if ctx.binding_status() == "matched" and any(
+            ctx.fact("party", party_id, "party_kind") != "individual" for party_id in obligors
+        ):
+            result.details["d07_review"] = _d07_review(dated, obligors)
+        return result
     finally:
         ctx.params_read.update(dated.params_read)
+
+
+_D07_POLICIES = {
+    "natural_person_limit": ("count", "integer", None),
+    "control_votes": ("percent", "decimal", None),
+    "material_owner": ("percent", "decimal", None),
+    "one_owner_method": ("none", "text", "one material owner for Young and Beginning"),
+    "entity_income": ("none", "text", "sole entity income"),
+    "complete_owners": ("none", "text", "complete inventory and beneficial ownership evidence"),
+    "active_producer": ("none", "text", "The qualifying material owner is an active producer."),
+    "complex_structure_review": (
+        "none",
+        "text",
+        "Refer trusts successors ambiguous control overlap and mixed structures for specialist review.",
+    ),
+    "no_credit_denial": ("none", "text", "This routing screen does not deny credit or decide Part 613 eligibility."),
+}
+
+
+def _d07_review(ctx: RuleContext, obligors: list[str]) -> dict:
+    """Report dated entity policy and evidence needs without granting clearance."""
+    bundle = ctx.matched_release()
+    missing = []
+    values = {}
+    before = 0
+    for name, (unit, value_type, expected) in _D07_POLICIES.items():
+        key = f"lender.d07.{name}"
+        adoption = ctx.policy_adoption(key, unit=unit, selector="origination_date", value_type=value_type)
+        if adoption.status == "before_adoption" and bundle and adoption.bundle_id == bundle:
+            before += 1
+            continue
+        row = ctx.setting(key, unit=unit, selector="origination_date", value_type=value_type)
+        if (
+            adoption.status != "active"
+            or adoption.bundle_id != bundle
+            or row is None
+            or not bundle
+            or row.bundle_id != bundle
+            or (expected is not None and row.value != expected)
+        ):
+            missing.append(f"setting:{key}:verified_dated_row")
+        else:
+            values[name] = row.value
+    if before == len(_D07_POLICIES):
+        return {"status": "before_adoption", "missing_facts": []}
+    missing.extend(
+        f"party:{party}:complete_owner_inventory_and_complex_structure_review"
+        for party in obligors
+        if ctx.fact("party", party, "party_kind") != "individual"
+    )
+    return {
+        "status": "review_required",
+        "missing_facts": missing,
+        "selected_thresholds": {
+            key: str(values[key])
+            for key in ("natural_person_limit", "control_votes", "material_owner")
+            if key in values
+        },
+    }
 
 
 def _dated_flags(
