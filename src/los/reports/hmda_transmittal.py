@@ -26,8 +26,34 @@ def profile(rt: Runtime, year: str) -> dict[str, str]:
     Parameter versions retain their source and approval history.
     """
     as_of = f"{year}-12-31"
+    from datetime import date
+
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_setting
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params) if hasattr(rt, "conn") and hasattr(rt, "catalog") else None
     result = {}
     for field, parameter in PROFILE_PARAMETERS.items():
+        if source is not None and source.binding_status() != "legacy" and parameter.startswith("hmda_"):
+            selected = read_los_setting(
+                rt.conn,
+                "policy.native." + parameter,
+                date.fromisoformat(as_of),
+                unit="none",
+                selector="effective_date",
+                value_type="text",
+            )
+            if (
+                selected is None
+                or source.binding_status() != "matched"
+                or selected.bundle_id != source.matched_release()
+                or selected.authority_class == "synthetic_demo_profile"
+            ):
+                continue
+            value = str(selected.value).strip()
+            if value and value != "Unknown":
+                result[field] = value
+            continue
         found = rt.params.get(parameter, as_of)
         if found and found[0] is not None and str(found[0]).strip() not in ("", "Unknown"):
             result[field] = str(found[0]).strip()
