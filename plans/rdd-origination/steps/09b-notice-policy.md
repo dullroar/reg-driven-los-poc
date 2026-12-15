@@ -1,6 +1,6 @@
 ---
 id: 09b-notice-policy
-status: pending
+status: done
 depends_on: [07c-originator, 07f-setting-binding, 07p-continuity-overlay]
 touches:
   - src/los/rules/ar01_primary_purpose.py
@@ -24,9 +24,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_notice_policy_rdd.py tests/rules/test_ar04.py tests/rules/test_ar06.py tests/rules/test_ar07.py tests/rules/test_ar08.py tests/rules/test_ar17.py tests/rules/test_ar18.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: reconcile no-worker
+claimed_at: "2026-12-15T17:48:20Z"
+evidence: gate passed 2026-12-15 (driver-verified)
 ---
 
 # Read dated coverage and notice settings
