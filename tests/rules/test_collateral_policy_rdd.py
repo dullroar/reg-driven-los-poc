@@ -300,3 +300,26 @@ def test_hvcre_2027_guidance_and_definition_from_matched_release(rt):
     assert evidence["lender.d25.guidance_adoption_date"] == "d25-guidance-adoption-date"
     assert evidence["hvcre.fca.implementation_guidance"] == "continuity-hvcre-fca-guidance-2026"
     assert evidence["hvcre.definition.conditions"] == "continuity-hvcre-definition-snapshot"
+
+
+def test_cev_synthetic_board_adoption_is_separate_evidence(rt):
+    day = date(2027, 3, 3)
+    bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+    ctx = test_ar13.context(value="250000")
+    ctx.as_of = day
+    ctx._source.binding_status = lambda: "matched"
+    ctx._source.matched_release = lambda: bundle
+    ctx._source.setting = lambda key, when, **args: read_los_setting(rt.conn, key, when, root=ROOT, **args)
+    result = evaluate("AR-13", ctx, "CL1")
+    board = result.details["board_adoption"]
+    assert board["record_id"] == "BRD-2026-CEV-01"
+    assert board["authority_class"] == "synthetic_demo_profile"
+    assert board["source_url"] and board["counsel_review_required_before_production"] is True
+    assert "bank_approval" not in board and "evaluator_independence" not in board
+    real_setting = ctx._source.setting
+    ctx._source.setting = lambda key, when, **args: (
+        None if key == "policy.native.cev_board_adoption" else real_setting(key, when, **args)
+    )
+    missing = evaluate("AR-13", ctx, "CL1")
+    assert missing.details["board_adoption"] == {"status": "review"}
+    assert missing.outcome == result.outcome

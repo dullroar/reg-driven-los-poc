@@ -2876,5 +2876,22 @@
     "extrapolation_method": "None; offline demonstration policy extends the pinned source value.",
     "counsel_review_required_before_production": true,
     "rationale": "Consumer Financial Protection Bureau interpretation; actual delivery and contrary receipt evidence remain separate. 12 CFR 1026.19(e)(1)(iv) and (f)(1)(iii), with comments. For the specified non-personal delivery, receipt is presumed three precise business days after delivery or mailing, subject to contrary evidence. HPML uses a distinct creditor business-day rule. Snapshot only."
+  },
+  {
+    "key": "policy.native.cev_board_adoption",
+    "row_id": "synthetic-cev-board-adoption",
+    "effective_start": "2026-01-01",
+    "effective_end": "ongoing",
+    "value": {
+      "record_id": "BRD-2026-CEV-01",
+      "synthetic_demo_profile": true
+    },
+    "authority_class": "synthetic_demo_profile",
+    "citation": "FCA collateral evaluations; 12 CFR 614.4245",
+    "source_url": "https://www.fca.gov/bank-oversight/guidance-faqs/collateral-evaluations",
+    "verified_snapshot_date": "2026-12-15",
+    "extrapolation_method": "None; synthetic offline demonstration governance record.",
+    "counsel_review_required_before_production": true,
+    "rationale": "Synthetic board adoption for the demonstration. Separate bank approvals, evaluator independence, appraisal completion and exemptions require their own evidence."
   }
 ]

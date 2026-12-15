@@ -189,6 +189,28 @@ def collateral_evaluation_type(ctx: RuleContext, collateral_link_id: str) -> Res
         exemption_reason,
     )
     if selected is not None:
+        board = ctx.setting("policy.native.cev_board_adoption", unit="none", selector="event_date", value_type="object")
+        if (
+            board is not None
+            and ctx.binding_status() == "matched"
+            and board.bundle_id == ctx.matched_release()
+            and board.authority_class == "synthetic_demo_profile"
+            and board.value == {"record_id": "BRD-2026-CEV-01", "synthetic_demo_profile": True}
+        ):
+            details["board_adoption"] = {
+                "record_id": board.value["record_id"],
+                "row_id": board.row_id,
+                "bundle_id": board.bundle_id,
+                "as_of": board.as_of,
+                "authority_class": board.authority_class,
+                "source": board.source,
+                "source_url": board.source_url,
+                "verified_snapshot_date": board.verified_snapshot_date,
+                "extrapolation_method": board.extrapolation_method,
+                "counsel_review_required_before_production": board.counsel_review_required_before_production,
+            }
+        else:
+            details["board_adoption"] = {"status": "review"}
         details["setting_evidence"] = {
             "key": selected.key,
             "row_id": selected.row_id,
