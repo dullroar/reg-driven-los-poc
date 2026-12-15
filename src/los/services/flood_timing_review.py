@@ -157,10 +157,14 @@ def record(rt, app, deadline_id, receipt_event_id, closing, document_id, reason,
         if by in (context["sent_by"], context["receipt_recorded_by"]):
             raise FactError("A different reviewer must review the notice timing.")
         document = _escrow_document(rt, app, document_id, now)
+        link = next(
+            e for e in events_of(rt, app, "application_document_recorded") if e.event_id == document["event_id"]
+        )
         payload = {
             "deadline_id": deadline_id,
             "context": context,
             "document": document,
+            "document_link": {"occurred_at": link.occurred_at.isoformat(), "recorded_at": link.recorded_at.isoformat()},
             "reason": reason.strip(),
             "affirmative": True,
         }
@@ -213,6 +217,16 @@ def valid(rt, app, duty, closing):
             if row is None:
                 continue
             document_id = p["document"]["document_id"]
+            links = [
+                e
+                for e in events_of(rt, app, "application_document_recorded")
+                if e.event_id == p["document"].get("event_id")
+            ]
+            if len(links) != 1 or p.get("document_link") != {
+                "occurred_at": links[0].occurred_at.isoformat(),
+                "recorded_at": links[0].recorded_at.isoformat(),
+            }:
+                continue
             if (
                 event.evidence_document_ids != (document_id,)
                 or type(p["document"].get("event_id")) is not int
