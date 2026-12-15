@@ -100,7 +100,7 @@ def _parameter(rt: Runtime, name: str):
     }
     if name in checked_names:
         from los.rules.sources import DatabaseSource
-        from los.suite_data import read_los_setting
+        from los.suite_data import read_los_setting, select_approved_local_parameter
 
         source = DatabaseSource(rt.conn, rt.catalog, rt.params)
         if source.binding_status() != "legacy":
@@ -123,6 +123,13 @@ def _parameter(rt: Runtime, name: str):
                 )
             ):
                 raise FactError(f"The parameter '{name}' has no verified dated value.")
+            if name in integer_names | {"credit_bureau_score_name", "credit_bureau_score_version"}:
+                local = select_approved_local_parameter(
+                    rt.conn, name=name, as_of=rt.clock.today(), baseline=selected, observed_at=rt.clock.now()
+                )
+                if local.status == "review":
+                    raise FactError(f"The parameter '{name}' has no verified dated value.")
+                return local.value
             return selected.value
     found = rt.params.get(name, rt.clock.today())
     if found is None:
