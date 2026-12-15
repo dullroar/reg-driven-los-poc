@@ -1,7 +1,9 @@
 """The shorter flood-notice review is scoped evidence, not a legal conclusion."""
 
+import shutil
 from datetime import date
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 
@@ -20,10 +22,13 @@ PATH = f"/applications/{APP}/flood-notice-timing-reviews"
 
 
 def setup_notice(api, *, sender="u-officer", recipient_recorder="u-officer"):
-    rt = open_runtime(api.db, clock=FixedClock(at(2027, 3, 3)))
+    rt = open_runtime(api.db, clock=FixedClock(at(2027, 3, 1)))
     try:
-        load_seed(rt.conn, rt.catalog, rt.store, Path.cwd() / "data/seed")
+        with TemporaryDirectory() as directory:
+            shutil.copytree(Path.cwd() / "data/seed/s06-flood-home", Path(directory) / "s06-flood-home")
+            load_seed(rt.conn, rt.catalog, rt.store, directory)
         run_rules(rt, APP, by="u-officer")
+        rt.clock.set(at(2027, 3, 3))
         send_flood_notice(rt, APP, by=sender, method="us_mail", credit_request_id="s06-cr-1")
         record_flood_notice_receipt(rt, APP, rt.clock.now(), by=recipient_recorder)
         row = next(r for r in deadlines_of(rt, APP) if r.deadline_rule_id == "DL-27" and r.cls == "M")
