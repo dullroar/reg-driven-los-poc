@@ -308,7 +308,12 @@ def n04_data(rt: Runtime, application_id: str, credit_request_id: str | None = N
 @implements("N-05")
 def n05_data(rt: Runtime, application_id: str, credit_request_id: str | None = None) -> dict[str, Any]:
     """Build the data of N-05. The notice applies when the institution offers differential rates."""
-    if _param(rt, "offers_differential_rates") is not True:
+    from los.deadlines.rdd_rights import differential_rates
+
+    rates = differential_rates(rt, rt.clock.today())
+    if rates is None:
+        raise ControlError("The differential-rate setting needs review.", spec_ids=("N-05",))
+    if rates is not True:
         raise ControlError(
             "The institution does not offer differential rates. N-05 does not apply.", spec_ids=("N-05",)
         )

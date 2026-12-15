@@ -413,13 +413,15 @@ def send_notice(
     check_applies(rt, application_id, notice_id)
     recipients = list(recipient_party_ids)
     if notice_id == "N-05":
-        from los.deadlines.rdd_rights import borrowers, policy, request_scope
+        from los.deadlines.rdd_rights import borrowers, differential_rates, policy, request_scope
 
         when = _aware(sent_at if sent_at is not None else rt.clock.now(), "The send time")
         mode = policy(rt, when.astimezone(ZoneInfo(INSTITUTION_ZONE)).date())
         if mode == "unknown" or (mode == "active" and when > rt.clock.now()):
             raise ControlError("The dated rate-review notice policy or send time needs review.", spec_ids=("N-05",))
         if mode == "active":
+            if differential_rates(rt, when.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()) is not True:
+                raise ControlError("The dated differential-rate setting needs review.", spec_ids=("N-05",))
             all_borrowers = borrowers(rt, application_id)
             if not all_borrowers or not request_scope(rt, application_id):
                 raise ControlError("Identify each borrower and credit request before the notice.", spec_ids=("N-05",))
