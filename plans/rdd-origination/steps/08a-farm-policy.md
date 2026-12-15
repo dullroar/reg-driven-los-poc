@@ -12,7 +12,9 @@ touches:
   - src/los/services/guarantees.py
   - src/los/reports/ybs.py
   - src/los/risk_rating.py
+  - src/los/suite_data.py
   - tests/rules/test_farm_policy_rdd.py
+  - tests/test_rdd_setting_reader.py
   - docs/rdd-farm-policy.csv
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_farm_policy_rdd.py tests/rules/test_ar10.py tests/rules/test_ar11.py tests/rules/test_ar12.py tests/rules/test_ar14.py tests/rules/test_ar15.py
@@ -62,3 +64,9 @@ Unblocked by [07p-continuity-overlay](07p-continuity-overlay.md) and [regulatory
 - Use the resolved `policy.native.chartered_territory` (`2025-01-01..ongoing`) and `policy.native.lending_limit_base` (`$200,000,000`, `2026-01-01..2027-07-01`, with out-of-window negative test retained for `>= 2027-07-01`).
 - Apply `12 CFR § 614.4150` as standing FCA underwriting authority (`ongoing`, abundance-of-caution denied unless documented and independently approved per D16). Verify D05 no-peer search sign-off (`no_peer_search_signed_by`), D15 dual-metric (`>50%` request AND `>50%` aggregate + second approval for part-time operations), and D06/D07 YBS evidence with structured review holds when case facts are omitted — do NOT block waiting for a new Foundation release.
 - Reconcile from checkpoint `94848d4` or current branch, run the exact gate, and mark this step done when green.
+
+### Reader and compatibility evidence
+
+The pinned release omits `value` on some `unknown` rows. Accept that representation when checking for a local overlay fallback. Reject an unknown row with a non-null value. Prove this with the March charter, flood escrow profile and HPML exemption settings. Preserve the original binding, dates and digest checks.
+
+Retain the native classification and workflow outcomes for the demonstrated facts. Keep the D15 worksheet and its independent review in the existing D15 operations. Keep evidence gaps for the separate review visible in the native results. Run the unchanged AT-10 through AT-13, G-01 through G-04, and headless booking tests in addition to this step's gate.
