@@ -1,7 +1,7 @@
 ---
 id: 08a-farm-policy
 status: pending
-depends_on: [07c-originator, 07f-setting-binding]
+depends_on: [07c-originator, 07f-setting-binding, 07p-continuity-overlay]
 touches:
   - src/los/rules/ar10_eligibility_class.py
   - src/los/rules/ar11_scope_of_financing.py
@@ -41,8 +41,24 @@ assertions or approve a missing setting.
 
 ## Resume notes
 
-This is a partial checkpoint. Matched active readers select dated ELIG, territory, YBS and lending-limit rows. Missing, lapsed and mismatched bindings hold. The AR-11 D15 request-proceeds calculation is an internal observation; aggregate credit and other D15 inputs remain missing. The D05 peer-search observation uses the existing territory review record but does not establish charter, event order or clearance. The no-peer closing route needs the shared gate in step 10.
+The clean worker checkpoint is `94848d4` on
+`step/rdd-origination/08a-farm-policy`. The local dated rule
+checks and mutation evidence are retained in the scoped reader
+fragment, along with the protected historical behavior.
 
-AR-14 exposes candidate flags, labels the farming-year approximation and excludes statements whose periods end after origination. It holds final classification without a signed normal-year assessment, source deduplication and precise start evidence. Frozen snapshots remain untouched. D07 needs complete owner and control evidence. AR-15 does not combine the March 2027 synthetic base with the 2026 legal snapshot or claim an internal warning without a reconciled portfolio. The existing legacy arithmetic tests for 2027-03-01 exercise 15 percent equality and one cent over; they do not establish current authority.
+The approved charter and farm-credit authorities have narrow
+2026 source windows. There is no matching 2027 legal lending-limit
+row for the March base. Existing model and shared gates do not
+prove D05 no-peer search, D15 separate aggregate and second review,
+signed normal-year or complete entity ownership, and independent
+portfolio evidence. Candidate observations stay separate from final
+eligibility and booked flags.
 
-The new tests use a bound runtime and isolated synthetic release mutations. The family ledger records each selected row and residual. The lead must run the exact host gate and decide the outstanding Foundation, catalog and shared-writer amendments before promotion.
+## Resolution directives (2026-12-15)
+
+Unblocked by [07p-continuity-overlay](07p-continuity-overlay.md) and [regulatory-decisions.md](../reference/regulatory-decisions.md) Sections 1, 3, and 4.2:
+
+- Read `llim.borrower.maximum_fraction` (`15%`, `12 CFR § 614.4353`), `llim.exposure_and_base`, `llim.related_borrower.attribution`, `elig.*` (`12 CFR §§ 613.3005–613.3030`), `terr.chartered_territory.conditions` (`12 CFR § 614.4070`), and `ybs.fca.small_income_guidance` (`FCA BL-040 Revised`) through `src/los/suite_data.py` with the continuity overlay (`ongoing`).
+- Use the resolved `policy.native.chartered_territory` (`2025-01-01..ongoing`) and `policy.native.lending_limit_base` (`$200,000,000`, `2026-01-01..2027-07-01`, with out-of-window negative test retained for `>= 2027-07-01`).
+- Apply `12 CFR § 614.4150` as standing FCA underwriting authority (`ongoing`, abundance-of-caution denied unless documented and independently approved per D16). Verify D05 no-peer search sign-off (`no_peer_search_signed_by`), D15 dual-metric (`>50%` request AND `>50%` aggregate + second approval for part-time operations), and D06/D07 YBS evidence with structured review holds when case facts are omitted — do NOT block waiting for a new Foundation release.
+- Reconcile from checkpoint `94848d4` or current branch, run the exact gate, and mark this step done when green.

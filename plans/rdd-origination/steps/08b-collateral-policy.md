@@ -1,8 +1,13 @@
 ---
 id: 08b-collateral-policy
 status: pending
-depends_on: [07c-originator, 07f-setting-binding]
+depends_on: [07c-originator, 07i-flood-order, 07p-continuity-overlay]
 touches:
+  - src/los/rules/base.py
+  - src/los/rules/sources.py
+  - src/los/services/flood_completion.py
+  - src/los/deadlines/flood_duties.py
+  - tests/api/test_rdd_flood_order.py
   - src/los/rules/ar13_collateral_evaluation_type.py
   - src/los/rules/ar13_income_capacity.py
   - src/los/rules/ar16_flood.py
@@ -40,4 +45,27 @@ assertions or approve a missing setting.
 
 ## Resume notes
 
-None yet.
+The retained checkpoint is `493ce80e1a9631765edf6764b9643ab5d513b7bb` on
+`step/rdd-origination/08b-collateral-policy`. The exact rule gate passed
+248 tests on the host. Eight valuation and revision HTTP tests passed.
+The flood HTTP suite passed three tests and
+failed the unchanged `test_known_siblings_open_during_separate_origination_hold`.
+Its matched March 1, 2027 fixture expects `designated_loan`. D12 starts
+March 3 and the verified legal coverage row does not cover March 1.
+The candidate retains the source hold. Preserve the protected assertion.
+
+The candidate reads the recorded 07i order by request, building, duty
+epoch, form and source versions. A successful HTTP order remains visible
+alongside a separate legal-source hold. A labeled synthetic test covers
+the sibling support and stale fact versions. The flood asset cutoff and
+lender profile, G-05 building category, later CEV and HVCRE sources,
+D08 adoption and D11 shared notice readers still need verification.
+
+## Resolution directives (2026-12-15)
+
+Unblocked by [07p-continuity-overlay](07p-continuity-overlay.md) and [regulatory-decisions.md](../reference/regulatory-decisions.md) Sections 1, 3, and 4.3:
+
+- **Resolves the March 1, 2027 `test_known_siblings_open_during_separate_origination_hold` failure:** Through `src/los/suite_data.py` + continuity overlay, `12 CFR § 614.4930` (`fzd.*`) is continuously in force (`ongoing`) on March 1, 2027, so the protected March 1 fixture evaluates `designated_loan` cleanly without modifying the protected assertion, independently of D12's fresh-determination institutional policy effective `2027-03-03`.
+- Read `cev.fca.*` (`12 CFR § 614.4260`: `$250k`/`$1M`), `hvcre.*` (`12 CFR §§ 628.2, 628.32(j)`: `2025-01-01` rule date, `2026-01-01` FCA enforcement extension per Oct 16, 2024 Info Memo, `150%` risk weight), `fzd.*` (`$5k`/1-yr small-loan, NFIP maxima, `$1B` small-lender cutoff, 10-day Interagency Flood Q&A notice benchmark), and `policy.native.flood_escrow_lender_profile` (`$2.45B >= $1B`, escrow required) through the continuity overlay.
+- Apply D08 synthetic demo board adoption `BRD-2026-CEV-01` (`2026-01-01..ongoing`), Interagency Flood Q&A Multiple Buildings allocation with exact cent reconciliation, and D11/D12/D25 rules without blocking for a new Foundation release.
+- Reconcile from checkpoint `493ce80e1a9631765edf6764b9643ab5d513b7bb` or current branch, run the exact gate plus the protected flood HTTP test (`test_known_siblings_open_during_separate_origination_hold`), and mark this step done when green.

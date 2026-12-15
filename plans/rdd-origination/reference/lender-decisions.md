@@ -6,6 +6,8 @@ The names below are logical key families for the single shared `config/lending.y
 
 Use each decision in both products where it applies. If only one app owns the act, the other checks its dated evidence or reports the precise limitation. Enforce the configured choice and a changed-value test before closing the policy portion of an issue. Retain a linked record for the remainder. Counsel must confirm legal readings before real use.
 
+**2026-12-15 Authoritative Addendum:** For standing federal regulatory continuity beyond 2026 1-day Foundation snapshots, published 2027 federal annual adjustments, documented BLS CPI-W / FFIEC APOR extrapolations, resolution of all 31 `unknown` institutional policy rows, and domain-specific implementation clarifications, apply [regulatory-decisions.md](regulatory-decisions.md). Preserve `counsel_review_required_before_production: true` metadata in outputs and issue records, and complete the demonstration steps without blocking for pre-production counsel sign-off.
+
 ## D01 · `credit.prompt_notice`
 
 Keep OI-03a’s 15-calendar-day internal decision target after completeness and 30-day outer operating control. Dispatch written decisions and committee results on the decision day. Escalate next-day dispatch for explanation. Apply any earlier or different legal clock independently.

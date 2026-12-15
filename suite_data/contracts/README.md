@@ -1,5 +1,32 @@
 # Local review contract, version 1.0
 
+## Version 1.1 YBS supplement
+
+Version 1.1 adds an optional `supplement` to a ready YBS case slot. The
+native case and all version 1.0 files stay unchanged. The supplement has
+closed `income`, `experience` and `entities` arrays. It uses opaque
+subject and source references, exact JSON amounts and percentages, and
+dated assessment and ownership evidence. It contains no birth date, age,
+protected monitoring answer or document body. References must not encode
+private facts. The supplement does not establish a Young classification;
+that result stays limited until separate derived evidence and a native
+reader are reviewed. Unknown or missing proof is not a negative finding.
+
+For every supplement leaf, provide one field evidence item with a
+`/supplement/...` pointer. Use the containing subject, or the owner for
+an owner field. Use `other` for event and meaning. Use `date`, `USD` or
+`percent` for those values and `none` for other leaves. A date leaf's
+effective instant must have the same local date. A source row's evidence
+must use that row's source reference. Record and effective instants must
+not be after review, and recording must not precede the effective instant.
+Native case pointers keep their version 1.0 meaning.
+Both roles commit to the same input, including the supplement. A new
+bundle must be installed only after both consumers support version 1.1.
+Pass the verified lock's `contract_version` as `expected_contract_version`
+to each validation entry point. Its default is 1.0 for existing callers;
+that default rejects a 1.1 request. A verified 1.1 release supports 1.0
+replay as well as 1.1.
+
 The files define an offline exchange. They do not start a process or evaluate a loan. `directory.json` follows `foundation.catalog.DOMAINS`; the auditor is separate. The native input schemas are byte-checked against the pinned Compliance census. No network schema resolution is permitted.
 
 `foundation.contract.loads` reads one bounded JSON message and rejects duplicate keys. `canonical` returns deterministic UTF-8 JSON bytes with exact decimal numbers. `input_digest` excludes role, correlation and itself. `decision_digest` covers the input digest, the internal-decision and comparison commitments, the domain states, auditor state, operational state and overflow flag. `comparison_digest` hashes the ordered internal proof list.

@@ -73,6 +73,7 @@ def regime_status(call: Call) -> dict:
     "citation", "mark", "reasons": [{"mark", "rule", "subject_entity", "subject_id", "subject", "text",
     "citation"}]}]}`. `mark` is `out_of_compliance`, `attention`, `in_compliance` or `not_applicable`. `rule` is a
     rule ID or a deadline ID. The regimes are in the order of `regimes.csv`. The operation changes nothing.
+    `suite_directory` adds the current 18-domain projection and the separate auditor.
     404 for an unknown application."""
     application_id = call.path["application_id"]
     if call.rt.conn.execute("SELECT 1 FROM application WHERE id = ?", (application_id,)).fetchone() is None:
@@ -85,6 +86,7 @@ def regime_status(call: Call) -> dict:
             {**_regime(regime), "mark": status.mark, "reasons": status.reasons}
             for regime, status in zip(known, found, strict=True)
         ],
+        "suite_directory": regimes.suite_directory(call.rt, application_id, known, found),
     }
 
 

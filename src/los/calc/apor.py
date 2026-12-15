@@ -2,25 +2,12 @@
 
 from __future__ import annotations
 
-import csv
 import sqlite3
 from datetime import date
 from decimal import Decimal
-from pathlib import Path
 
-from los.db.loader import reference_loader
+from los.db.loader import load_apor as load_apor
 from los.spec import implements
-
-
-@reference_loader("apor.csv")
-def load_apor(conn: sqlite3.Connection, path: Path) -> None:
-    """Load `apor.csv` into the table `apor`."""
-    with path.open(encoding="utf-8", newline="") as handle:
-        for row in csv.DictReader(handle):
-            conn.execute(
-                "INSERT OR REPLACE INTO apor (table_date, rate_type, term_years, apor) VALUES (?, ?, ?, ?)",
-                (row["table_date"], row["rate_type"], int(row["term_years"]), row["apor"]),
-            )
 
 
 @implements("051", "052")

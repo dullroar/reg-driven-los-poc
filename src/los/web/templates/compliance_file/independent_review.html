@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Independent review{% endblock %}
+{% block content %}
+<h1>Independent review</h1>
+<p><a href="/applications/{{ application_id }}">Back to the application</a> · {{ ("credit_request:" ~ credit_request_id) | name }}</p>
+{% if availability == "stale" %}
+<p role="status">The review is stale because the record changed. Open it again to review the current record.</p>
+{% elif availability != "available" or not response %}
+<p role="status">The independent review is unavailable. The record still needs review.</p>
+{% else %}
+<p role="status">Review state: {{ response.operational_state | words }}.</p>
+{% if response.as_of %}<p>Evidence as of {{ response.as_of | datetime }}.</p>{% endif %}
+{% if synthetic_march %}<p>March demonstration assumptions apply to this review. Use these results for the demonstration only.</p>{% endif %}
+<p>{{ response.view.summary }}</p>
+{% if review_role == "loan_officer" %}
+<h2>Actions</h2>
+<ul>{% for action in response.view.actions %}<li>{{ action.text }} <span>({{ action.category | words }}; {{ action.actor | words }})</span></li>{% else %}<li>No actions are available.</li>{% endfor %}</ul>
+{% elif review_role == "examiner" %}
+<h2>Findings and evidence</h2>
+<ul>{% for finding in response.view.findings %}
+  <li><strong>{{ finding.domain | upper }}: {{ finding.rule_id }}</strong> — {{ finding.outcome | words }}.
+    {{ finding.citation }}. Evidence {{ finding.evidence_ref }}, version {{ finding.source_version }}.
+    Field {{ finding.fact.field }}: {{ finding.fact.value }}.</li>
+{% else %}<li>No findings are available.</li>{% endfor %}</ul>
+<h2>Comparisons</h2>
+<ul>{% for comparison in response.view.comparisons %}
+  <li>{{ comparison.domain | upper }}: {{ comparison.proof.status | words }}.
+    {% if comparison.proof.left %}Evidence {{ comparison.proof.left.document_ref }}, version {{ comparison.proof.left.source_version }}.{% endif %}
+    {% if comparison.proof.right %}Evidence {{ comparison.proof.right.document_ref }}, version {{ comparison.proof.right.source_version }}.{% endif %}</li>
+{% else %}<li>No comparisons are available.</li>{% endfor %}</ul>
+{% endif %}
+<details aria-label="Domain review states">
+  <summary>Domain review states</summary>
+  <ul>
+  {% if directory and directory.status == "available" %}
+    {% for domain in directory.domains %}
+    <li data-domain="{{ domain.key }}">
+      <a href="{{ domain.authority_url }}">{{ domain.heading }} · {{ domain.name }}</a>.
+      Local: {{ domain.state | words }}.
+      {% set review = response.domains | selectattr("domain", "equalto", domain.key) | first %}
+      {% if review %}Independent review: {{ review.state | words }}{% if review.reason %} ({{ review.reason | words }}){% endif %}.
+      {% else %}Independent review: Not available.{% endif %}
+    </li>
+    {% endfor %}
+  {% else %}
+    {% for domain in response.domains %}
+    <li>{{ domain.domain | upper }}: {{ domain.state | words }}{% if domain.reason %} · {{ domain.reason | words }}{% endif %}</li>
+    {% endfor %}
+  {% endif %}
+  </ul>
+</details>
+{% if response.auditor %}
+<p>
+  {% if directory and directory.auditor %}<a href="{{ directory.auditor.policy_url }}">{{ directory.auditor.name }}</a>
+  {% else %}Cross-regime audit{% endif %}: {{ response.auditor.state | words }}.
+</p>
+{% endif %}
+{% endif %}
+{% endblock %}

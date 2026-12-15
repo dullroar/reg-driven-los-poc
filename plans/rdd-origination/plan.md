@@ -10,7 +10,7 @@ Read the a6524b6 baseline, docs/spec, both memories, docs/institution, transfer 
 
 Read [the lead handoff](reference/handoff.md), [goal](goal.md), [agreement](spec.md), [baseline assessment](reference/assessment.md), [technical decisions](reference/contract.md) and the relevant [regimes](reference/regimes.md). [The frozen inventory](reference/baseline.csv) gives baseline keys and hashes. It is a reconciliation seed, never runtime configuration. The [case inventory](reference/case-inputs.csv) lists native top-level inputs at baseline. Check nested, conditional and new fields directly in the pinned schemas.
 
-Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decisions](reference/lender-decisions.md) and [the issue inventory](reference/issues.csv) before assigning work.
+Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decisions](reference/lender-decisions.md), [the regulatory continuity and resolution register](reference/regulatory-decisions.md) and [the issue inventory](reference/issues.csv) before assigning work.
 
 ## Execution graph
 
@@ -19,6 +19,8 @@ Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decis
 | [01-import](steps/01-import.md) | Build an offline importer against the released contract | start | worker |
 | [02-pin](steps/02-pin.md) | Install the operator-verified foundation export | 01-import | operator |
 | [03-project](steps/03-project.md) | Make LOS reference data a checked projection | 02-pin | worker |
+| [03a-repin-foundation](steps/03a-repin-foundation.md) | Bind the plan to the verified settings and source release | 03-project | operator |
+| [03b-repin-review-wire](steps/03b-repin-review-wire.md) | Bind the plan to the verified 1.1 review release | 07o-repin-existing-binding | operator |
 | [04-history](steps/04-history.md) | Preserve dual approval, provenance and replay | 03-project | worker |
 | [05-interpret](steps/05-interpret.md) | Record the scoped LOS readings and tests to protect | 04-history | worker |
 | [06-pricing](steps/06-pricing.md) | Repair HPML branching and its downstream obligations | 05-interpret | worker |
@@ -31,27 +33,45 @@ Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decis
 | [07e-reader-deltas](steps/07e-reader-deltas.md) | Preserve explicit review holds for identified local reader changes | 07b-year-end | worker |
 | [07d-setting-reader](steps/07d-setting-reader.md) | Read a dated setting from the matched LOS release | 07e-reader-deltas | worker |
 | [07f-setting-binding](steps/07f-setting-binding.md) | Distinguish legacy sources from broken release bindings | 07d-setting-reader | worker |
-| [08a-farm-policy](steps/08a-farm-policy.md) | Read dated Farm Credit, eligibility and YBS choices | 07c-originator, 07f-setting-binding | worker |
-| [08b-collateral-policy](steps/08b-collateral-policy.md) | Read dated valuation, flood and HVCRE choices | 07c-originator, 07f-setting-binding | worker |
-| [08-farm-values](steps/08-farm-values.md) | Finish the Farm Credit and valuation settings migration | 08a-farm-policy, 08b-collateral-policy | worker |
-| [09a-mortgage-policy](steps/09a-mortgage-policy.md) | Read dated HPML and repayment settings | 07c-originator, 07f-setting-binding | worker |
-| [09b-notice-policy](steps/09b-notice-policy.md) | Read dated coverage and notice settings | 07c-originator, 07f-setting-binding | worker |
-| [09c-product-policy](steps/09c-product-policy.md) | Read dated RESPA and military-credit settings | 07c-originator, 07f-setting-binding | worker |
+| [07g-local-transport](steps/07g-local-transport.md) | Bound the local review subprocess and its pipes | 07f-setting-binding | worker |
+| [07h-review-response](steps/07h-review-response.md) | Verify response identity and role at the LOS boundary | 07g-local-transport | worker |
+| [07i-flood-order](steps/07i-flood-order.md) | Record actual fresh flood order and form evidence for one request and building | 07f-setting-binding | worker |
+| [07j-policy-adoption](steps/07j-policy-adoption.md) | Verify pre-adoption policy dates without assuming missing rows | 07f-setting-binding | worker |
+| [07k-escrow-evidence](steps/07k-escrow-evidence.md) | Record independent review of selected HPML escrow evidence | 07j-policy-adoption | worker |
+| [07l-review-wire-v11](steps/07l-review-wire-v11.md) | Verify both review contract versions against the installed release | 03a-repin-foundation, 07h-review-response | worker |
+| [07m-flood-reader-inventory](steps/07m-flood-reader-inventory.md) | Record the exact flood-duty reader changes under review | 07i-flood-order | worker |
+| [07n-ybs-experience-evidence](steps/07n-ybs-experience-evidence.md) | Record a scoped farming experience range | 07j-policy-adoption | worker |
+| [07o-repin-existing-binding](steps/07o-repin-existing-binding.md) | Replay the checked reader with an existing 1.1 binding | 07l-review-wire-v11 | worker |
+| [07p-continuity-overlay](steps/07p-continuity-overlay.md) | Implement the audited regulatory continuity overlay and verified reader-delta policy | 07o-repin-existing-binding, 03b-repin-review-wire, 08d-d16-warning-proof, 10a-retention, 10b-scorecard-projection, 20b-poc-prep | worker |
+| [08a-farm-policy](steps/08a-farm-policy.md) | Read dated Farm Credit, eligibility and YBS choices | 07c-originator, 07f-setting-binding, 07p-continuity-overlay | worker |
+| [08b-collateral-policy](steps/08b-collateral-policy.md) | Read dated valuation, flood and HVCRE choices | 07c-originator, 07i-flood-order, 07p-continuity-overlay | worker |
+| [08c-d16-warning](steps/08c-d16-warning.md) | Project the dated internal lending-limit warning | 07f-setting-binding | worker |
+| [08d-d16-warning-proof](steps/08d-d16-warning-proof.md) | Verify the warning for incomplete exposure | 08c-d16-warning | worker |
+| [08-farm-values](steps/08-farm-values.md) | Finish the Farm Credit and valuation settings migration | 08a-farm-policy, 08b-collateral-policy, 08d-d16-warning-proof | worker |
+| [09a-mortgage-policy](steps/09a-mortgage-policy.md) | Read dated HPML and repayment settings | 07c-originator, 07f-setting-binding, 07p-continuity-overlay | worker |
+| [09b-notice-policy](steps/09b-notice-policy.md) | Read dated coverage and notice settings | 07c-originator, 07f-setting-binding, 07p-continuity-overlay | worker |
+| [09c-product-policy](steps/09c-product-policy.md) | Read dated RESPA and military-credit settings | 07c-originator, 07j-policy-adoption, 07p-continuity-overlay | worker |
 | [09-consumer-values](steps/09-consumer-values.md) | Finish the consumer and disclosure settings migration | 09a-mortgage-policy, 09b-notice-policy, 09c-product-policy | worker |
-| [10-controls](steps/10-controls.md) | Remove remaining lender defaults and enforce drift checks | 08-farm-values, 09-consumer-values | worker |
+| [10a-retention](steps/10a-retention.md) | Select retention policy at final committee disposition | 07j-policy-adoption | worker |
+| [10b-scorecard-projection](steps/10b-scorecard-projection.md) | Project the dated fictional scorecard settings | 08d-d16-warning-proof | worker |
+| [10-controls](steps/10-controls.md) | Remove remaining lender defaults and enforce drift checks | 08-farm-values, 09-consumer-values, 07i-flood-order, 07k-escrow-evidence, 07l-review-wire-v11, 07m-flood-reader-inventory, 07n-ybs-experience-evidence, 10a-retention, 20b-poc-prep, 10b-scorecard-projection | worker |
 | [11-snapshot](steps/11-snapshot.md) | Build a minimized, dated snapshot of one credit request | 10-controls | worker |
 | [12-map-farm](steps/12-map-farm.md) | Map ELIG, TERR, LLIM, BRR using native evidence | 11-snapshot | worker |
 | [13-map-collateral](steps/13-map-collateral.md) | Map CEV, YBS, HVCRE, FZD using native evidence | 11-snapshot | worker |
 | [14-map-mortgage](steps/14-map-mortgage.md) | Map HPML, ATR, TRID using native evidence | 11-snapshot | worker |
 | [15-map-notices](steps/15-map-notices.md) | Map ECOA, FCRA, ESIGN, VMI using native evidence | 11-snapshot | worker |
 | [16-map-other](steps/16-map-other.md) | Map HMDA, RESPA, MLA using native evidence | 11-snapshot | worker |
-| [17-client](steps/17-client.md) | Call the actual review command safely | 12-map-farm, 13-map-collateral, 14-map-mortgage, 15-map-notices, 16-map-other | worker |
+| [17-client](steps/17-client.md) | Call the actual review command safely | 12-map-farm, 13-map-collateral, 14-map-mortgage, 15-map-notices, 16-map-other, 03b-repin-review-wire | worker |
 | [18-operation](steps/18-operation.md) | Expose the restricted read through operations and HTTP | 17-client | worker |
 | [18a-directory](steps/18a-directory.md) | Expose the 18 independent domain results and legacy aliases | 18-operation | worker |
 | [19-screen](steps/19-screen.md) | Give each audience one action on an existing screen | 18a-directory | worker |
 | [20-tour](steps/20-tour.md) | Prove the cases through normal operations and the real reviewer | 19-screen | worker |
 | [20a-issues](steps/20a-issues.md) | Reconcile all 63 LOS entries without erasing residual risk | 20-tour | worker |
 | [21-joined-proof](steps/21-joined-proof.md) | Witness the paired demonstration at a frozen revision | 20a-issues | operator |
+| [20b-poc-prep](steps/20b-poc-prep.md) | Verify LOS evidence and role access for the joined demonstration | 07n-ybs-experience-evidence, 07l-review-wire-v11 | worker |
+| [21a-poc-proof](steps/21a-poc-proof.md) | Witness the scoped joined demonstration at pinned revisions | 20b-poc-prep | operator |
+| [21b-poc-browser](steps/21b-poc-browser.md) | Reproduce the scoped officer and examiner browser views | 21a-poc-proof | operator |
+| [21c-march-booked](steps/21c-march-booked.md) | Verify projected data in the synthetic March booked workflow | 21a-poc-proof, 21b-poc-browser | operator |
 | [22-story](steps/22-story.md) | Create the executive overview and slide deck | 21-joined-proof | worker |
 | [23-readers](steps/23-readers.md) | Separate WHY from setup and refresh agent context | 22-story | worker |
 | [24-accept](steps/24-accept.md) | Run the LOS suite against the joined baseline | 23-readers | script |
