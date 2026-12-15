@@ -52,7 +52,8 @@ Read [the catalog and issue rules](reference/alignment.md), [the 25 lender decis
 | [09a-mortgage-policy](steps/09a-mortgage-policy.md) | Read dated HPML and repayment settings | 07c-originator, 07f-setting-binding, 07q-continuity-guidance | worker |
 | [09b-notice-policy](steps/09b-notice-policy.md) | Read dated coverage and notice settings | 07c-originator, 07f-setting-binding, 07p-continuity-overlay | worker |
 | [09c-product-policy](steps/09c-product-policy.md) | Read dated RESPA and military-credit settings | 07c-originator, 07j-policy-adoption, 07p-continuity-overlay | worker |
-| [09-consumer-values](steps/09-consumer-values.md) | Finish the consumer and disclosure settings migration | 09a-mortgage-policy, 09b-notice-policy, 09c-product-policy | worker |
+| [09d-protected-replay](steps/09d-protected-replay.md) | Restore dated policy handoffs in the original workflow and acceptance cases | 08-farm-values, 09a-mortgage-policy, 09b-notice-policy | worker |
+| [09-consumer-values](steps/09-consumer-values.md) | Finish the consumer and disclosure settings migration | 09a-mortgage-policy, 09b-notice-policy, 09c-product-policy, 09d-protected-replay | worker |
 | [10a-retention](steps/10a-retention.md) | Select retention policy at final committee disposition | 07j-policy-adoption | worker |
 | [10b-scorecard-projection](steps/10b-scorecard-projection.md) | Project the dated fictional scorecard settings | 08d-d16-warning-proof | worker |
 | [10-controls](steps/10-controls.md) | Remove remaining lender defaults and enforce drift checks | 08-farm-values, 09-consumer-values, 07i-flood-order, 07k-escrow-evidence, 07l-review-wire-v11, 07m-flood-reader-inventory, 07n-ybs-experience-evidence, 10a-retention, 20b-poc-prep, 10b-scorecard-projection | worker |
