@@ -8,9 +8,12 @@ touches:
   - src/los/rules/ar12_territory.py
   - src/los/rules/ar14_ybs.py
   - src/los/rules/ar15_lending_limit.py
+  - src/los/rules/base.py
   - src/los/rules/fca_rights_scope.py
+  - src/los/rules/sources.py
   - src/los/review/llim.py
   - src/los/review/ybs_owners.py
+  - src/los/services/ybs_owners.py
   - tests/rules/test_rdd_farm_rule_readers.py
 lane: none
 gate: python3 scripts/check_rule_reads.py && python3 scripts/dev.py test tests/rules/test_rdd_farm_rule_readers.py tests/rules/test_farm_policy_rdd.py tests/rules/test_ar10.py tests/rules/test_ar11.py tests/rules/test_ar12.py tests/rules/test_ar14.py tests/rules/test_ar15.py
@@ -48,6 +51,18 @@ Complete dated checked readers and executed regression/mutation/missing-source t
 Every one of the 37 assigned keys has a checked dated reader in the listed `src/los/` modules and an executed test function in `tests/rules/test_rdd_farm_rule_readers.py` proving active selection, changed-value effect (or policy enforcement), and missing/out-of-window hold behavior while keeping all existing `test_ar10`–`test_ar15` and `test_farm_policy_rdd` tests green.
 
 The exact Bash gate is in the header. Use isolated temporary files and synthetic data. Keep the gate unchanged. Follow the driver for status and evidence.
+
+## D07 evidence scope amendment
+
+The rule reads fact values and versions. The booked review already verifies
+the owner inventory document, ownership dates, loan event and source versions.
+Move that existing check to the owner inventory service and reuse it from the
+review mapper and a narrow rule source method. Return scoped owner values only.
+Use them for the dated numeric reporting candidate. Keep the candidate under
+review when the inventory, source versions, or required review are missing.
+Preserve the wire contract, native classification and credit decisions. Run
+`python3 scripts/dev.py test tests/review/test_ybs_owner_inventory.py` as well
+as the unchanged gate.
 
 ## Resume notes
 
