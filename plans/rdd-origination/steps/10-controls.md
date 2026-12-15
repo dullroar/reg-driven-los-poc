@@ -35,6 +35,7 @@ touches:
   - tests/test_rdd_controls.py
   - tests/test_rdd_reader_deltas.py
   - tests/test_suite_projection.py
+  - tests/deadlines/test_conditions.py
   - tests/test_calendars.py
   - tests/test_retention.py
   - tests/api/operation_roles.d/rdd-d11-timing.csv
@@ -95,18 +96,21 @@ role and correction cases passed 110 tests at `e7e13720`. The subsequent
 operation declaration at `460e6962` kept the same response and passed
 47 focused role and correction cases and the API parity check.
 
-At `9f7b65f8`, the mapping retained 617 evidence identities. It mapped
-305 rows, verified 20 boundaries, and held 292. All 24 reader groups
+At `137787ff`, the mapping retained 617 evidence identities. It mapped
+353 rows, verified 20 boundaries, and held 244. All 24 reader groups
 verified. Refresh exact hashes after further deadline edits. Strict
 coverage reports the held settings and continues to fail.
 
 The operator approved copying the focused tests referenced by the
 verified receipts into the isolated projection fixture. Commit `9b7e044a`
 keeps the original assertions and production verification. The exact
-`9b95c1e9` candidate passed 341 offline tests covering controls,
+`57f77159` candidate passed 544 offline tests covering controls,
 calendars, retention, roles, both corrected fixtures, and the existing
-notice and bureau workflows. Its protected web replay passed the two
-role cases after `07dd993e` made the D15 review explanation readable.
+closing and disclosure workflows. The independent D11 receipt and role
+replay at `99d50595` passed 34 API tests, including revalidation after a
+document correction or missing benchmark. The checked HMDA register
+change passed 16 completion, LAR, and register-lineage API cases. Its
+clock is still separate from annual filing.
 
 The valuation prompt clock preserves authenticated unpublished local
 approvals and records their parameter version. The joined snapshot must
@@ -133,4 +137,5 @@ Apply [07p-continuity-overlay](07p-continuity-overlay.md) and Section 5 of [regu
 - Check an awarded HPML small-loan appraisal exemption against the checked annual amount at actual consummation in `workflow/gates/g05_g07.py`. Keep the independent executed principal and current evidence checks.
 - Select the HVCRE risk weight at the verified exposure date in AR-19 and at booking. Require the dated risk-weight source for a matched HVCRE loan and keep separately authorized classifications and booked snapshots intact.
 - Display the current fictional bureau score bounds through the credit report reader. Preserve the ordinary report list and the ranges stored on earlier reports. The screen needs an explicit review state when its checked simulator range is unavailable.
+- Preserve the original positive OI-02 escrow assertions in an explicit historical-policy replay in `tests/deadlines/test_conditions.py`. Add a separate matched 2027 case with no independent exemption proof. The current case must require escrow. The operator approved this specific fixture correction.
 - Complete the step so `python3 scripts/check_rdd_coverage.py --strict` and the full gate exit 0 without waiting for a new Foundation release.
