@@ -120,6 +120,16 @@ scope review establish the agricultural measures. The current part-time
 path still holds for separately recorded stressed cash flow and a second
 approval by a user with delegated credit authority.
 
+The `d10c7307` reconciled candidate passed 585 offline tests. The later
+consent and monitoring changes added exact dated checks at the existing
+direct-send and authorized-read entry points. The mapping at `b1345141`
+retains all 617 identities, with 361 mapped, 20 verified boundaries and
+236 held. Outstanding evidence includes queued electronic suppression,
+outside-servicer notice evidence, the independent part-time approval,
+and complete ownership or portfolio evidence for the applicable cases.
+The exact held rows and their reasons remain in
+[the coverage ledger](../../../docs/rdd-mapping.csv).
+
 ### Resolution directives · 2026-12-15
 
 Apply [07p-continuity-overlay](07p-continuity-overlay.md) and Section 5 of [regulatory-decisions.md](../reference/regulatory-decisions.md):
