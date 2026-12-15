@@ -76,6 +76,14 @@ class DatabaseSource:
 
         return read_los_setting(self.conn, key, as_of, unit=unit, selector=selector, value_type=value_type)
 
+    def approved_local_parameter(self, name: str, as_of: date, baseline):
+        """Check the local IC-7 version against the bound release and approval record."""
+        from los.suite_data import select_approved_local_parameter
+
+        return select_approved_local_parameter(
+            self.conn, name=name, as_of=as_of, baseline=baseline, observed_at=self.params.clock.now()
+        )
+
     def policy_adoption(self, key: str, as_of: date, *, unit: str, selector: str, value_type: str):
         """Return a checked adoption state for one LOS lender-policy schedule."""
         from los.suite_data import read_los_policy_adoption

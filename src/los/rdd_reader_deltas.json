@@ -153,13 +153,13 @@
     },
     {
       "focused_test": "tests/rules/test_rdd_farm_rule_readers.py",
-      "occurrences": 192,
+      "occurrences": 214,
       "path": "src/los/rules/ar15_lending_limit.py",
       "reason": "Dated farm readers and protective review holds require independent mapping review.",
-      "sha256": "59007a20d7f9b57b80b4977bdf8789c9987ba0663f52b365c651cadb82c56fa7",
-      "source_step": "10c-farm-rule-readers",
+      "sha256": "161ce7414f87f04767c26bb0023ca4d0929fe506d53f7f48c0b90a2fb94b9602",
+      "source_step": "10c-farm-rule-readers; IC-7 standalone integration",
       "status": "held",
-      "tuples": 125
+      "tuples": 139
     },
     {
       "focused_test": "tests/rules/test_ar16.py",

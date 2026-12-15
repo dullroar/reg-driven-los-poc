@@ -177,3 +177,23 @@ The full runner also exposed a recursive witness launch during collection in
 its scratch worktree. Repair `726806a4` keeps imports from launching either
 witness script and lets direct CLI runs use the configured locked environment.
 Scratch collection succeeded after the repair.
+
+The running full check found the same missing planned date in the IC-5 funding
+fixture. Commit `86c389f3` supplies the date in the shared fixture when it is
+absent. The five IC-3 and IC-5 tests passed with their existing assertions.
+
+The owner directed us to keep the IC-7 test unchanged on the bound runtime.
+Use the independently approved local lending-limit base in standalone AR-15.
+Record the divergent value and provenance in the determination and its
+history. Keep the joined lending-limit review on hold for that mismatch until
+the matching release is installed. Keep the standalone hold for a loader
+value with no matching independent approval. Contract item 7 defines this
+split between standalone and joined review.
+
+The bound repair is on the plan branch at `db445d9b`. The original IC-7
+test passed unchanged. A seeded approval produced a divergent determination
+and a held LLIM case with no lending-limit inputs on the sealed request.
+The synthetic promotion exercised the history comparison and retained the
+earlier divergent record. It used a simulated release binding. The combined
+regression run passed 291 tests and skipped 15. The inventory still holds 515
+setting evidence rows and 22 local reader groups.

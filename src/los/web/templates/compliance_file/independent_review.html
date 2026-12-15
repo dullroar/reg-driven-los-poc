@@ -9,6 +9,7 @@
 <p role="status">The independent review is unavailable. The record still needs review.</p>
 {% else %}
 <p role="status">Review state: {{ response.operational_state | words }}.</p>
+{% if policy_alignment == "mismatch" %}<p role="status">The lending limit base differs from the published review policy. The lending limit review is held.</p>{% endif %}
 {% if response.as_of %}<p>Evidence as of {{ response.as_of | datetime }}.</p>{% endif %}
 {% if synthetic_march %}<p>March demonstration assumptions apply to this review. Use these results for the demonstration only.</p>{% endif %}
 <p>{{ response.view.summary }}</p>

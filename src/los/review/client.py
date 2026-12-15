@@ -28,7 +28,15 @@ def review(rt, application_id: str, request_id: str, role: str) -> dict:
         current = snapshot(rt, application_id, request_id, role, as_of=cutoff)
         if current["input_digest"] != request["input_digest"]:
             return {"availability": "stale", "policy_alignment": "not_verified"}
-        answer = {"availability": "available", "policy_alignment": "not_verified", "review": response}
+        llim_held = any(
+            case.get("domain") == "llim" and case.get("state") == "stale" and case.get("reason") == "stale"
+            for case in request["cases"]
+        )
+        answer = {
+            "availability": "available",
+            "policy_alignment": "mismatch" if llim_held else "not_verified",
+            "review": response,
+        }
         if synthetic:
             answer["scenario"] = "march-2027-synthetic"
         return answer

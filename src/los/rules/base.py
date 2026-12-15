@@ -147,6 +147,11 @@ class RuleContext:
             self.setting_reads.append(selected)
         return selected
 
+    def approved_local_parameter(self, name: str, baseline):
+        """Select an independently approved native value when the source can verify it."""
+        lookup = getattr(self._source, "approved_local_parameter", None)
+        return lookup(name, self.as_of, baseline) if lookup else None
+
     def policy_adoption(self, key: str, *, unit: str, selector: str, value_type: str, as_of: date | None = None):
         """Return proved policy adoption or review when the source cannot establish it."""
         from los.suite_data import PolicyAdoption

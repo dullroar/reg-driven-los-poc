@@ -28,14 +28,6 @@ pytestmark = pytest.mark.spec("IC-3")
 @pytest.fixture
 def funded(crt):
     """The operating loan of the seed: approved, executed with equal terms, consummated and funded."""
-    crt.store.set(
-        "credit_request",
-        OPERATING_REQUEST,
-        "expected_closing_date",
-        crt.clock.today(),
-        source="system_derived",
-        collected_by="u-officer",
-    )
     return fund_loan(crt, OPERATING_APP, OPERATING_REQUEST, OPERATING_TERMS)
 
 
