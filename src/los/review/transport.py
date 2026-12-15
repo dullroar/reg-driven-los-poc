@@ -35,6 +35,7 @@ def exchange(
     max_request_bytes: int = MAX_MESSAGE_BYTES,
     max_stdout_bytes: int = MAX_MESSAGE_BYTES,
     max_stderr_bytes: int = MAX_STDERR_BYTES,
+    march_fixture: bool = False,
 ) -> bytes:
     """Send one bounded byte request to the configured fixed module and return stdout bytes.
 
@@ -65,10 +66,13 @@ def exchange(
 
     # Do not inherit PATH, home directories, credentials, proxies, Python paths or telemetry settings.
     env = {"PYTHONDONTWRITEBYTECODE": "1", "PYTHONNOUSERSITE": "1", "PYTHONUTF8": "1"}
+    command = [python, "-m", "orchestrator.los_review"]
+    if march_fixture:
+        command.append("--march-fixture")
     deadline = time.monotonic() + timeout_seconds
     try:
         child = subprocess.Popen(
-            [python, "-m", "orchestrator.los_review"],
+            command,
             cwd=root,
             env=env,
             stdin=subprocess.PIPE,

@@ -19,6 +19,39 @@ DAY = date(2027, 3, 3)
 ARGS = {"unit": "none", "selector": "event_date", "value_type": "text"}
 
 
+def test_verified_v11_binding_reads_setting(rt):
+    from los.suite_data import verify_release
+
+    root = Path(os.environ.get("RDD_REVIEW_V11_BUNDLE", str(ROOT)))
+    lock = verify_release(
+        root,
+        expected_revision=os.environ.get("RDD_REVIEW_V11_REVISION"),
+        expected_lock_sha256=os.environ.get("RDD_REVIEW_V11_LOCK_SHA256"),
+    )
+    assert lock["contract_version"] == "1.1"
+
+    def ensure_release():
+        row = rt.conn.execute("SELECT lock_json FROM rdd_release WHERE bundle_id=?", (lock["bundle_id"],)).fetchone()
+        if row is None:
+            parameters = rt.conn.execute("SELECT parameters_json FROM rdd_release LIMIT 1").fetchone()[0]
+            rt.conn.execute(
+                "INSERT INTO rdd_release VALUES (?, ?, ?)", (lock["bundle_id"], json.dumps(lock), parameters)
+            )
+            row = rt.conn.execute(
+                "SELECT lock_json FROM rdd_release WHERE bundle_id=?", (lock["bundle_id"],)
+            ).fetchone()
+        assert json.loads(row[0]) == lock
+
+    ensure_release()
+    ensure_release()  # The immutable row may already be installed and bound.
+    rt.conn.execute("UPDATE rdd_binding SET bundle_id=?", (lock["bundle_id"],))
+    selected = read_los_setting(rt.conn, KEY, DAY, root=root, **ARGS)
+    assert selected and selected.bundle_id == lock["bundle_id"]
+    assert selected.row_id == "d02-each-borrower-courtesy"
+    rt.conn.execute("DELETE FROM rdd_binding")
+    assert read_los_setting(rt.conn, KEY, DAY, root=root, **ARGS) is None
+
+
 @pytest.fixture
 def released_copy(tmp_path):
     shutil.copy2(ROOT / "suite.lock.json", tmp_path / "suite.lock.json")
@@ -352,3 +385,174 @@ def test_policy_adoption_same_size_tamper_holds(rt, released_copy, name):
     os.utime(path, ns=(stat.st_atime_ns, stat.st_mtime_ns))
     assert path.stat().st_size == stat.st_size
     assert read_los_policy_adoption(rt.conn, key, day, root=released_copy, **ARGS).status == "review"
+
+
+@pytest.mark.parametrize("day", [date(2027, 3, 1), date(2027, 3, 3)])
+@pytest.mark.parametrize(
+    ("key", "selector", "unit", "value_type"),
+    [
+        ("llim.borrower.maximum_fraction", "event_date", "percent", "decimal"),
+        ("fzd.coverage_minimum", "event_date", "none", "object"),
+        ("respa.lender.annual_volume", "event_date", "USD", "decimal"),
+        ("mla.active_duty.order_period", "event_date", "day", "integer"),
+        ("hpml.rate_spread_thresholds", "rate_set_date", "none", "object"),
+        ("atr.repayment.income_assets_evidence", "event_date", "none", "object"),
+        ("ecoa.action_notice_timing", "event_date", "none", "object"),
+        ("ecoa.valuation_copy_requirements", "event_date", "none", "object"),
+        ("atr.qm.annual_amounts", "consummation_date", "none", "object"),
+    ],
+)
+def test_continuity_reads_regimes(rt, day, key, selector, unit, value_type):
+    result = read_los_setting(rt.conn, key, day, root=ROOT, selector=selector, unit=unit, value_type=value_type)
+    assert result is not None
+    assert result.authority_class and result.source_url and result.extrapolation_method
+    assert result.counsel_review_required_before_production is True
+
+
+def test_continuity_boundaries_and_local_inputs(rt, released_copy):
+    overlay = released_copy / "docs/rdd-continuity-decisions.json"
+    overlay.parent.mkdir()
+    shutil.copy2(ROOT / "docs/rdd-continuity-decisions.json", overlay)
+    annual = dict(unit="USD", selector="consummation_date", value_type="decimal")
+    key = "atr.qm.small_creditor.asset_threshold"
+    historical = read_los_setting(rt.conn, key, date(2026, 1, 7), root=released_copy, **annual)
+    assert historical.value == Decimal("2785000000") and historical.authority_class is None
+    future = read_los_setting(rt.conn, key, DAY, root=released_copy, **annual)
+    assert future and future.authority_class == "cpi_extrapolation"
+    for local, selector in [
+        ("hpml.apor.synthetic_schedule", "rate_set_date"),
+        ("atr.qm.small_creditor.asset_threshold.grace", "consummation_date"),
+    ]:
+        row = read_los_setting(
+            rt.conn, local, DAY, root=released_copy, unit="none", selector=selector, value_type="object"
+        )
+        assert row and row.source_url and row.value
+        if local.startswith("hpml"):
+            assert row.value["synthetic_extrapolated"] is True
+        else:
+            assert row.value["application_before"] == "2027-04-01"
+    assert (
+        read_los_setting(
+            rt.conn,
+            "respa.referral_records.retention",
+            DAY,
+            root=released_copy,
+            unit="year",
+            selector="event_date",
+            value_type="integer",
+        )
+        is None
+    )
+    overlay.write_bytes(overlay.read_bytes() + b" ")
+    assert read_los_setting(rt.conn, key, DAY, root=released_copy, **annual) is None
+    overlay.unlink()
+    assert read_los_setting(rt.conn, key, DAY, root=released_copy, **annual) is None
+
+
+def test_source_only_requires_overlay_and_exact_bundle(rt, released_copy):
+    overlay = released_copy / "docs/rdd-continuity-decisions.json"
+    overlay.parent.mkdir()
+    shutil.copy2(ROOT / "docs/rdd-continuity-decisions.json", overlay)
+    key = "atr.qm.annual_amounts"
+    args = dict(unit="none", selector="consummation_date", value_type="object")
+    assert read_los_setting(rt.conn, key, DAY, root=released_copy, **args)
+    assert read_los_setting(rt.conn, key, date(2025, 1, 1), root=released_copy, **args) is None
+    config = json.loads((released_copy / "suite_data/config/lending.json").read_bytes())
+    projection = json.loads((released_copy / "suite_data/projections/los.json").read_bytes())
+    projection["extra"] = "different bundle"
+    _bind_both(rt, released_copy, config, projection)
+    assert read_los_setting(rt.conn, key, DAY, root=released_copy, **args) is None
+
+
+def test_unknown_demo_identity_does_not_become_fact(rt):
+    catalog = json.loads((ROOT / "docs/rdd-continuity-decisions.json").read_text())
+    config = json.loads((ROOT / "suite_data/config/lending.json").read_text())["settings"]
+    projection = json.loads((ROOT / "suite_data/projections/los.json").read_text())["settings"]
+    admitted = {s["key"] for s in projection}
+    for row in catalog:
+        if row["value"] != "Unknown" or row["key"] not in admitted:
+            continue
+        item = next(s for s in config if s["key"] == row["key"])
+        selected = read_los_setting(
+            rt.conn, row["key"], DAY, root=ROOT, unit=item["unit"], selector=item["selector"], value_type=item["type"]
+        )
+        assert selected is None or selected.authority_class is None
+
+
+@pytest.mark.parametrize(
+    ("key", "selector", "unit", "value_type", "start", "snapshot", "value"),
+    [
+        (
+            "ybs.fca.small_income_guidance",
+            "origination_date",
+            "none",
+            "object",
+            date(2024, 1, 1),
+            date(2024, 1, 1),
+            {
+                "accrual_fallback": "when cash basis information is unavailable",
+                "amount_usd": "350000",
+                "measure": "gross_cash_farm_income",
+                "operator": "lt",
+            },
+        ),
+        (
+            "hvcre.fca.implementation_guidance",
+            "origination_date",
+            "none",
+            "object",
+            date(2026, 1, 1),
+            date(2026, 1, 1),
+            {
+                "implementation_date": "2026-01-01",
+                "material_change": "reevaluate as new exposure when conditions in footnote 1 apply",
+                "prior_loans": "not subject to HVCRE risk weight",
+            },
+        ),
+        (
+            "trid.presumed_receipt.after_mailing",
+            "event_date",
+            "business_day",
+            "integer",
+            date(2026, 12, 10),
+            date(2026, 12, 10),
+            3,
+        ),
+    ],
+)
+def test_guidance_continuity_and_pinned_precedence(rt, key, selector, unit, value_type, start, snapshot, value):
+    from datetime import timedelta
+
+    args = dict(root=ROOT, selector=selector, unit=unit, value_type=value_type)
+    assert read_los_setting(rt.conn, key, start - timedelta(days=1), **args) is None
+    original = read_los_setting(rt.conn, key, snapshot, **args)
+    assert original is not None and original.value == value and original.authority_class is None
+    for day in (date(2027, 3, 1), date(2027, 3, 3)):
+        selected = read_los_setting(rt.conn, key, day, **args)
+        assert selected is not None and selected.value == value
+        assert selected.authority_class == "regulatory_alignment_policy"
+        assert selected.source and selected.source_url and selected.verified_snapshot_date
+        assert selected.extrapolation_method and selected.counsel_review_required_before_production is True
+        assert read_los_setting(rt.conn, key, day, root=ROOT, selector=selector, unit=unit, value_type="text") is None
+
+
+def test_unknown_value_omission_allows_typed_continuity(rt):
+    cases = (
+        ("policy.native.chartered_territory", "effective_date", "table"),
+        ("policy.native.hpml_small_creditor_escrow_exempt", "consummation_date", "boolean"),
+        ("policy.native.flood_escrow_lender_profile", "effective_date", "text"),
+    )
+    selected = [
+        read_los_setting(rt.conn, key, DAY, root=ROOT, unit="none", selector=selector, value_type=kind)
+        for key, selector, kind in cases
+    ]
+    assert all(row is not None for row in selected)
+    assert any(row["county_fips"] == "19153" for row in selected[0].value)
+    assert selected[1].value is False
+    profile = json.loads(selected[2].value)
+    assert profile["small_lender_escrow_exempt"] is False
+    assert profile["total_assets_usd"] == "2450000000"
+    assert read_los_setting(
+        rt.conn, "policy.native.lending_limit_base", date(2027, 8, 1), root=ROOT,
+        unit="USD", selector="event_date", value_type="decimal",
+    ) is None

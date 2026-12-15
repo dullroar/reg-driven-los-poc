@@ -57,39 +57,28 @@ DL-04 receipt,Revised Loan Estimate received 4 BD-P before consummation,EV-07,,A
 Source: `src/los/deadlines/engine.py`
 
 ```python
-def _condition_holds(rt: Runtime, application_id: str, condition: str) -> bool:
-    left, _, expected = condition.partition("=")
-    rule_id, _, key = left.partition(".")
-    outcomes = [
-        (effective_outcome(rt.conn, rule_id, s), current(rt.conn, rule_id, s)) for s in _subjects(rt, application_id)
-    ]
-    outcomes = [(o, d) for o, d in outcomes if d is not None]
-    if not outcomes:
-        return True  # no determination yet: the more restrictive reading (DT-1); see the issue file
-    for outcome, determination in outcomes:
-        if rule_id == "AR-05" and key in {"appraisal_required", "escrow_required"} and expected.lower() == "true":
-            # A classification override is not evidence that the actual statutory duty ended.
-            actual = determination.details
-            if determination.outcome == "hpml" and key in actual:
-                value = actual[key]
-                if value is True or value is None or str(value).lower() == "unknown":
-                    return True
-        if outcome == "indeterminate":
-            return True
-        value = outcome if not key else determination.details.get(key)  # type: ignore[union-attr]
-        if condition == "AR-05.appraisal_required=true":
-            if outcome == "not_hpml":
-                continue
-            if value is None or str(value).lower() == "unknown":
-                return True
-        if value is not None and str(value).lower() == expected.lower():
-            return True
-    return False
+@implements("DL-01", "DL-02", "DL-05", "DL-07a", "DL-14b", "DL-R2")
+def sync(rt: Runtime, application_id: str) -> None:
+    """Bring deadline rows up to date and register new building-scoped flood occurrences.
 
+    For each rule row and each trigger event: insert a row when the row applies and none exists (the date comes
+    from the time of the trigger event, also for an old event); set an open row to `met` when a stop event
+    follows (consummation ends a `not_before` row, see `stop_events`); set an open row to
+    `not_applicable` when the row no longer applies; open it again when it applies again.
 
-def applies(rt: Runtime, application_id: str, rule: DeadlineRule) -> bool:
-    """True when every `applies_when` condition holds. An `indeterminate` outcome counts as applies (DT-1)."""
-    return all(_condition_holds(rt, application_id, c) for c in rule.applies_when)
+    The trigger `determinations_changed` is different. It says that the state of the application changed, not that
+    a new duty started. Such a rule has one row for each subject. The latest event updates that row.
+    """
+    import los.deadlines.trid  # noqa: F401  (registers the TRID functions)
+    from los.deadlines.escrow_statement import sync_escrow_statements
+    from los.deadlines.flood_duties import OPENED as FLOOD_OPENED
+    from los.deadlines.flood_duties import building_scopes, register_duties
+    from los.deadlines.mla_disclosure_occurrence_private import sync_mla
+    from los.deadlines.respa_counseling import sync_counseling
+    from los.deadlines.respa_referral_projection import sync_referrals
+    from los.deadlines.respa_x_projection import sync as sync_respa_x
+
+    rules = _rules(rt)
 ```
 
 5. **The calendar (§7.1, BD-G and CAL-1).** §7.1 defines BD-G as "a day the institution's offices are open to the public for substantially all business functions". The specification names an institution calendar, `office_calendar` (§1.1). The proof of concept uses this calendar: not Saturday, not Sunday, not an observed holiday, not an office closure. The holidays come from `data/reference/holidays.csv`. CAL-1 says "Counting starts the day after the trigger". `add_days` does that: it moves one day forward before it tests the first day.
@@ -146,54 +135,6 @@ def _arithmetic(rt: Runtime, rule: DeadlineRule, trigger: Event) -> Computed | N
 Source: `src/los/deadlines/engine.py`
 
 ```python
-@implements("DL-01", "DL-02", "DL-05", "DL-07a", "DL-14b", "DL-R2")
-def sync(rt: Runtime, application_id: str) -> None:
-    """Bring deadline rows up to date and register new building-scoped flood occurrences.
-
-    For each rule row and each trigger event: insert a row when the row applies and none exists (the date comes
-    from the time of the trigger event, also for an old event); set an open row to `met` when a stop event
-    follows (consummation ends a `not_before` row, see `stop_events`); set an open row to
-    `not_applicable` when the row no longer applies; open it again when it applies again.
-
-    The trigger `determinations_changed` is different. It says that the state of the application changed, not that
-    a new duty started. Such a rule has one row for each subject. The latest event updates that row.
-    """
-    import los.deadlines.trid  # noqa: F401  (registers the TRID functions)
-    from los.deadlines.escrow_statement import sync_escrow_statements
-    from los.deadlines.flood_duties import OPENED as FLOOD_OPENED
-    from los.deadlines.flood_duties import building_scopes, register_duties
-    from los.deadlines.mla_disclosure_occurrence_private import sync_mla
-    from los.deadlines.respa_counseling import sync_counseling
-    from los.deadlines.respa_referral_projection import sync_referrals
-    from los.deadlines.respa_x_projection import sync as sync_respa_x
-
-    rules = _rules(rt)
-    now = rt.clock.now().isoformat()
-    file_lifecycle = lifecycle(rt, application_id)
-    with transaction(rt.conn):
-        register_duties(rt, application_id)
-        sync_mla(rt, application_id, now)
-        scoped_flood = bool(building_scopes(rt, application_id) or events_of(rt, application_id, FLOOD_OPENED))
-        _retire_replaced_triggers(rt, application_id)
-        for rule in rules:
-            if rule.spec_id == "DL-40":
-                sync_escrow_statements(rt, application_id, now)
-                continue
-            if rule.spec_id == "DL-41":
-                continue
-            if rule.spec_id == "DL-35":
-                sync_counseling(rt, application_id, now)
-                continue
-            if rule.spec_id == "DL-39":
-                sync_referrals(rt, application_id, now)
-                continue
-            if rule.spec_id in ("DL-36", "DL-37", "DL-38"):
-                if rule.spec_id == "DL-36":
-                    sync_respa_x(rt, application_id, now)
-                continue
-            if rule.spec_id in SCORE_RULES.values() or (scoped_flood and rule.spec_id in ("DL-26", "DL-27", "DL-28")):
-                continue
-            triggers = events_of(rt, application_id, rule.trigger)
             if rule.spec_id == "DL-07a":
                 from los.workflow.closing import TOLERANCE_OCCURRENCE
 

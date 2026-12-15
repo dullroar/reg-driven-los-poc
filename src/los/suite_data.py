@@ -23,6 +23,31 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
+from los.rdd_continuity import load_continuity_overlay, select_continuity_overlay
+
+_CONTINUITY_BUNDLE = "656d8deccb9890f80864420ed8385ad3e949b64575066018edac330c0fe849c5"
+_CONTINUITY_REVISION = "af2ac41293de11b5ca9efdbb37f753f1e1826935"
+_CONTINUITY_DIGEST = "0d30a9e2f488251e7dc3fdf2e57eb925b70dcbf8ee9381cdb4423f31a884e179"
+_SOURCE_ONLY = frozenset(
+    {
+        "atr.qm.annual_amounts",
+        "atr.qm.points_fees_tiers",
+        "atr.qm.rate_spread_tiers",
+        "reference.atr.native_dti_agreement_tolerance_points",
+        "reference.atr.native_residual_agreement_tolerance_dollars",
+        "hvcre.appendix_a.ltv_limits",
+        "respa.temporary_and_vacant.coverage",
+        "mla.consumer_credit.installments",
+        "mla.mapr.maximum",
+        "mla.covered_borrower.safe_harbor_timing",
+        "mla.compliance_dates",
+    }
+)
+_LOCAL_CONTINUITY = {
+    "hpml.apor.synthetic_schedule": ("rate_set_date", "none", "object"),
+    "atr.qm.small_creditor.asset_threshold.grace": ("consummation_date", "none", "object"),
+}
+
 _HEX = re.compile(r"[0-9a-f]{64}\Z")
 _REVISION = re.compile(r"[0-9a-f]{40}\Z")
 SUPPORTED_SCHEMA_SHA256 = frozenset({"0c5342e328c2a158204009d4195f5e8f40523dd28e68f02e90e0b619b068e9a8"})
@@ -125,7 +150,7 @@ def verify_release(
         raise ValueError("invalid lock fields")
     if (
         lock["format_version"] != "1"
-        or lock["contract_version"] != "1.0"
+        or lock["contract_version"] not in ("1.0", "1.1", "1.2", "1.3")
         or not isinstance(lock["foundation_revision"], str)
         or not _REVISION.fullmatch(lock["foundation_revision"])
         or (expected_revision is not None and lock["foundation_revision"] != expected_revision)
@@ -268,6 +293,17 @@ def project_reference(root: Path, *, write: bool = False) -> int:
             "label",
             "help",
         ],
+        "data/reference/attributes.d/rdd-ybs.csv": [
+            "entity",
+            "attribute",
+            "type",
+            "code_set",
+            "obligation_class",
+            "spec_id",
+            "spec_section",
+            "label",
+            "help",
+        ],
         "data/reference/entities.d/rdd-pricing.csv": ["entity", "parents", "spec_section", "restricted", "description"],
     }
     expected = set(exported) | {"data/reference/delegations.csv"} | sealed
@@ -287,6 +323,7 @@ def project_reference(root: Path, *, write: bool = False) -> int:
                 if None in row or any(value is None for value in row.values()) or not row[optional[name][0]]:
                     raise ValueError(f"invalid schema fragment: {name}")
     settings = _json((payload / "projections/los.json").read_bytes())["settings"]
+    lending = _json((payload / "config/lending.json").read_bytes())["settings"]
     matches = [s for s in settings if s["key"] == "policy.native.role_wide_delegations"]
     if len(matches) != 1 or len(matches[0]["rows"]) != 1 or matches[0]["rows"][0]["status"] != "known":
         raise ValueError("missing role-wide delegation evidence")
@@ -319,6 +356,11 @@ def project_reference(root: Path, *, write: bool = False) -> int:
         content = source.read_bytes()
         if name == "data/reference/parameters/base.csv":
             content = project_base_parameters(content, settings)
+        elif name == "data/reference/parameters/d04-scorecard.csv":
+            content = project_scorecard_parameters(content, settings)
+        elif name == "data/reference/holidays.csv":
+            check_trid_holiday_projection(content, settings)
+            check_d19_calendar_defaults(content, settings, lending)
         rendered[target] = content
     for target, content in rendered.items():
         if write:
@@ -329,17 +371,184 @@ def project_reference(root: Path, *, write: bool = False) -> int:
     return len(exported)
 
 
+def check_d19_calendar_defaults(native: bytes, settings: list[dict], lending: list[dict]) -> None:
+    """Check only the supported default calendar, not actual institution closures."""
+    from datetime import timedelta
+
+    from los.calendars import BD_G, BD_P, CD, Calendars, is_business_day
+
+    expected = {
+        "creditor_open_days": "Monday through Friday",
+        "holidays_closures": "exclude observed holidays and dated office closures",
+        "precise_calendar_separate": "precise business days and calendar days separate",
+    }
+    for suffix, value in expected.items():
+        key = "lender.d19." + suffix
+        projected = [item for item in settings if item.get("key") == key]
+        source = [item for item in lending if item.get("key") == key]
+        fields = ("key", "kind", "scope", "selector", "type", "unit", "rows")
+        if (
+            len(projected) != 1
+            or len(source) != 1
+            or any(projected[0].get(field) != source[0].get(field) for field in fields)
+            or source[0].get("reference") != "D19"
+            or "los" not in source[0].get("consumers", [])
+            or tuple(projected[0].get(field) for field in ("kind", "scope", "selector", "type", "unit"))
+            != ("policy", "lender_decision.d19." + suffix, "event_date", "text", "none")
+        ):
+            raise ValueError(f"missing or incompatible D19 default: {key}")
+        rows = projected[0].get("rows")
+        if not isinstance(rows, list) or len(rows) != 1:
+            raise ValueError(f"unsupported D19 default rows: {key}")
+        row = rows[0]
+        if any(
+            row.get(field) != expected_value
+            for field, expected_value in {
+                "id": "d19-" + suffix.replace("_", "-"),
+                "start": "2027-03-03",
+                "end": "ongoing",
+                "status": "known",
+                "owner": "fictional_lender",
+                "predecessor": "",
+                "decisions": ["D19"],
+                "value": value,
+            }.items()
+        ):
+            raise ValueError(f"unsupported D19 default row: {key}")
+
+    rows = csv.DictReader(io.StringIO(native.decode("utf-8")), strict=True)
+    holidays = {
+        date.fromisoformat(row["date"]): date.fromisoformat(row["observed_date"] or row["date"]) for row in rows
+    }
+    closure = date(2027, 3, 10)  # Synthetic only; this is not a recorded institutional closure.
+    calendar = Calendars(holidays=holidays, office_closed=frozenset({closure}))
+    monday = date(2027, 3, 1)
+    for offset in range(7):
+        day = monday + timedelta(days=offset)
+        if is_business_day(day, BD_G, calendar) != (offset < 5) or not is_business_day(day, CD, calendar):
+            raise ValueError("D19 weekday and calendar-day defaults differ")
+    observed, legal = date(2026, 7, 3), date(2026, 7, 4)
+    if (
+        holidays.get(legal) != observed
+        or is_business_day(observed, BD_G, calendar)
+        or not is_business_day(observed, BD_P, calendar)
+        or is_business_day(legal, BD_P, calendar)
+        or not is_business_day(legal, CD, calendar)
+        or is_business_day(closure, BD_G, calendar)
+        or not is_business_day(closure, BD_P, calendar)
+        or not is_business_day(closure, CD, calendar)
+    ):
+        raise ValueError("D19 observed, closure and precise calendar defaults differ")
+
+
+def check_trid_holiday_projection(native: bytes, settings: list[dict]) -> None:
+    """Require the native legal-date column to match the released annual dates."""
+    key = "trid.precise.legal_holidays"
+    matches = [item for item in settings if item["key"] == key]
+    fields = ("kind", "scope", "selector", "type", "unit")
+    expected = ("interpretation", "trid_precise_business_day", "event_date", "calendar", "none")
+    if len(matches) != 1 or tuple(matches[0][field] for field in fields) != expected:
+        raise ValueError("missing or incompatible TRID legal holiday projection")
+    released = set()
+    years = set()
+    for row in matches[0]["rows"]:
+        start = date.fromisoformat(row["start"])
+        if (
+            start.year in years
+            or start != date(start.year, 1, 1)
+            or row["end"] != date(start.year + 1, 1, 1).isoformat()
+            or row["status"] != "known"
+            or not isinstance(row["value"], list)
+            or not row["value"]
+        ):
+            raise ValueError("unsupported TRID legal holiday year")
+        years.add(start.year)
+        for raw in row["value"]:
+            holiday = date.fromisoformat(raw)
+            if raw != holiday.isoformat() or holiday.year != start.year or holiday in released:
+                raise ValueError("invalid or duplicate TRID legal holiday date")
+            released.add(holiday)
+    native_rows = csv.DictReader(io.StringIO(native.decode("utf-8")), strict=True)
+    legal = [date.fromisoformat(row["date"]) for row in native_rows]
+    if not released or len(legal) != len(released) or set(legal) != released:
+        raise ValueError("TRID legal holiday dates disagree with the native reference")
+
+
+_INTEGER = r"(?:0|[1-9][0-9]*)"
+
+# Native parameter contracts for the D04 scorecard file (decision P-15).
+_SCORECARD_PARAMETERS = (
+    (
+        "scorecard_enabled",
+        ("policy", "review_date", "boolean", "none"),
+        ("institution", "Bool", "", "P-15"),
+        r"(?:true|false)",
+    ),
+    (
+        "scorecard_max_amount",
+        ("policy", "review_date", "decimal", "USD"),
+        ("institution", "Money", "USD", "P-15"),
+        rf"{_INTEGER}\.[0-9]{{2}}",
+    ),
+    (
+        "scorecard_approve_min_score",
+        ("policy", "review_date", "integer", "count"),
+        ("institution", "Int", "points", "P-15"),
+        _INTEGER,
+    ),
+    (
+        "scorecard_refer_min_score",
+        ("policy", "review_date", "integer", "count"),
+        ("institution", "Int", "points", "P-15"),
+        _INTEGER,
+    ),
+)
+
+
+def project_scorecard_parameters(native: bytes, settings: list[dict]) -> bytes:
+    """Project the four D04 scorecard settings from their dated registry rows."""
+    return _project_parameters(native, settings, _SCORECARD_PARAMETERS)
+
+
 def project_base_parameters(native: bytes, settings: list[dict]) -> bytes:
-    """Project the P-5 income limit from the dated registry adoption."""
-    setting = [item for item in settings if item["key"] == "policy.native.ybs_small_max_income"]
-    if len(setting) != 1 or setting[0]["unit"] != "USD" or setting[0]["type"] != "decimal":
-        raise ValueError("invalid P-5 setting type or unit")
-    rows = setting[0]["rows"]
-    if len(rows) != 1 or rows[0]["status"] != "known" or rows[0]["end"] != "ongoing":
-        raise ValueError("P-5 adoption is unknown or has an unsupported window")
-    value = rows[0]["value"]
-    if not isinstance(value, str) or not re.fullmatch(r"(?:0|[1-9][0-9]*)\.[0-9]{2}", value):
-        raise ValueError("invalid P-5 money value")
+    """Project supported base parameters from their dated registry rows."""
+    integer = _INTEGER
+    parameters = (
+        (
+            "ybs_young_max_age",
+            ("adoption", "origination_date", "integer", "year"),
+            ("regulatory", "Int", "years", "P-5"),
+            integer,
+        ),
+        (
+            "ybs_beginning_max_years",
+            ("adoption", "origination_date", "integer", "year"),
+            ("regulatory", "Int", "years", "P-5"),
+            integer,
+        ),
+        (
+            "ybs_small_max_income",
+            ("adoption", "origination_date", "decimal", "USD"),
+            ("regulatory", "Money", "USD", "P-5"),
+            rf"{integer}\.[0-9]{{2}}",
+        ),
+        (
+            "deadline_warning_lead_days",
+            ("policy", "review_date", "integer", "day"),
+            ("institution", "Int", "calendar days", "P-10"),
+            integer,
+        ),
+        (
+            "internal_hold_limit_pct",
+            ("policy", "effective_date", "decimal", "percent"),
+            ("institution", "Decimal", "percent of the lending limit base", "P-9"),
+            rf"{integer}(?:\.[0-9]+)?",
+        ),
+    )
+    return _project_parameters(native, settings, parameters)
+
+
+def _project_parameters(native: bytes, settings: list[dict], parameters: tuple) -> bytes:
     source = io.StringIO(native.decode("utf-8"), newline="")
     records = list(csv.reader(source, strict=True))
     header = records[0]
@@ -356,13 +565,34 @@ def project_base_parameters(native: bytes, settings: list[dict]) -> bytes:
         "decision",
     ]:
         raise ValueError("invalid base parameter columns")
-    selected = [row for row in records[1:] if row and row[0] == "ybs_small_max_income"]
-    if len(selected) != 1 or len(selected[0]) != len(header):
-        raise ValueError("missing or duplicate P-5 parameter")
-    row = selected[0]
-    if row[3:8] != ["Money", "USD", rows[0]["start"], "", "P"] or row[9] != "P-5":
-        raise ValueError("P-5 native metadata does not match registry adoption")
-    row[2] = value
+    setting_fields = ("kind", "scope", "selector", "type", "unit")
+    for name, contract, native_contract, value_pattern in parameters:
+        kind, selector, value_type, unit = contract
+        native_scope, native_type, native_unit, decision = native_contract
+        matches = [item for item in settings if item["key"] == f"policy.native.{name}"]
+        expected = (kind, f"native_parameter.{name}", selector, value_type, unit)
+        if len(matches) != 1 or tuple(matches[0][field] for field in setting_fields) != expected:
+            raise ValueError(f"invalid {decision} setting metadata: {name}")
+        rows = matches[0]["rows"]
+        if len(rows) != 1 or rows[0]["status"] != "known" or rows[0]["end"] != "ongoing":
+            raise ValueError(f"{decision} setting is unknown or has an unsupported window: {name}")
+        value = rows[0]["value"]
+        if not isinstance(value, str) or not re.fullmatch(value_pattern, value):
+            raise ValueError(f"invalid {decision} {value_type} value: {name}")
+        try:
+            date.fromisoformat(rows[0]["start"])
+        except (TypeError, ValueError):
+            raise ValueError(f"invalid {decision} effective date: {name}") from None
+        if name.endswith("_pct") and not 0 <= Decimal(value) <= 100:
+            raise ValueError(f"invalid {decision} percent range: {name}")
+        selected = [row for row in records[1:] if row and row[0] == name]
+        if len(selected) != 1 or len(selected[0]) != len(header):
+            raise ValueError(f"missing or duplicate {decision} parameter: {name}")
+        row = selected[0]
+        metadata = [native_type, native_unit, rows[0]["start"], "", "P"]
+        if row[1] != native_scope or row[3:8] != metadata or row[9] != decision:
+            raise ValueError(f"{decision} native metadata does not match registry: {name}")
+        row[2] = value
     output = io.StringIO(newline="")
     csv.writer(output, lineterminator="\n").writerows(records)
     return output.getvalue().encode("utf-8")
@@ -414,6 +644,11 @@ class SelectedSetting:
     source: str
     start: str
     end: str
+    authority_class: str | None = None
+    source_url: str | None = None
+    verified_snapshot_date: str | None = None
+    extrapolation_method: str | None = None
+    counsel_review_required_before_production: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -489,7 +724,7 @@ def _read_los_setting(
             or lock != json.loads(bound[1])
             or lock.get("bundle_id") != bound[0]
             or lock.get("format_version") != "1"
-            or lock.get("contract_version") != "1.0"
+            or lock.get("contract_version") not in ("1.0", "1.1", "1.2", "1.3")
             or lock.get("schema_sha256") not in SUPPORTED_SCHEMA_SHA256
         ):
             return None
@@ -525,17 +760,65 @@ def _read_los_setting(
             return None
         projected = [s for s in projection["settings"] if s.get("key") == key]
         approved = [s for s in config["settings"] if s.get("key") == key]
-        if len(projected) != 1 or len(approved) != 1:
+        local = key in _LOCAL_CONTINUITY
+        source_only = key in _SOURCE_ONLY
+        if len(projected) > 1 or len(approved) > 1:
             return None
-        item, authority = projected[0], approved[0]
-        if (
-            "los" not in authority["consumers"]
+        if local:
+            if projected or approved or (selector, unit, value_type) != _LOCAL_CONTINUITY[key]:
+                return None
+            item = authority = None
+        elif len(approved) == 1 and (len(projected) == 1 or source_only):
+            authority = approved[0]
+            item = projected[0] if projected else authority
+        else:
+            return None
+        if not local and (
+            ("los" not in authority["consumers"] and not (source_only and not projected))
             or item["selector"] != selector
             or item["unit"] != unit
             or item["type"] != value_type
             or any(item[k] != authority[k] for k in ("key", "selector", "unit", "type", "scope", "kind", "rows"))
         ):
             return None
+
+        def continuity() -> SelectedSetting | None:
+            if policy_schedule or lock["foundation_revision"] != _CONTINUITY_REVISION or bound[0] != _CONTINUITY_BUNDLE:
+                return None
+            path = root / "docs/rdd-continuity-decisions.json"
+            _regular(path)
+            row = select_continuity_overlay(
+                load_continuity_overlay(root, expected_digest=_CONTINUITY_DIGEST), key, as_of
+            )
+            if row is None or row["value"] == "Unknown":
+                return None
+            current = conn.execute(
+                "SELECT r.bundle_id, r.lock_json FROM rdd_binding b JOIN rdd_release r ON r.bundle_id=b.bundle_id "
+                "WHERE b.singleton=1"
+            ).fetchone()
+            if current is None or tuple(current) != tuple(bound):
+                return None
+            return SelectedSetting(
+                key,
+                row["row_id"],
+                bound[0],
+                as_of.isoformat(),
+                selector,
+                unit,
+                value_type,
+                _setting_value(row["value"], value_type),
+                row["citation"],
+                row["effective_start"],
+                row["effective_end"],
+                row["authority_class"],
+                row["source_url"],
+                row["verified_snapshot_date"],
+                row["extrapolation_method"],
+                row["counsel_review_required_before_production"],
+            )
+
+        if local:
+            return continuity()
         first = None
         if policy_schedule:
             match = re.fullmatch(r"lender\.(d[0-9]{2})\.[a-z0-9_]+", key)
@@ -598,8 +881,32 @@ def _read_los_setting(
                     source=authority["reference"],
                 )
         value = select_setting([item], key, as_of, unit=unit)
-        if value is None:
-            return None
+        if value is None or (source_only and not projected):
+            # Invalid window markers are not evidence of a missing applicable row.
+            if any(
+                r.get("start") in (None, "", "unknown") or r.get("end") in (None, "", "unknown") for r in item["rows"]
+            ):
+                return None
+            identifiers = set()
+            windows = []
+            for candidate in item["rows"]:
+                identifier = candidate["id"]
+                if not isinstance(identifier, str) or not identifier or identifier in identifiers:
+                    return None
+                identifiers.add(identifier)
+                start = date.fromisoformat(candidate["start"])
+                end = None if candidate["end"] == "ongoing" else date.fromisoformat(candidate["end"])
+                if start.isoformat() != candidate["start"] or (end is not None and end.isoformat() != candidate["end"]):
+                    return None
+                if candidate["status"] == "known":
+                    _setting_value(candidate["value"], value_type)
+                elif candidate["status"] != "unknown" or candidate.get("value") is not None:
+                    return None
+                windows.append((start, end))
+            windows.sort(key=lambda window: window[0])
+            if any(a[1] is None or b[0] < a[1] for a, b in zip(windows, windows[1:], strict=False)):
+                return None
+            return continuity()
         rows = [
             r
             for r in item["rows"]

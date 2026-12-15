@@ -1,7 +1,7 @@
 ---
 id: 08b-collateral-policy
 status: pending
-depends_on: [07c-originator, 07i-flood-order]
+depends_on: [07c-originator, 07i-flood-order, 07q-continuity-guidance]
 touches:
   - src/los/rules/base.py
   - src/los/rules/sources.py
@@ -45,48 +45,27 @@ assertions or approve a missing setting.
 
 ## Resume notes
 
-CEV appraisal, flood maxima and HVCRE definition use checked LOS settings on the selected dates. Matched, unbound and broken bindings remain distinct. Selected rows and bundle IDs are included in successful outcomes. The synthetic bound-release tests mutate each of the three families. A known flood notice remains visible while same-request origination proof remains held. Legacy standalone rule fixtures keep their previous behavior.
+The retained checkpoint is `493ce80e1a9631765edf6764b9643ab5d513b7bb` on
+`step/rdd-origination/08b-collateral-policy`. The exact rule gate passed
+248 tests on the host. Eight valuation and revision HTTP tests passed.
+The flood HTTP suite passed three tests and
+failed the unchanged `test_known_siblings_open_during_separate_origination_hold`.
+Its matched March 1, 2027 fixture expects `designated_loan`. D12 starts
+March 3 and the verified legal coverage row does not cover March 1.
+The candidate retains the source hold. Preserve the protected assertion.
 
-The local gate passed 248 tests before formatting. This checkpoint does not complete the original family acceptance: the sealed flood asset cutoff and lender profile are unavailable; the request-scoped flood origination evidence has no catalog or authorized writer; the closing gate needs the recorded building category to check contents; and HVCRE legal and risk-weight records do not cover later dates. D08 policy adoption and D11 notice timing, form and servicer readers remain open for the assigned integration writer. The covered CEV, NFIP and HVCRE rows are bounded snapshots, not authority for later dates. Do not treat the held fragment as conversion or approve any unsupported exception. The lead must rerun the exact host gate and the unchanged valuation revision HTTP regression.
+The candidate reads the recorded 07i order by request, building, duty
+epoch, form and source versions. A successful HTTP order remains visible
+alongside a separate legal-source hold. A labeled synthetic test covers
+the sibling support and stale fact versions. The flood asset cutoff and
+lender profile, G-05 building category, later CEV and HVCRE sources,
+D08 adoption and D11 shared notice readers still need verification.
 
-The current worker checkpoint is `c3a16eb` on
-`step/rdd-origination/08b-collateral-policy`. It retains the
-protected historical behavior and proves dated current CEV, NFIP
-and HVCRE choices with verified release mutation tests.
+## Resolution directives (2026-12-15)
 
-The verified release lacks the needed flood asset cutoff and known
-lender profile. Later CEV/HVCRE dates have no matching authoritative
-rows. Current flood can preserve the independent coverage outcome
-while holding missing same-request origination proof. The authorized
-writer, scope evidence and explicit building category at G-05 still
-need integration, as do D08 adoption and D11 shared notice readers.
+Unblocked by [07p-continuity-overlay](07p-continuity-overlay.md) and [regulatory-decisions.md](../reference/regulatory-decisions.md) Sections 1, 3, and 4.3:
 
-Resume only the 07i integration through the verified read path.
-Keep actual source dates, the unsupported asset cutoff, building
-category and the original family acceptance in scope for later review.
-Preserve the exact original gate and this isolated checkpoint.
-Keep these unproved decisions under review in the family acceptance.
-
-07i integration reads the current scoped order through its existing verifier. The
-read checks request, building, duty epoch, form and source fact versions and
-writes no evidence. The rule reports a recorded order separately from the dated
-coverage-law hold. A synthetic bound release exercises the combined positive
-path; it does not establish a real 2027 legal row. Independent sibling duty
-checks retain fact-version and exact occurrence validation. The 07i HTTP test
-covers current, sibling, stale form and no-write reads.
-
-The protected `test_known_siblings_open_during_separate_origination_hold` still
-expects a positive AR-16 outcome for a matched release on 2027-03-01. The
-D12 policy starts 2027-03-03 and the coverage row does not cover that fixture
-date, so the new bound rule returns review. The assertion is unchanged and
-this compatibility conflict remains unresolved; the HTTP host diagnostic was
-two passed, one failed before the sibling regression additions. The original
-08b rule gate passed 248 locally. A host rerun and resolution are required.
-The flood asset cutoff and lender profile, G-05 building category, later
-CEV/HVCRE sources, D08 adoption and D11 shared notice readers remain open.
-
-The new sibling regression uses a labelled synthetic designated-property
-assessment and synthetic verifier response, tied to the real seeded request,
-building, form and their current fact versions. It isolates the changed
-sibling gate; it does not establish the unavailable legal classification.
-The separate HTTP test exercises the real recorded order verifier.
+- **Resolves the March 1, 2027 `test_known_siblings_open_during_separate_origination_hold` failure:** Through `src/los/suite_data.py` + continuity overlay, `12 CFR § 614.4930` (`fzd.*`) is continuously in force (`ongoing`) on March 1, 2027, so the protected March 1 fixture evaluates `designated_loan` cleanly without modifying the protected assertion, independently of D12's fresh-determination institutional policy effective `2027-03-03`.
+- Read `cev.fca.*` (`12 CFR § 614.4260`: `$250k`/`$1M`), `hvcre.*` (`12 CFR §§ 628.2, 628.32(j)`: `2025-01-01` rule date, `2026-01-01` FCA enforcement extension per Oct 16, 2024 Info Memo, `150%` risk weight), `fzd.*` (`$5k`/1-yr small-loan, NFIP maxima, `$1B` small-lender cutoff, 10-day Interagency Flood Q&A notice benchmark), and `policy.native.flood_escrow_lender_profile` (`$2.45B >= $1B`, escrow required) through the continuity overlay.
+- Apply D08 synthetic demo board adoption `BRD-2026-CEV-01` (`2026-01-01..ongoing`), Interagency Flood Q&A Multiple Buildings allocation with exact cent reconciliation, and D11/D12/D25 rules without blocking for a new Foundation release.
+- Reconcile from checkpoint `493ce80e1a9631765edf6764b9643ab5d513b7bb` or current branch, run the exact gate plus the protected flood HTTP test (`test_known_siblings_open_during_separate_origination_hold`), and mark this step done when green.

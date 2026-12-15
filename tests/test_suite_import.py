@@ -60,6 +60,31 @@ def test_install_idempotence_and_previous_release(tmp_path):
         assert (target / "suite.lock.json").read_bytes() == (source / "suite.lock.json").read_bytes()
 
 
+def test_v11_and_unknown_contract_install(tmp_path):
+    source, target = tmp_path / "source", tmp_path / "target"
+    revision, _ = bundle(source)
+    target.mkdir()
+    manifest_path = source / "suite_data/manifest.json"
+    lock_path = source / "suite.lock.json"
+    manifest = json.loads(manifest_path.read_bytes())
+    lock = json.loads(lock_path.read_bytes())
+    for version in ("1.1", "2.0"):
+        manifest["core"]["contract_version"] = version
+        manifest["bundle_id"] = suite_data._sha(suite_data._canonical(manifest["core"]))
+        raw = suite_data._canonical(manifest)
+        manifest_path.write_bytes(raw)
+        lock.update(contract_version=version, bundle_id=manifest["bundle_id"], manifest_sha256=suite_data._sha(raw))
+        raw_lock = suite_data._canonical(lock)
+        lock_path.write_bytes(raw_lock)
+        if version == "1.1":
+            suite_data.install_release(target, source, revision, suite_data._sha(raw_lock))
+            assert suite_data.verify_release(target)["contract_version"] == version
+        else:
+            with pytest.raises(ValueError):
+                suite_data.install_release(target, source, revision, suite_data._sha(raw_lock))
+            assert suite_data.verify_release(target)["contract_version"] == "1.1"
+
+
 def test_idempotent_install_does_not_replace_files(tmp_path, monkeypatch):
     source, target = tmp_path / "source", tmp_path / "target"
     pin = bundle(source)

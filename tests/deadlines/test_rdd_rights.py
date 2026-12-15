@@ -77,6 +77,51 @@ def test_known_source_date_and_single_formal_recipient_have_proved_notice(rate_c
     assert assessment["courtesy_status"] == "met"
 
 
+@pytest.mark.parametrize(
+    ("day", "legal_scope", "legal_status"),
+    [(date(2026, 12, 7), "applicable", "met"), (date(2027, 3, 3), "unknown", "review")],
+)
+def test_actual_receipt_is_distinct_from_formal_scope_and_courtesy(rate_case, day, legal_scope, legal_status):
+    rt = rate_case(day, "business_commercial")
+    sent = call_operation(
+        rt,
+        "u-officer",
+        "notices.send",
+        path={"application_id": APP, "notice_id": "N-05"},
+        body={"recipient_party_id": "P1", "method": "us_mail"},
+    )
+    assert sent.ok, sent.data
+    (communication,) = sent.data["communication_ids"]
+    send_event = events_of(rt, APP, "notice_sent:N-05")[-1]
+    assert written_send(rt, APP, send_event)
+    before = assess(rt, APP, due=day)
+    assert (before["legal_scope"], before["legal_status"], before["courtesy_status"]) == (
+        legal_scope,
+        legal_status,
+        "met",
+    )
+    assert not events_of(rt, APP, "notice_received:N-05")
+    receipt = call_operation(
+        rt,
+        "u-officer",
+        "notices.record_receipt",
+        path={"communication_id": communication},
+        body={"received_on": day.isoformat(), "receipt_note": "Synthetic signed acknowledgment"},
+    )
+    assert receipt.ok, receipt.data
+    (event,) = events_of(rt, APP, "notice_received:N-05")
+    assert event.payload["communication_id"] == communication
+    assert event.payload["receipt_basis"] == "actual"
+    assert event.event_id > send_event.event_id
+    after = assess(rt, APP, due=day)
+    assert (after["legal_scope"], after["legal_status"], after["courtesy_status"], after["formal_recipient"]) == (
+        before["legal_scope"],
+        before["legal_status"],
+        before["courtesy_status"],
+        before["formal_recipient"],
+    )
+
+
 def test_multiple_borrower_courtesy_does_not_prove_formal_designation(rate_case):
     rt = rate_case(date(2026, 12, 7), "business_commercial")
     key(rt, "party", "P2")

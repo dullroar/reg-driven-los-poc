@@ -205,8 +205,12 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `closing_groups.list` | GET | `/api/v1/applications/{application_id}/closing-groups` | loan_officer, customer_service_rep, compliance, examiner |  | List planned closing group revisions |
 | `closing_groups.record` | POST | `/api/v1/applications/{application_id}/closing-groups` | loan_officer, compliance | `borrower_party_id`: Id, `closing_date`: Date, `closing_evidence`: Text, `members`: List, `costs`: List, `replaces_group_id`: Id?, `status`: Text?, `actual_document_id`: Id? | Record a planned closing group and its allocated costs |
 | `compliance_file.get` | GET | `/api/v1/applications/{application_id}/compliance-file` | any user |  | Show the compliance file of an application: each regime with its proof |
+| `compliance_review.get` | GET | `/api/v1/applications/{application_id}/credit-requests/{credit_request_id}/compliance-review` | loan_officer, examiner |  | Request an independent review of one credit request |
 | `credit_reports.list` | GET | `/api/v1/parties/{party_id}/credit-reports` | any user |  | List the credit reports of a party |
 | `credit_reports.pull` | POST | `/api/v1/parties/{party_id}/credit-reports/pull` | loan_officer, customer_service_rep | `permissible_purpose`: Code, `application_id`: Id, `credit_request_id`: Id? | Get a credit report from the simulated credit bureau |
+| `d15.record_worksheet` | POST | `/api/v1/applications/{application_id}/credit-requests/{credit_request_id}/d15-worksheet` | underwriter, compliance | `evidence`: Object | Record a dated D15 aggregate-credit worksheet |
+| `d15.review_screen` | POST | `/api/v1/applications/{application_id}/credit-requests/{credit_request_id}/d15-review` | underwriter, compliance | `judgment`: Text | Record an independent D15 limited screen |
+| `d15.status` | GET | `/api/v1/applications/{application_id}/credit-requests/{credit_request_id}/d15-status` | underwriter, compliance, examiner |  | Read the limited D15 screen and required review |
 | `deadlines.list` | GET | `/api/v1/applications/{application_id}/deadlines` | any user |  | List the legal deadlines, the internal warnings and the conditions of an application |
 | `deadlines.record_condition` | POST | `/api/v1/applications/{application_id}/conditions` | loan_officer | `condition`: Code, `note`: Text?, `evidence_document_id`: Id?, `deadline_id`: Int?, `provider_list`: Object? | Record that a condition before an act is met |
 | `decisions.accept_commitment` | POST | `/api/v1/applications/{application_id}/commitment/accept` | loan_officer, customer_service_rep |  | The applicant accepted the commitment |
@@ -384,7 +388,7 @@ This table is the output of `python3 scripts/check_api_parity.py table`. Do not 
 | `underwriting.scorecard` | GET | `/api/v1/credit-requests/{credit_request_id}/scorecard` | loan_officer, underwriter, approver, compliance, examiner |  | The recommendation of the scorecard for a credit request |
 | `users.get` | GET | `/api/v1/users/{user_id}` | no user needed |  | Get one demonstration user |
 | `users.list` | GET | `/api/v1/users` | no user needed |  | List the demonstration users with their roles |
-| `valuations.complete` | POST | `/api/v1/valuations/{valuation_id}/complete` | appraiser, loan_officer, customer_service_rep | `facts`: Object | Store the result of a valuation |
+| `valuations.complete` | POST | `/api/v1/valuations/{valuation_id}/complete` | appraiser, loan_officer, customer_service_rep | `facts`: Object, `document_id`: Id? | Store the result of a valuation |
 | `valuations.desk_item` | GET | `/api/v1/valuations/{valuation_id}/desk` | appraiser |  | Show one valuation order of the user, with the collateral |
 | `valuations.evaluators` | GET | `/api/v1/collateral/{collateral_id}/evaluators` | any user |  | List the parties that can be the evaluator of one collateral |
 | `valuations.list` | GET | `/api/v1/collateral/{collateral_id}/valuation-list` | any user |  | List the valuations of one collateral |

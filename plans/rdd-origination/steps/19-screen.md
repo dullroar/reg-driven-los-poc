@@ -40,4 +40,10 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The authorized independent review page shows all 18 canonical domain names
+and primary links, plus the separate auditor policy. Local evidence and
+reviewer results retain separate labels. The route tests check both roles
+and absence of examiner details in the officer response. The booked
+Chromium witness exercises the two viewing roles and three restricted roles.
+The original screen gate still owns the remaining accessibility and
+complete-case checks.

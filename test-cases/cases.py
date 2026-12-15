@@ -58,9 +58,11 @@ def case(case_id: str, title: str):
     return register
 
 
-def record_ybs_scope(c: Case, request: str, authority: str, loan_type: str, treatment: str, document: str):
+def record_ybs_scope(
+    c: Case, request: str, authority: str, loan_type: str, treatment: str, document: str, *, year=2027
+):
     basis = {
-        "filing_year": 2027,
+        "filing_year": year,
         "lending_title": "title_i",
         "loan_type": loan_type,
         "record_type": "loan",
@@ -76,7 +78,7 @@ def record_ybs_scope(c: Case, request: str, authority: str, loan_type: str, trea
     )
 
 
-def record_activity_for_offer(c: Case, request: str, source: str):
+def record_activity_for_offer(c: Case, request: str, source: str, *, effective_date="2027-03-01"):
     """Record the dated fictional farm activity evidence for this offer."""
     return c.ok(
         c.api.post(
@@ -86,7 +88,7 @@ def record_activity_for_offer(c: Case, request: str, source: str):
                     "business_activity_class": {
                         "code": "farm_operation",
                         "source": source,
-                        "effective_date": "2027-03-01",
+                        "effective_date": effective_date,
                     }
                 }
             },
@@ -97,10 +99,23 @@ def record_activity_for_offer(c: Case, request: str, source: str):
 
 
 @case("HP-01", "Consumer rural home purchase, two applicants, from application to booked loan")
-def hp01(c: Case, checkpoint=None):
+def hp01(
+    c: Case,
+    checkpoint=None,
+    *,
+    record_credit_action=None,
+    send_estimate=None,
+    configure_persona=None,
+    appraisal_document=None,
+    before_complete=None,
+):
     p = purchase_disclosure_persona(d.LINDQVIST, sale_price="355000.00")
+    if configure_persona is not None:
+        configure_persona(p)
     set_clock(c, "2027-03-01")  # a Monday
-    ids = build_consumer_home(c, p, include_repayment_source=False)
+    ids = build_consumer_home(c, p, include_repayment_source=False, appraisal_document=appraisal_document)
+    if checkpoint:
+        checkpoint("after_build", c, ids, p)
     app, request = ids["app"], ids["request"]
     assign_originating_office(c, app)
     record_ybs_scope(c, request, "rural_home_613_3030", "rural_home", "excluded", "HP-01 rural home record")
@@ -163,7 +178,7 @@ def hp01(c: Case, checkpoint=None):
     c.note(f"Determinations after the six TRID elements: {found}")
     c.expect(found.get("AR-01") == "consumer", "AR-01 says consumer purpose", found.get("AR-01"))
     c.expect(found.get("AR-03") == "covered", "AR-03 says Regulation Z covers the loan", found.get("AR-03"))
-    c.expect(found.get("AR-05") not in ("hpml",), "AR-05 says not HPML (APR under APOR 6.550)", found.get("AR-05"))
+    c.expect(found.get("AR-05") not in ("hpml",), "AR-05 records no HPML finding at pricing", found.get("AR-05"))
     c.expect(
         found.get("AR-12") not in ("out_of_territory",),
         "AR-12 says Story County is in the territory",
@@ -183,7 +198,12 @@ def hp01(c: Case, checkpoint=None):
     if checkpoint:
         checkpoint("before_estimate", c, ids, p)
     record_purchase_disclosure_evidence(c, ids, p)
-    le_sent = c.ok(c.api.post(f"/applications/{app}/notices/N-08-LE/send", notice, OFFICER), "send the Loan Estimate")
+    if send_estimate is None:
+        le_sent = c.ok(
+            c.api.post(f"/applications/{app}/notices/N-08-LE/send", notice, OFFICER), "send the Loan Estimate"
+        )
+    else:
+        le_sent = send_estimate(c, ids)
     c.expect(len(le_sent["communication_ids"]) >= 1, "the Loan Estimate is stored as a communication", le_sent)
     c.ok(
         c.api.post(
@@ -224,6 +244,8 @@ def hp01(c: Case, checkpoint=None):
         ),
         "record the intent to proceed",
     )
+    if before_complete:
+        before_complete(c, ids, p)
     c.ok(c.api.post(f"/applications/{app}/complete", {}, OFFICER), "mark the application complete")
     c.ok(
         c.api.post(
@@ -249,19 +271,22 @@ def hp01(c: Case, checkpoint=None):
         ),
         "record the underwriting standards",
     )
-    decided = c.ok(
-        c.api.post(
-            f"/applications/{app}/decision",
-            {"decision": "approve", "risk_rating": 3, "approved_terms": {request: p["terms"]}},
-            APPR1,
-        ),
-        "approve the credit",
-    )
-    c.expect(decided["status"] == "approved", "the status is approved", decided)
-    n01 = c.api.post(f"/decisions/{decided['decision_id']}/notice", {"method": "in_person"}, OFFICER)
-    if n01.status != 200:
-        c.note(f"The notice of action N-01 for an approval was refused: HTTP {n01.status} {n01.error}")
-    c.ok(c.api.post(f"/applications/{app}/commitment/accept", {}, OFFICER), "the applicants accept the commitment")
+    if record_credit_action is None:
+        decided = c.ok(
+            c.api.post(
+                f"/applications/{app}/decision",
+                {"decision": "approve", "risk_rating": 3, "approved_terms": {request: p["terms"]}},
+                APPR1,
+            ),
+            "approve the credit",
+        )
+        c.expect(decided["status"] == "approved", "the status is approved", decided)
+        n01 = c.api.post(f"/decisions/{decided['decision_id']}/notice", {"method": "in_person"}, OFFICER)
+        if n01.status != 200:
+            c.note(f"The notice of action N-01 for an approval was refused: HTTP {n01.status} {n01.error}")
+        c.ok(c.api.post(f"/applications/{app}/commitment/accept", {}, OFFICER), "the applicants accept the commitment")
+    else:
+        record_credit_action(c, ids, p)
     c.ok(
         c.api.post(f"/credit-requests/{request}/executed-terms", {"terms": p["terms"]}, CLOSER),
         "record the executed terms",
@@ -303,14 +328,24 @@ def hp01(c: Case, checkpoint=None):
 
 
 @case("HP-02", "Agricultural operating loan to a family LLC, with owner guarantors, to booked loan")
-def hp02(c: Case):
-    p = d.HARTWIG
-    set_clock(c, "2027-03-01")
-    ids = build_business(c, p)
+def hp02(c: Case, checkpoint=None, *, fixture_day="2027-03-01"):
+    p = {**d.HARTWIG, "expected_closing_date": fixture_day} if fixture_day != "2027-03-01" else d.HARTWIG
+    set_clock(c, fixture_day)
+    ids = build_business(c, p, tax_year=int(fixture_day[:4]) - 1)
     app, request = ids["app"], ids["request"]
+    if checkpoint:
+        checkpoint(c, ids, p)
     assign_originating_office(c, app)
-    record_activity_for_offer(c, request, "HP02 fictional farm operating plan")
-    record_ybs_scope(c, request, "producer", "production_intermediate_term", "included", "HP-02 producer loan record")
+    record_activity_for_offer(c, request, "HP02 fictional farm operating plan", effective_date=fixture_day)
+    record_ybs_scope(
+        c,
+        request,
+        "producer",
+        "production_intermediate_term",
+        "included",
+        "HP-02 producer loan record",
+        year=int(fixture_day[:4]),
+    )
     for owner in ids["owners"]:
         record(c, "party", owner, {"produces_agricultural_products": "Y"}, source="applicant_stated")
     found = outcomes(c, app)
@@ -342,6 +377,12 @@ def hp02(c: Case):
         OFFICER,
     )
     c.expect(le.status != 200, "a Loan Estimate can not be sent for an exempt loan", le.body)
+    book_agricultural_offer(c, ids, p)
+
+
+def book_agricultural_offer(c: Case, ids, p):
+    """Complete the ordinary approval, closing and booking of an agricultural offer."""
+    app, request = ids["app"], ids["request"]
     c.ok(c.api.post(f"/applications/{app}/complete", {}, OFFICER), "mark the application complete")
     c.ok(
         c.api.post(

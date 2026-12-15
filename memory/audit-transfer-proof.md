@@ -32,3 +32,9 @@ The current joined verification belongs in the stable system-test result under
 `test-cases/results/`. Reader documents link there, not to a plan or an archive.
 Older cycle counts are historical. Do not present them as current totals. The
 public specification gist is synchronized only through the operator workflow.
+
+The shared Foundation 1.1 release has an 18-domain directory and a separate
+policy auditor. The legacy dashboard count is not that directory. The March
+booked witness covers a synthetic APOR projection, one native HPML outcome,
+and missing-agent auditor behavior. The full joined proof and strict reader
+coverage remain open. See `docs/rdd-demo-assumptions.md` and the stable witness.

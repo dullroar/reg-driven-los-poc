@@ -1,7 +1,7 @@
 ---
 id: 09b-notice-policy
-status: blocked
-depends_on: [07c-originator, 07f-setting-binding]
+status: pending
+depends_on: [07c-originator, 07f-setting-binding, 07p-continuity-overlay]
 touches:
   - src/los/rules/ar01_primary_purpose.py
   - src/los/rules/ar02_dwelling_flags.py
@@ -50,10 +50,11 @@ dated Regulation B rows, D03 policy, historical callers and
 per-consumer proposed score notices. It preserves review for
 unproved actual delivery and legal timing.
 
-The release does not establish the 2027 Regulation B clock or
-LOS-admitted current FCRA and VMI legal windows. The actual
-reduced decision and combined delivery, separate counteroffer
-clock, queued suppression, and documented monitoring inquiry
-still need the shared workflow owners or authorized source and
-evidence changes. Keep the protected notices and original family
-acceptance when resuming this checkpoint.
+## Resolution directives (2026-12-15)
+
+Unblocked by [07p-continuity-overlay](07p-continuity-overlay.md) and [regulatory-decisions.md](../reference/regulatory-decisions.md) Sections 1, 3, and 4.5:
+
+- Read `ecoa.*` (`12 CFR §§ 1002.9, 1002.14`), `vmi.dwelling.maximum_units` (`12 CFR § 1002.13`), `fcra.*` (`15 U.S.C. §§ 1681b, 1681m`, `12 CFR §§ 1022.70–1022.75`), `trid.*` (`12 CFR §§ 1026.19, 1026.2(a)(6)`), and `hmda.*` (`12 CFR Part 1003`) through `src/los/suite_data.py` with the continuity overlay (`ongoing`).
+- Apply the harmonized Regulation B business-day calendar per Section 4.5 (`authority_class: regulatory_alignment_policy`, aligned with `12 CFR § 1026.2(a)(6)` / `§ 1024.2`): creditor-open business days (D19 / OI-04) for `§ 1002.14(a)(2)` valuation notice after application, and specific business days (excluding Sundays and federal holidays) for `§ 1002.14(a)(1)` pre-consummation valuation delivery/waiver.
+- Apply `policy.native.ecoa_agency_name_address` (official FCA McLean address) and `policy.native.credit_bureau_*` / `hmda_*` demo-profile settings (`demo_identity: true`). Note any remaining shared-workflow writer changes for `10-controls` without blocking this policy step.
+- Reconcile from checkpoint `2efce3b` or current branch, run the exact gate, and mark this step done when green.

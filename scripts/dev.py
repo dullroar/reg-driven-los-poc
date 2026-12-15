@@ -18,6 +18,7 @@ commands. `python3 scripts/dev.py ...` is on that list. The script calls `uv run
 
 `check` uses `LOS_TEST_PROCESSES` to set the number of test processes (default: `auto`).
 Set it to `1` for a serial run. `test` takes pytest arguments as given.
+Set `LOS_TEST_JUNIT_DIR` to save separate catalog and remaining-test reports.
 
 Standard library only. It never changes `pyproject.toml` or `uv.lock`: a new dependency is an operator action.
 """
@@ -74,11 +75,14 @@ def main(argv: list[str]) -> int:
     if task == "check":
         processes = os.environ.get("LOS_TEST_PROCESSES", "auto")
         parallel = [] if processes == "1" else ["-n", processes]
-        return (
-            lint()
-            or uv_run(["pytest", "tests/test_catalog.py"])
-            or uv_run(["pytest", *parallel, "--ignore=tests/test_catalog.py"])
-        )
+        catalog = ["pytest", "tests/test_catalog.py"]
+        remaining = ["pytest", *parallel, "--ignore=tests/test_catalog.py"]
+        if report_dir := os.environ.get("LOS_TEST_JUNIT_DIR"):
+            for group, command in (("catalog", catalog), ("remaining", remaining)):
+                report = ROOT / report_dir / f"{group}.xml"
+                report.unlink(missing_ok=True)
+                command.append(f"--junitxml={report}")
+        return lint() or uv_run(catalog) or uv_run(remaining)
     if task == "los":
         return uv_run(["los", *rest])
     if task == "run":

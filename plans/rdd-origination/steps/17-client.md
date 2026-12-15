@@ -1,7 +1,7 @@
 ---
 id: 17-client
 status: pending
-depends_on: [12-map-farm, 13-map-collateral, 14-map-mortgage, 15-map-notices, 16-map-other, 07h-review-response]
+depends_on: [12-map-farm, 13-map-collateral, 14-map-mortgage, 15-map-notices, 16-map-other, 03b-repin-review-wire]
 touches:
   - src/los/review/client.py
   - src/los/review/contract.py
@@ -34,4 +34,12 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The local client and mapping gate exercises the 18 canonical request slots.
+The implemented fields, selected facts and remaining limits are in the
+[mapping fragments](../../../docs/mapping/README.md). Dedicated tests also
+exercise independent source changes, withheld evidence and request validation.
+Some slots still lack a supported LOS source and their mapping steps remain open.
+
+### Resolution directives · 2026-12-15
+
+Target the installed Foundation 1.1 review wire contract (`contract_version: "1.1"`). Do **NOT** block waiting for optional 1.2 or 1.3 review contracts. For any domain slot where minimized v1.1 intentionally excludes PII or raw documents (e.g., YBS DOB/age), emit the explicit structured `withheld` / `wire_scope_limit` marker and verify all 18 registered domain mappings pass the exact gate.

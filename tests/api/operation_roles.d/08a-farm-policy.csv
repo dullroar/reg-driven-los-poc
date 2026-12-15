@@ -1,0 +1,4 @@
+method,operation,roles
+POST,d15.record_worksheet,underwriter compliance
+POST,d15.review_screen,underwriter compliance
+GET,d15.status,underwriter compliance examiner

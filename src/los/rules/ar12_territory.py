@@ -25,7 +25,7 @@ what a missing record blocks.
 from collections.abc import Container
 from datetime import date
 
-from los.rules.base import INDETERMINATE, Result, RuleContext, rule
+from los.rules.base import INDETERMINATE, MissingFact, Result, RuleContext, rule
 from los.spec import implements
 
 IN_TERRITORY = "in_territory"
@@ -51,7 +51,29 @@ def territory(ctx: RuleContext, application_id: str) -> Result:
         )
 
     by_type = _addresses_by_type(ctx, party_id)
-    chartered = ctx.param("chartered_territory")
+    binding = ctx.binding_status()
+    if binding == "review":
+        raise MissingFact("setting", "binding", "matched_release")
+    if binding == "legacy":
+        chartered = ctx.param("chartered_territory")
+    else:
+        selected = ctx.setting(
+            "policy.native.chartered_territory", unit="none", selector="effective_date", value_type="table"
+        )
+        if selected is None:
+            return _d05_scope_candidate(ctx, application_id, party_id)
+        if not selected.value or any(
+            not isinstance(row, dict)
+            or not isinstance(row.get("county_fips"), str)
+            or len(row["county_fips"]) != 5
+            or not row["county_fips"].isdigit()
+            for row in selected.value
+        ):
+            raise MissingFact("setting", "policy.native.chartered_territory", "verified_dated_row")
+        chartered = {row["county_fips"] for row in selected.value}
+        legal_row = ctx.setting(
+            "terr.chartered_territory.conditions", unit="none", selector="event_date", value_type="object"
+        )
 
     # Without an operations address, the headquarters is the one operation.
     headquarters: str | None = None
@@ -72,22 +94,30 @@ def territory(ctx: RuleContext, application_id: str) -> Result:
     if not outside_counties:
         # Where the applicant lives does not matter when all operations are inside (614.4070(a)).
         known = headquarters if headquarters is not None else _known_headquarters(ctx, party_id, by_type)
-        return Result(
-            IN_TERRITORY,
-            details=_details(known, operations_counties, outside_counties, True),
-            rationale="All financed operations are inside the chartered territory.",
-            cites=CITES,
+        return _legal_result(
+            ctx,
+            legal_row if binding == "matched" else None,
+            Result(
+                IN_TERRITORY,
+                details=_details(known, operations_counties, outside_counties, True, ctx),
+                rationale="All financed operations are inside the chartered territory.",
+                cites=CITES,
+            ),
         )
 
     if len(outside_counties) == len(operations_counties):
         known = headquarters if headquarters is not None else _known_headquarters(ctx, party_id, by_type)
         on_file = _text_on_file(ctx.fact("application", application_id, "territory_board_policy_basis", default=None))
-        return Result(
-            BOARD_POLICY_REQUIRED,
-            details=_details(known, operations_counties, outside_counties, on_file),
-            rationale="All financed operations are outside the chartered territory, so credit needs board policy "
-            f"under 614.4070(c). The board policy basis is {'on file' if on_file else 'not on file'}.",
-            cites=CITES,
+        return _legal_result(
+            ctx,
+            legal_row if binding == "matched" else None,
+            Result(
+                BOARD_POLICY_REQUIRED,
+                details=_details(known, operations_counties, outside_counties, on_file, ctx),
+                rationale="All financed operations are outside the chartered territory, so credit needs board policy "
+                f"under 614.4070(c). The board policy basis is {'on file' if on_file else 'not on file'}.",
+                cites=CITES,
+            ),
         )
 
     # Operations are partly inside and partly outside: the headquarters decides notice or concurrence.
@@ -100,25 +130,103 @@ def territory(ctx: RuleContext, application_id: str) -> Result:
         on_file = _occurred(
             ctx.fact("application", application_id, "territory_notice_sent_on", default=None), ctx.as_of
         )
-        return Result(
-            NOTICE_REQUIRED,
-            details=_details(headquarters, operations_counties, outside_counties, on_file),
-            rationale=f"The headquarters is inside the territory and operations in {', '.join(outside_counties)} "
-            f"are outside, so the other institutions must get notice. The notice is "
-            f"{'on file' if on_file else 'not on file'}.",
-            cites=CITES,
+        return _legal_result(
+            ctx,
+            legal_row if binding == "matched" else None,
+            Result(
+                NOTICE_REQUIRED,
+                details=_details(headquarters, operations_counties, outside_counties, on_file, ctx),
+                rationale=f"The headquarters is inside the territory and operations in {', '.join(outside_counties)} "
+                f"are outside, so the other institutions must get notice. The notice is "
+                f"{'on file' if on_file else 'not on file'}.",
+                cites=CITES,
+            ),
         )
 
     on_file = _occurred(
         ctx.fact("application", application_id, "territory_concurrence_received_on", default=None), ctx.as_of
     )
-    return Result(
-        CONCURRENCE_REQUIRED,
-        details=_details(headquarters, operations_counties, outside_counties, on_file),
-        rationale=f"The headquarters ({headquarters}) is outside the territory and some operations are inside, so "
-        f"the other institutions must concur. The concurrence is {'on file' if on_file else 'not on file'}.",
-        cites=CITES,
+    return _legal_result(
+        ctx,
+        legal_row if binding == "matched" else None,
+        Result(
+            CONCURRENCE_REQUIRED,
+            details=_details(headquarters, operations_counties, outside_counties, on_file, ctx),
+            rationale=f"The headquarters ({headquarters}) is outside the territory and some operations are inside, so "
+            f"the other institutions must concur. The concurrence is {'on file' if on_file else 'not on file'}.",
+            cites=CITES,
+        ),
     )
+
+
+def _d05_scope_candidate(ctx: RuleContext, application_id: str, party_id: str) -> Result:
+    """Keep a scoped policy observation separate from the missing legal decision."""
+    policy = ctx.setting("lender.d05.peer_search_scope", unit="none", selector="event_date", value_type="text")
+    review = ctx.fact("application", application_id, "territory_review", default=None)
+    requests = ctx.children("application", application_id, "credit_request")
+    scope = "review"
+    expected = "Same borrower class and credit purpose, including different terms or collateral."
+    if policy is not None and policy.value == expected and len(requests) == 1 and isinstance(review, dict):
+        request = requests[0]
+        form = ctx.fact("credit_request", request, "credit_form", default=None)
+        product = ctx.fact("credit_request", request, "product_id", default=None)
+        institutions, counties = review.get("institution_ids"), review.get("counties")
+        if (
+            review.get("application_id") == application_id
+            and review.get("credit_request_id") == request
+            and review.get("borrower_party_id") == party_id
+            and form is not None
+            and product is not None
+            and review.get("credit_form") == form
+            and review.get("product_id") == product
+            and isinstance(counties, list)
+            and counties
+            and all(isinstance(x, str) and x for x in counties)
+            and isinstance(institutions, list)
+            and all(isinstance(x, str) and x for x in institutions)
+            and len(set(institutions)) == len(institutions)
+            and review.get("institutions_complete") is True
+            and isinstance(review.get("reviewed_by"), str)
+            and bool(review["reviewed_by"].strip())
+            and isinstance(review.get("reviewed_at"), str)
+        ):
+            scope = "attested_identity_matches"
+    return Result(
+        INDETERMINATE,
+        details={
+            "d05_scope_observation": scope,
+            "d05_clearance": "review_required",
+            "settings": [
+                {
+                    key: getattr(row, key)
+                    for key in ("bundle_id", "key", "row_id", "source", "as_of", "start", "end", "unit", "selector")
+                }
+                for row in ctx.setting_reads
+            ],
+        },
+        rationale=(
+            "The stated peer search is a partial policy observation. Charter, independent review "
+            "and event order remain open."
+        ),
+        missing_facts=("setting:policy.native.chartered_territory:verified_dated_row",),
+    )
+
+
+def _legal_result(ctx: RuleContext, legal_row, candidate: Result) -> Result:
+    supported = {
+        "fdic_purchase": "separate notice and subsequent financing conditions",
+        "headquarters_and_operations_inside_partial_outside": "notice_to_all_similar_credit_institutions",
+        "headquarters_outside_partial_inside": "concurrence_of_similar_credit_institutions",
+        "wholly_outside": "policy authorization, no significant shift, concurrence, designation and monitoring",
+    }
+    if ctx.binding_status() == "matched" and (legal_row is None or legal_row.value != supported):
+        return Result(
+            INDETERMINATE,
+            details={**candidate.details, "candidate_territory": candidate.outcome},
+            rationale="The charter screen is a candidate; the dated territorial authority needs review.",
+            missing_facts=("setting:terr.chartered_territory.conditions:verified_dated_row",),
+        )
+    return candidate
 
 
 def _principal_applicant(ctx: RuleContext, application_id: str) -> str | None:
@@ -185,13 +293,25 @@ def _occurred(value: object, as_of: date) -> bool:
     return isinstance(value, date) and value <= as_of
 
 
-def _details(headquarters: str, operations: list[str], outside: list[str], record_on_file: bool) -> dict:
-    return {
+def _details(
+    headquarters: str, operations: list[str], outside: list[str], record_on_file: bool, ctx: RuleContext
+) -> dict:
+    result = {
         "headquarters_county": headquarters,
         "operations_counties": sorted(operations),
         "outside_counties": sorted(outside),
         "record_on_file": record_on_file,
     }
+    if ctx.binding_status() != "legacy":
+        result["settings"] = [
+            {
+                key: getattr(row, key)
+                for key in ("bundle_id", "key", "row_id", "source", "as_of", "start", "end", "unit", "selector")
+            }
+            for row in ctx.setting_reads
+        ]
+        result["d05_policy"] = "review_required"
+    return result
 
 
 def _no_address(party_id: str) -> Result:

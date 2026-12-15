@@ -72,7 +72,13 @@ def outcomes(c: Case, app) -> dict:
 
 
 def build_consumer_home(
-    c: Case, p: dict, channel="in_person", user=OFFICER, before_pricing=None, include_repayment_source=True
+    c: Case,
+    p: dict,
+    channel="in_person",
+    user=OFFICER,
+    before_pricing=None,
+    include_repayment_source=True,
+    appraisal_document=None,
 ) -> dict:
     """Take a consumer rural home application to the point where the six TRID elements are on file."""
     ids: dict = {}
@@ -248,6 +254,7 @@ def build_consumer_home(
         c.api.post(
             f"/valuations/{valuation}/complete",
             {
+                **({"document_id": appraisal_document(c, ids)} if appraisal_document else {}),
                 "facts": {
                     "valuation_kind": "appraisal",
                     "value": p["appraisal"]["value"],
@@ -257,7 +264,7 @@ def build_consumer_home(
                     "credential": p["appraisal"]["credential"],
                     "independence_attestation": "true",
                     "no_target_value_certification": "true",
-                }
+                },
             },
             APPRAISER,
         ),
@@ -709,7 +716,7 @@ def fund_and_book(c: Case, app, ids, p) -> str:
     return loan
 
 
-def build_business(c: Case, p: dict, channel="in_person") -> dict:
+def build_business(c: Case, p: dict, channel="in_person", *, tax_year=2026) -> dict:
     """Take an agricultural or business application with an entity applicant and its owners."""
     ids: dict = {}
     app = ids["app"] = c.ok(c.api.post("/applications", {"channel": channel}, OFFICER), "take the application")[
@@ -724,7 +731,12 @@ def build_business(c: Case, p: dict, channel="in_person") -> dict:
         "party",
         entity,
         "financial_statement",
-        {"statement_type": "tax_return", "period_start": "2026-01-01", "period_end": "2026-12-31", "basis": "cash"},
+        {
+            "statement_type": "tax_return",
+            "period_start": f"{tax_year}-01-01",
+            "period_end": f"{tax_year}-12-31",
+            "basis": "cash",
+        },
     )
     for category, amount in e.get("income", [("crop_sales", e["gcfi"])]):
         child(
@@ -759,6 +771,7 @@ def build_business(c: Case, p: dict, channel="in_person") -> dict:
                 "values": {
                     "relationship_type": "owns",
                     "ownership_pct": o["ownership_pct"],
+                    **({"voting_pct": o["voting_pct"]} if "voting_pct" in o else {}),
                     "material_influence": "Y",
                 },
                 "source": "document",

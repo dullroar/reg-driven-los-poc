@@ -5,6 +5,7 @@ Reference files (`data/reference/`):
 - `load_reference(conn, reference_dir)` copies the code sets (`code_sets.csv` and `code_sets.d/`) into the
   table `code_set`.
 - `roles.csv` (columns `role,label,read_only,description,sort_order`) fills the table `app_role`.
+- `apor.csv` fills the APOR table used by the pricing and HPML rules.
 - Other steps own the tables of their own files. A module registers a loader for a file with
   `@reference_loader("holidays.csv")`. The function takes `(conn, path)`. `load_reference` calls each
   registered loader whose file exists in the reference folder. A module must be imported before the call.
@@ -152,6 +153,17 @@ def _rows(path: Path) -> tuple[list[str], list[tuple[int, dict[str, str]]]]:
         fields = list(reader.fieldnames or [])
         rows = [(reader.line_num, row) for row in reader]
     return fields, rows
+
+
+@reference_loader("apor.csv")
+def load_apor(conn: sqlite3.Connection, path: Path) -> None:
+    """Load the configured APOR rows before the pricing and rules readers run."""
+    with path.open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            conn.execute(
+                "INSERT OR REPLACE INTO apor (table_date, rate_type, term_years, apor) VALUES (?, ?, ?, ?)",
+                (row["table_date"], row["rate_type"], int(row["term_years"]), row["apor"]),
+            )
 
 
 @reference_loader(ROLES_FILE)

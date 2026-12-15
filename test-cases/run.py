@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import socket
+import sqlite3
 import subprocess
 import sys
 import time
@@ -49,6 +50,13 @@ def start_server(db: Path) -> tuple[subprocess.Popen, str]:
     dev = [sys.executable, str(ROOT / "scripts" / "dev.py"), "los"]
     subprocess.run([*dev, "init-db", "--db", str(db)], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
     subprocess.run([*dev, "load", "--db", str(db)], cwd=ROOT, check=True, stdout=subprocess.DEVNULL)
+    # Fictional carry-forwards of the native 6.550 fixture for dated Q3/Q4 system cases.
+    # These observations exist only in this fresh test database and are not market data.
+    with sqlite3.connect(db) as conn:
+        conn.executemany(
+            "INSERT INTO apor (table_date, rate_type, term_years, apor) VALUES (?, ?, ?, ?)",
+            [("2027-07-05", "fixed", 30, "6.550"), ("2027-10-04", "fixed", 30, "6.550")],
+        )
     port = free_port()
     log = open(db.with_suffix(".server.log"), "w")  # noqa: SIM115 - the server keeps it open
     proc = subprocess.Popen([*dev, "serve-api", "--db", str(db), "--port", str(port)], cwd=ROOT, stdout=log, stderr=log)
