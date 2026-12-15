@@ -1,6 +1,6 @@
 ---
 id: 09a-mortgage-policy
-status: pending
+status: done
 depends_on: [07c-originator, 07f-setting-binding, 07q-continuity-guidance]
 touches:
   - src/los/rules/ar05_hpml.py
@@ -14,9 +14,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_mortgage_policy_rdd.py tests/rules/test_ar05.py tests/rules/test_ar22.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: reconcile no-worker
+claimed_at: "2026-12-15T17:38:30Z"
+evidence: gate passed 2026-12-15 (driver-verified)
 ---
 
 # Read dated HPML and repayment settings
