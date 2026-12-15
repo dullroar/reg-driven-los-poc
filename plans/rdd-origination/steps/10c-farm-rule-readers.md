@@ -14,6 +14,7 @@ touches:
   - src/los/review/llim.py
   - src/los/review/ybs_owners.py
   - src/los/services/ybs_owners.py
+  - tests/controls/test_ic7_local_release.py
   - tests/rules/test_rdd_farm_rule_readers.py
 lane: none
 gate: python3 scripts/check_rule_reads.py && python3 scripts/dev.py test tests/rules/test_rdd_farm_rule_readers.py tests/rules/test_farm_policy_rdd.py tests/rules/test_ar10.py tests/rules/test_ar11.py tests/rules/test_ar12.py tests/rules/test_ar14.py tests/rules/test_ar15.py
@@ -48,6 +49,7 @@ complete the dated readers and source tests in `tests/rules/test_rdd_farm_rule_r
    - Drive numeric entity thresholds (`5` natural persons, `>50%` control votes, `>=10%` material owner) from the checked dated settings with changed-value tests (`9.99%` vs `10%`, `50%` vs `50.01%`, `5` vs `6` persons), and emit structured review flags/holds when signed normal-year assessment, unique income reconciliation, complete owner inventory, or complex-structure review is absent — never blocking credit eligibility under Part 613.
 5. **LLIM (`src/los/rules/ar15_lending_limit.py`, `src/los/review/llim.py`):**
    - Complete checked reader and mutation/hold tests for `llim.related_borrower.attribution` (preserving distinct receipts-obligation and debt-service dependency checks), `lender.d16.exclusion_review`, `lender.d16.separate_legal_limit`, `lender.d16.signed_finance_reconciliation`, `lender.d16.unique_portfolio`, and `policy.native.lending_limit_base_as_of`. Enforce explicit review holds when abundance-of-caution exclusion analysis, dated signed finance reconciliation, or unique portfolio evidence is absent while preserving the separate 10% warning vs 15% legal limit behavior.
+   - Preserve the bound IC-7 behavior from the plan baseline. Extend the local-release test to show that standalone AR-15 uses the approved divergent base and retains the D16 evidence holds. Run the local-release test in addition to the unchanged gate.
 
 ## Acceptance
 

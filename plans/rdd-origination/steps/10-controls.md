@@ -189,3 +189,11 @@ history. Keep the joined lending-limit review on hold for that mismatch until
 the matching release is installed. Keep the standalone hold for a loader
 value with no matching independent approval. Contract item 7 defines this
 split between standalone and joined review.
+
+The bound repair is on the plan branch at `db445d9b`. The original IC-7
+test passed unchanged. A seeded approval produced a divergent determination
+and a held LLIM case with no lending-limit inputs on the sealed request.
+The synthetic promotion exercised the history comparison and retained the
+earlier divergent record. It used a simulated release binding. The combined
+regression run passed 291 tests and skipped 15. The inventory still holds 515
+setting evidence rows and 22 local reader groups.
