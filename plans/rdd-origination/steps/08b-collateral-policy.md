@@ -1,6 +1,6 @@
 ---
 id: 08b-collateral-policy
-status: pending
+status: done
 depends_on: [07c-originator, 07i-flood-order, 07q-continuity-guidance]
 touches:
   - src/los/rules/base.py
@@ -25,9 +25,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_collateral_policy_rdd.py tests/rules/test_ar13.py tests/rules/test_ar13_income_capacity.py tests/rules/test_ar16.py tests/rules/test_ar19.py tests/rules/test_a04_flood_escrow_projection.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: reconcile no-worker
+claimed_at: "2026-12-15T17:22:11Z"
+evidence: gate passed 2026-12-15 (driver-verified)
 ---
 
 # Read dated valuation, flood and HVCRE choices
