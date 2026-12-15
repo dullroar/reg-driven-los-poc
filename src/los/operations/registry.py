@@ -345,7 +345,8 @@ def call_operation(
             if (
                 op.method == "POST"
                 and not op.read_only_allowed
-                and all(catalog[role] or role in native_read_only for role in user["roles"])
+                and granting_roles
+                and all(catalog[role] or role in native_read_only for role in granting_roles)
             ):
                 return error_outcome(403, "role", "Your dated role can only read.")
     if user is None and not op.public:

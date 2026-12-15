@@ -180,7 +180,7 @@ def _load_roles(conn: sqlite3.Connection, path: Path) -> None:
         )
 
 
-def checked_role_catalog(conn: sqlite3.Connection, as_of):
+def checked_role_catalog(conn: sqlite3.Connection, as_of, *, include_details=False):
     """Return selected role restrictions, or None for an unbound database."""
     from los.suite_data import read_los_setting
 
@@ -206,7 +206,7 @@ def checked_role_catalog(conn: sqlite3.Connection, as_of):
             or not row["sort_order"].isdigit()
         ):
             raise LoadError("The dated role catalog is malformed.")
-        result[row["role"]] = row["read_only"] == "Y"
+        result[row["role"]] = dict(row) if include_details else row["read_only"] == "Y"
     return result
 
 
