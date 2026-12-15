@@ -1302,41 +1302,37 @@ def test_trid_receipt_clock_tracks_checked_source_and_missing_holds(rt, monkeypa
 
 
 def test_fictional_bureau_uses_bound_range_and_model_before_writing(rt, monkeypatch):
-    from dataclasses import replace
-
     from los.errors import FactError
     from los.suite_data import read_los_setting
     from tests.services.test_credit_bureau import applicant, counts, pull, values
 
     rt.clock.set(at(2027, 3, 3))
     app, party = applicant(rt, "000-00-0720")
-    original = read_los_setting
-    changes = {
-        "policy.native.credit_bureau_score_min": 400,
-        "policy.native.credit_bureau_score_max": 700,
-        "policy.native.credit_bureau_score_version": "2.0",
-    }
-
-    def altered(conn, key, day, **kwargs):
-        selected = original(conn, key, day, **kwargs)
-        return replace(selected, value=changes[key]) if selected and key in changes else selected
-
-    monkeypatch.setattr(suite_data, "read_los_setting", altered)
+    changes = {"credit_bureau_score_min": "400", "credit_bureau_score_max": "700", "credit_bureau_score_version": "2.0"}
+    for name, value in changes.items():
+        change = rt.params.propose_change(name, value, rt.clock.today(), "proposer", source="Fictional simulation")
+        rt.params.approve_change(change, "approver")
     result = pull(rt, party, app)
     score = values(rt, "credit_score", result.credit_score_id)
     assert (score["score"], score["range_low"], score["range_high"], score["model_version"]) == (518, 400, 700, "2.0")
     before = counts(rt)
-    for missing in changes:
+    for name in changes:
         monkeypatch.setattr(
             suite_data,
             "read_los_setting",
-            lambda conn, key, day, missing=missing, **kw: None if key == missing else altered(conn, key, day, **kw),
+            lambda conn, key, day, name=name, **kw: (
+                None if key == "policy.native." + name else read_los_setting(conn, key, day, **kw)
+            ),
         )
         with pytest.raises(FactError, match="verified dated value"):
             pull(rt, party, app)
         assert counts(rt) == before
-    monkeypatch.setattr(suite_data, "read_los_setting", altered)
-    changes["policy.native.credit_bureau_score_min"] = 701
+    monkeypatch.setattr(suite_data, "read_los_setting", read_los_setting)
+    change = rt.params.propose_change(
+        "credit_bureau_score_min", "701", "2027-03-04", "proposer", source="Fictional simulation"
+    )
+    rt.params.approve_change(change, "approver")
+    rt.clock.set(at(2027, 3, 4))
     with pytest.raises(FactError, match="score range"):
         pull(rt, party, app)
     assert counts(rt) == before
@@ -1348,27 +1344,23 @@ def test_fictional_bureau_uses_bound_range_and_model_before_writing(rt, monkeypa
         ("credit_bureau_score_min", 400, "000-00-0001", 401, "1.0"),
         ("credit_bureau_score_max", 700, "000-00-0720", 619, "1.0"),
         ("credit_bureau_score_version", "2.0", "000-00-0720", 720, "2.0"),
+        ("credit_bureau_score_name", "Other Demo Score", "000-00-0720", 720, "1.0"),
     ],
 )
 def test_fictional_bureau_each_bound_setting_changes_record(
     rt, monkeypatch, name, value, tax_id, expected_score, expected_version
 ):
-    from dataclasses import replace
-
-    from los.suite_data import read_los_setting
     from tests.services.test_credit_bureau import applicant, pull, values
 
     rt.clock.set(at(2027, 3, 3))
     app, party = applicant(rt, tax_id)
-
-    def altered(conn, key, day, **kwargs):
-        selected = read_los_setting(conn, key, day, **kwargs)
-        return replace(selected, value=value) if selected and key == "policy.native." + name else selected
-
-    monkeypatch.setattr(suite_data, "read_los_setting", altered)
+    change = rt.params.propose_change(name, str(value), rt.clock.today(), "proposer", source="Fictional simulation")
+    rt.params.approve_change(change, "approver")
     result = pull(rt, party, app)
     score = values(rt, "credit_score", result.credit_score_id)
     assert (score["score"], score["model_version"]) == (expected_score, expected_version)
+    if name == "credit_bureau_score_name":
+        assert score["model_name"] == value
 
 
 def test_fictional_bureau_legacy_parameters_remain_available(rt):
@@ -1382,8 +1374,6 @@ def test_fictional_bureau_legacy_parameters_remain_available(rt):
 
 
 def test_scorecard_uses_same_checked_bureau_model_and_holds_missing(rt, monkeypatch):
-    from dataclasses import replace
-
     from los.services import scorecard
     from los.suite_data import read_los_setting
     from tests.services import test_scorecard as fixture
@@ -1394,15 +1384,10 @@ def test_scorecard_uses_same_checked_bureau_model_and_holds_missing(rt, monkeypa
     fixture.pull(rt, "P2")
     assert scorecard.evaluate(rt, fixture.APP).recommendation.result == "decline"
 
-    def changed(conn, key, day, **kwargs):
-        selected = read_los_setting(conn, key, day, **kwargs)
-        return (
-            replace(selected, value="2.0")
-            if selected and key == "policy.native.credit_bureau_score_version"
-            else selected
-        )
-
-    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    change = rt.params.propose_change(
+        "credit_bureau_score_version", "2.0", rt.clock.today(), "proposer", source="Fictional simulation"
+    )
+    rt.params.approve_change(change, "approver")
     assert scorecard.evaluate(rt, fixture.APP).recommendation.result == "not_scored"
     new = fixture.pull(rt, "P1")
     fixture.pull(rt, "P2")
@@ -1416,7 +1401,7 @@ def test_scorecard_uses_same_checked_bureau_model_and_holds_missing(rt, monkeypa
             suite_data,
             "read_los_setting",
             lambda conn, key, day, name=name, **kw: (
-                None if key == "policy.native." + name else changed(conn, key, day, **kw)
+                None if key == "policy.native." + name else read_los_setting(conn, key, day, **kw)
             ),
         )
         result = scorecard.evaluate(rt, fixture.APP)
@@ -1616,7 +1601,10 @@ def test_bureau_screen_range_opt_in_uses_checked_current_bounds(rt, monkeypatch)
 
     plain = call()
     assert plain.ok and plain.data == {"items": []}
-    _mutate(monkeypatch, "policy.native.credit_bureau_score_min", lambda row: replace(row, value=400))
+    change = rt.params.propose_change(
+        "credit_bureau_score_min", "400", rt.clock.today(), "proposer", source="Fictional simulation"
+    )
+    rt.params.approve_change(change, "approver")
     changed = call({"simulator_range": "true"})
     assert changed.ok and changed.data == {"items": [], "simulator_range": {"low": 400, "high": 850}}
     assert call().data == plain.data
@@ -1753,3 +1741,40 @@ def test_differential_rate_projection_controls_notice_and_rights(rt, monkeypatch
     assert rdd_rights.differential_rates(app, day) is None
     with pytest.raises(ControlError, match="needs review"):
         n05_data(app, "APP1")
+
+
+def test_bureau_and_scorecard_preserve_approved_local_simulation(rt):
+    from los.errors import FactError
+    from los.params import release_evidence
+    from los.services import credit_bureau, scorecard
+    from tests.services import test_scorecard as fixture
+    from tests.services.test_credit_bureau import values
+
+    rt.clock.set(at(2027, 3, 3))
+    fixture.srt.__wrapped__(rt)
+    min_change = rt.params.propose_change(
+        "credit_bureau_score_min", "400", "2027-03-04", "proposer", source="Fictional simulation"
+    )
+    version_change = rt.params.propose_change(
+        "credit_bureau_score_version", "2.0", "2027-03-04", "proposer", source="Fictional simulation"
+    )
+    rt.clock.set(at(2027, 3, 4))
+    assert credit_bureau.simulator_range(rt) == (300, 850)
+    assert credit_bureau._parameter(rt, "credit_bureau_score_version") == "1.0"
+    min_version = rt.params.approve_change(min_change, "approver")
+    rt.params.approve_change(version_change, "approver")
+    _, status, evidence = release_evidence(
+        rt.conn, [{"name": "credit_bureau_score_min", "as_of": "2027-03-04", "version": str(min_version)}]
+    )
+    assert status == "divergent" and evidence[0]["comparison"] == "divergent"
+    assert credit_bureau.simulator_range(rt) == (400, 850)
+    first = fixture.pull(rt, "P1")
+    fixture.pull(rt, "P2")
+    score = values(rt, "credit_score", first.credit_score_id)
+    assert (score["range_low"], score["model_version"]) == (400, "2.0")
+    result = scorecard.evaluate(rt, fixture.APP)
+    assert result.recommendation.result == "decline"
+    assert result.borrowers[0].credit_score_id == first.credit_score_id
+    rt.conn.execute("UPDATE parameter_change SET status='proposed' WHERE change_id=?", (min_change,))
+    with pytest.raises(FactError, match="verified dated value"):
+        credit_bureau.simulator_range(rt)
