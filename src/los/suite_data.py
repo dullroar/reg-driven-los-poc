@@ -331,6 +331,8 @@ def project_reference(root: Path, *, write: bool = False) -> int:
         content = source.read_bytes()
         if name == "data/reference/parameters/base.csv":
             content = project_base_parameters(content, settings)
+        elif name == "data/reference/parameters/d04-scorecard.csv":
+            content = project_scorecard_parameters(content, settings)
         elif name == "data/reference/holidays.csv":
             check_trid_holiday_projection(content, settings)
             check_d19_calendar_defaults(content, settings, lending)
@@ -447,25 +449,45 @@ def check_trid_holiday_projection(native: bytes, settings: list[dict]) -> None:
         raise ValueError("TRID legal holiday dates disagree with the native reference")
 
 
+_INTEGER = r"(?:0|[1-9][0-9]*)"
+
+# Native parameter contracts for the D04 scorecard file (decision P-15).
+_SCORECARD_PARAMETERS = (
+    (
+        "scorecard_enabled",
+        ("policy", "review_date", "boolean", "none"),
+        ("institution", "Bool", "", "P-15"),
+        r"(?:true|false)",
+    ),
+    (
+        "scorecard_max_amount",
+        ("policy", "review_date", "decimal", "USD"),
+        ("institution", "Money", "USD", "P-15"),
+        rf"{_INTEGER}\.[0-9]{{2}}",
+    ),
+    (
+        "scorecard_approve_min_score",
+        ("policy", "review_date", "integer", "count"),
+        ("institution", "Int", "points", "P-15"),
+        _INTEGER,
+    ),
+    (
+        "scorecard_refer_min_score",
+        ("policy", "review_date", "integer", "count"),
+        ("institution", "Int", "points", "P-15"),
+        _INTEGER,
+    ),
+)
+
+
+def project_scorecard_parameters(native: bytes, settings: list[dict]) -> bytes:
+    """Project the four D04 scorecard settings from their dated registry rows."""
+    return _project_parameters(native, settings, _SCORECARD_PARAMETERS)
+
+
 def project_base_parameters(native: bytes, settings: list[dict]) -> bytes:
     """Project supported base parameters from their dated registry rows."""
-    source = io.StringIO(native.decode("utf-8"), newline="")
-    records = list(csv.reader(source, strict=True))
-    header = records[0]
-    if header != [
-        "parameter",
-        "scope",
-        "value",
-        "type",
-        "unit",
-        "effective_from",
-        "effective_to",
-        "mark",
-        "source",
-        "decision",
-    ]:
-        raise ValueError("invalid base parameter columns")
-    integer = r"(?:0|[1-9][0-9]*)"
+    integer = _INTEGER
     parameters = (
         (
             "ybs_young_max_age",
@@ -498,6 +520,26 @@ def project_base_parameters(native: bytes, settings: list[dict]) -> bytes:
             rf"{integer}(?:\.[0-9]+)?",
         ),
     )
+    return _project_parameters(native, settings, parameters)
+
+
+def _project_parameters(native: bytes, settings: list[dict], parameters: tuple) -> bytes:
+    source = io.StringIO(native.decode("utf-8"), newline="")
+    records = list(csv.reader(source, strict=True))
+    header = records[0]
+    if header != [
+        "parameter",
+        "scope",
+        "value",
+        "type",
+        "unit",
+        "effective_from",
+        "effective_to",
+        "mark",
+        "source",
+        "decision",
+    ]:
+        raise ValueError("invalid base parameter columns")
     setting_fields = ("kind", "scope", "selector", "type", "unit")
     for name, contract, native_contract, value_pattern in parameters:
         kind, selector, value_type, unit = contract

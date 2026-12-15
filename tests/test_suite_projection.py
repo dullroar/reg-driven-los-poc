@@ -19,6 +19,7 @@ from los.params import Params, load_parameters
 from los.reports.regimes import regime_statuses
 from los.rules.base import DictSource, RuleContext, evaluate
 from los.runtime import runtime_for
+from los.services import scorecard
 from los.workflow.events import record_event
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -332,6 +333,98 @@ def test_hold_limit_metadata_must_match(projection, field):
     setting[field] = "changed"
     path.write_bytes(suite_data._canonical(registry))
     with pytest.raises(ValueError, match="invalid P-9 setting metadata"):
+        suite_data.project_reference(projection, write=True)
+
+
+def _set_scorecard(projection, name, **row_changes):
+    path = projection / "suite_data/projections/los.json"
+    registry = json.loads(path.read_bytes())
+    setting = next(item for item in registry["settings"] if item["key"] == f"policy.native.{name}")
+    setting["rows"][0].update(row_changes)
+    path.write_bytes(suite_data._canonical(registry))
+
+
+def _scorecard_result(projection, conn, catalog, clock, score, amount="200000.00"):
+    """Load the projected files, read the limits with the service reader and recommend."""
+    reference = projection / "data/reference"
+    conn.execute("DELETE FROM parameter")
+    load_parameters(conn, reference)
+    rt = runtime_for(conn, catalog, clock, reference)
+    limits = scorecard.read_limits(rt)
+    assert limits is not None
+    borrower = scorecard.Borrower(party_id="P1", individual=True, score=score)
+    return limits, scorecard.recommend(Decimal(amount), [borrower], limits).result
+
+
+def test_released_scorecard_file_equals_the_projection(projection):
+    suite_data.project_reference(projection)
+    path = "data/reference/parameters/d04-scorecard.csv"
+    assert (projection / path).read_bytes() == (ROOT / path).read_bytes()
+    assert (ROOT / path).read_bytes() == (ROOT / "suite_data/native/los" / path).read_bytes()
+
+
+@pytest.mark.parametrize(
+    ("name", "value", "score", "amount", "released", "changed"),
+    [
+        ("scorecard_enabled", "false", 800, "200000.00", "approve", "not_scored"),
+        ("scorecard_max_amount", "150000.00", 800, "200000.00", "approve", "not_scored"),
+        ("scorecard_approve_min_score", "790", 750, "200000.00", "approve", "refer"),
+        ("scorecard_refer_min_score", "700", 680, "200000.00", "refer", "decline"),
+    ],
+)
+def test_projected_scorecard_setting_changes_the_recommendation(
+    projection, conn, catalog, clock, name, value, score, amount, released, changed
+):
+    path = projection / "data/reference/parameters/d04-scorecard.csv"
+    original = path.read_bytes()
+    suite_data.project_reference(projection)
+    limits, result = _scorecard_result(projection, conn, catalog, clock, score, amount)
+    assert (limits, result) == (
+        scorecard.Limits(True, Decimal("250000.00"), 720, 660),
+        released,
+    )
+    _set_scorecard(projection, name, value=value)
+    with pytest.raises(ValueError, match="reference projection mismatch"):
+        suite_data.project_reference(projection)
+    suite_data.project_reference(projection, write=True)
+    assert path.read_bytes() != original
+    assert _scorecard_result(projection, conn, catalog, clock, score, amount)[1] == changed
+
+
+@pytest.mark.parametrize(
+    ("name", "change", "message"),
+    [
+        ("scorecard_enabled", {"value": "yes"}, "invalid P-15 boolean value"),
+        ("scorecard_enabled", {"value": True}, "invalid P-15 boolean value"),
+        ("scorecard_max_amount", {"value": "250000"}, "invalid P-15 decimal value"),
+        ("scorecard_max_amount", {"value": "-1.00"}, "invalid P-15 decimal value"),
+        ("scorecard_approve_min_score", {"value": "72.5"}, "invalid P-15 integer value"),
+        ("scorecard_refer_min_score", {"value": "abc"}, "invalid P-15 integer value"),
+        ("scorecard_refer_min_score", {"value": 660}, "invalid P-15 integer value"),
+        ("scorecard_enabled", {"status": "unknown"}, "unknown or has an unsupported window"),
+        ("scorecard_max_amount", {"end": "2027-01-01"}, "unknown or has an unsupported window"),
+        ("scorecard_approve_min_score", {"start": "2026-01-01"}, "native metadata does not match"),
+        ("scorecard_refer_min_score", {"start": "not-a-date"}, "effective date"),
+    ],
+)
+def test_malformed_scorecard_setting_cannot_replace_the_checked_file(projection, name, change, message):
+    path = projection / "data/reference/parameters/d04-scorecard.csv"
+    original = path.read_bytes()
+    _set_scorecard(projection, name, **change)
+    with pytest.raises(ValueError, match=message):
+        suite_data.project_reference(projection, write=True)
+    assert path.read_bytes() == original
+
+
+@pytest.mark.parametrize("field", ["selector", "unit", "type", "scope", "kind"])
+@pytest.mark.parametrize("name", ["scorecard_enabled", "scorecard_max_amount", "scorecard_approve_min_score"])
+def test_scorecard_metadata_must_match(projection, name, field):
+    path = projection / "suite_data/projections/los.json"
+    registry = json.loads(path.read_bytes())
+    setting = next(item for item in registry["settings"] if item["key"] == f"policy.native.{name}")
+    setting[field] = "changed"
+    path.write_bytes(suite_data._canonical(registry))
+    with pytest.raises(ValueError, match="invalid P-15 setting metadata"):
         suite_data.project_reference(projection, write=True)
 
 
