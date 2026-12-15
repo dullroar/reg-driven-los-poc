@@ -128,6 +128,10 @@ _TERMS = tuple(
 def plain(text: Any, known: dict[str, str] | None = None) -> str:
     """Stored text (a rationale, a task title) in the words of the screen: names for IDs, words for codes."""
     out = str(text or "")
+    out = out.replace(
+        "setting:lender.d15.request_proceeds_screen:supported_dated_row is not known",
+        "the dated credit request proceeds screening policy is unavailable and needs review",
+    )
     for key in sorted(known or {}, key=len, reverse=True):
         out = re.sub(rf"(?<![\w-]){re.escape(key)}(?![\w-])", lambda _m, k=key: known[k], out)
     out = facts_in_words(out)
