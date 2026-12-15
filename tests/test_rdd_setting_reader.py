@@ -534,3 +534,25 @@ def test_guidance_continuity_and_pinned_precedence(rt, key, selector, unit, valu
         assert selected.source and selected.source_url and selected.verified_snapshot_date
         assert selected.extrapolation_method and selected.counsel_review_required_before_production is True
         assert read_los_setting(rt.conn, key, day, root=ROOT, selector=selector, unit=unit, value_type="text") is None
+
+
+def test_unknown_value_omission_allows_typed_continuity(rt):
+    cases = (
+        ("policy.native.chartered_territory", "effective_date", "table"),
+        ("policy.native.hpml_small_creditor_escrow_exempt", "consummation_date", "boolean"),
+        ("policy.native.flood_escrow_lender_profile", "effective_date", "text"),
+    )
+    selected = [
+        read_los_setting(rt.conn, key, DAY, root=ROOT, unit="none", selector=selector, value_type=kind)
+        for key, selector, kind in cases
+    ]
+    assert all(row is not None for row in selected)
+    assert any(row["county_fips"] == "19153" for row in selected[0].value)
+    assert selected[1].value is False
+    profile = json.loads(selected[2].value)
+    assert profile["small_lender_escrow_exempt"] is False
+    assert profile["total_assets_usd"] == "2450000000"
+    assert read_los_setting(
+        rt.conn, "policy.native.lending_limit_base", date(2027, 8, 1), root=ROOT,
+        unit="USD", selector="event_date", value_type="decimal",
+    ) is None

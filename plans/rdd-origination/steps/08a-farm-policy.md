@@ -1,6 +1,6 @@
 ---
 id: 08a-farm-policy
-status: pending
+status: done
 depends_on: [07c-originator, 07f-setting-binding, 07q-continuity-guidance]
 touches:
   - src/los/rules/ar10_eligibility_class.py
@@ -19,9 +19,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_farm_policy_rdd.py tests/rules/test_ar10.py tests/rules/test_ar11.py tests/rules/test_ar12.py tests/rules/test_ar14.py tests/rules/test_ar15.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: reconcile no-worker
+claimed_at: "2026-12-15T17:00:43Z"
+evidence: gate passed 2026-12-15 (driver-verified)
 ---
 
 # Read dated Farm Credit, eligibility and YBS choices
@@ -55,6 +55,17 @@ prove D05 no-peer search, D15 separate aggregate and second review,
 signed normal-year or complete entity ownership, and independent
 portfolio evidence. Candidate observations stay separate from final
 eligibility and booked flags.
+
+Recorded D15 worksheet and independent screen review are available through
+`los.operations.d15`; they are separate from the standalone AR-11 classification.
+Part-time separate credit approval remains a workflow boundary. D05 no-peer
+signoff remains a separate territory workflow boundary. AR-15's dated threshold
+and native result do not prove complete independently reconciled portfolio data.
+YBS income and experience flags retain separate normal-year and start-date review.
+
+Independent host replay reported 10 passes across `tests/api/test_headless_scenario.py`,
+`tests/api/test_elig_transfer.py`, `tests/api/test_b03_organization.py`, and
+`tests/api/test_d15_operations.py` (unchanged modules).
 
 ## Resolution directives (2026-12-15)
 

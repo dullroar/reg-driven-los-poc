@@ -900,7 +900,7 @@ def _read_los_setting(
                     return None
                 if candidate["status"] == "known":
                     _setting_value(candidate["value"], value_type)
-                elif candidate["value"] is not None:
+                elif candidate["status"] != "unknown" or candidate.get("value") is not None:
                     return None
                 windows.append((start, end))
             windows.sort(key=lambda window: window[0])
