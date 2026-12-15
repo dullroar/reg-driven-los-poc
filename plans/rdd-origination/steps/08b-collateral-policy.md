@@ -17,6 +17,7 @@ touches:
   - src/los/flood_facts.py
   - src/los/services/valuation.py
   - src/los/suite_data.py
+  - src/los/workflow/gates/g05_g07.py
   - tests/rules/test_collateral_policy_rdd.py
   - tests/test_rdd_setting_reader.py
   - docs/rdd-continuity-decisions.json
@@ -45,6 +46,8 @@ holds. Record affected setting key, selected row, native reader and test,
 with the unresolved scope, in `docs/rdd-collateral-policy.csv`. Have the lead review any
 additional writer or current release gap. Do not change protected
 assertions or approve a missing setting.
+
+Preserve the standalone G-05 and G-06 coverage checks before D12 adoption. For active D12 cases, carry the recorded building category into the shared contents check when it needs to confirm the NFIP cap. The workflow gate must still reject missing, changed or inconsistent required evidence. Rerun `tests/workflow/test_s09_flood_coverage.py` with its existing assertions.
 
 ## Resume notes
 
