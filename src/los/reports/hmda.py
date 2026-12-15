@@ -838,13 +838,15 @@ def lar_text(rt: Runtime, year: str, rows: list[dict[str, Any]], *, withheld: bo
     return _render(rt, guide, rows, withheld=withheld)
 
 
-def _render(rt: Runtime, guide: Guide | None, rows: list[dict[str, Any]], *, withheld: bool) -> tuple[str, list[dict]]:
+def _render(
+    rt: Runtime, guide: Guide | None, rows: list[dict[str, Any]], *, withheld: bool, include_demo_identity: bool = False
+) -> tuple[str, list[dict]]:
     if guide is None:
         return "", []
     return render_guide(
         guide,
         load_layout(rt.reference_dir),
-        hmda_transmittal.profile(rt, str(guide.year)),
+        hmda_transmittal.profile(rt, str(guide.year), include_demo_identity=include_demo_identity),
         rows,
         deferred_reasons(),
         withheld=withheld,
@@ -894,7 +896,7 @@ def lar_file(rt: Runtime, year: str, *, by: str, user_roles: Iterable[str], draf
         if source:
             cost_field_sources.append({"credit_request_id": row["credit_request_id"], **source})
     guide = load_scoped_guide(rt, year)
-    content, gaps = _render(rt, guide, rows, withheld=not allowed)
+    content, gaps = _render(rt, guide, rows, withheld=not allowed, include_demo_identity=draft)
     # The configured transmittal LEI is not independent filing registration evidence.
     # The Farm Credit demonstration has no independently established exemption election.
     validation = (

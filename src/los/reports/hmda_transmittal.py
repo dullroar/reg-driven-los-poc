@@ -19,7 +19,7 @@ PROFILE_PARAMETERS = {
 }
 
 
-def profile(rt: Runtime, year: str) -> dict[str, str]:
+def profile(rt: Runtime, year: str, *, include_demo_identity: bool = False) -> dict[str, str]:
     """Return recorded institution values effective on December 31 of the reporting year.
 
     Missing and blank values are omitted; callers report the corresponding field gaps.
@@ -47,7 +47,7 @@ def profile(rt: Runtime, year: str) -> dict[str, str]:
                 selected is None
                 or source.binding_status() != "matched"
                 or selected.bundle_id != source.matched_release()
-                or selected.authority_class == "synthetic_demo_profile"
+                or (selected.authority_class == "synthetic_demo_profile" and not include_demo_identity)
             ):
                 continue
             value = str(selected.value).strip()

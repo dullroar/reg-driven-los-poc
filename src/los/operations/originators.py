@@ -40,6 +40,32 @@ def _locked_correction_policy(rt):
     )
 
 
+def _correction_policy(rt, action):
+    """Check action-date selection separately from the correction act."""
+    checks = (
+        ("lender.d14.action_date_originator", action, "decision_date", "primary responsibility at action date"),
+        (
+            "lender.d14.independent_correction",
+            rt.clock.today(),
+            "event_date",
+            "compliance specialist independently approves correction",
+        ),
+        (
+            "lender.d14.source_reason_lineage",
+            rt.clock.today(),
+            "event_date",
+            "source reason and superseded assignment required",
+        ),
+    )
+    for key, day, selector, expected in checks:
+        state = read_los_policy_adoption(rt.conn, key, day, unit="none", selector=selector, value_type="text")
+        if state.status != "before_adoption" and not (
+            state.status == "active" and state.selected is not None and state.selected.value == expected
+        ):
+            return False
+    return True
+
+
 def _basis(value, *, profile=False):
     if not isinstance(value, dict):
         raise FactError("A documented evidence record is required.")
@@ -306,6 +332,8 @@ def correct(call: Call) -> dict:
                 raise WorkflowError("The evidence versions do not match the original correction.")
             result = {"correction_id": previous["correction_id"], "disposition": previous["disposition"]}
         else:
+            if not _correction_policy(call.rt, action):
+                raise WorkflowError("The dated originator correction policy is unavailable or needs review.")
             if hmda.is_locked(call.rt, quarter) and not _locked_correction_policy(call.rt):
                 raise WorkflowError("The dated locked-amendment policy is unavailable or needs review.")
             stored = conn.execute(
