@@ -147,3 +147,23 @@ def test_verified_delta_requires_existing_focused_test(scanner, isolated, monkey
     _rewrite_receipt(scanner, isolated, lambda r: r["groups"][0].update(sha256="0" * 64), monkeypatch)
     with pytest.raises(ValueError, match="changed reader delta"):
         scanner._held_reader_deltas(isolated, original)
+
+
+def test_all_held_mapping_kinds_count_and_boundary_needs_metadata(scanner, tmp_path):
+    row = dict(
+        kind="decision_evidence",
+        key="d",
+        path="p",
+        evidence="e",
+        sha256="s",
+        status="held",
+        owner="owner",
+        reason="reason",
+        reader="",
+        test="",
+    )
+    assert scanner.validate_mapping(tmp_path, [row], [row]) == 1
+    for field in ("owner", "reason"):
+        invalid = dict(row, status="verified_boundary", **{field: "   "})
+        with pytest.raises(ValueError, match="unclassified"):
+            scanner.validate_mapping(tmp_path, [row], [invalid])

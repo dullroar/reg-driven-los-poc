@@ -45,3 +45,18 @@ def test_catalog_covers_pinned_law_and_unknown_settings():
     settings = json.loads((root / "suite_data/config/lending.json").read_text())["settings"]
     required = {s["key"] for s in settings if s["kind"] == "law" or any(r["status"] == "unknown" for r in s["rows"])}
     assert required <= {row["key"] for row in load_continuity_overlay(root)}
+
+
+def test_selected_sources_and_mla_dates():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    rows = load_continuity_overlay(root)
+    mla = [r for r in rows if r["key"].startswith("mla.")]
+    assert len(mla) == 5
+    assert all(r["effective_start"] == "2016-10-03" and r["verified_snapshot_date"].startswith("2026-") for r in mla)
+    proxies = [r for r in rows if r["authority_class"] == "cpi_extrapolation"]
+    assert len(proxies) == 2
+    assert all(r["source_url"] == "https://www.bls.gov/news.release/archives/cpi_12102026.htm" for r in proxies)
+    grace = next(r for r in rows if r["key"] == "atr.qm.small_creditor.asset_threshold.grace")
+    assert grace["source_url"].endswith("/FR-2026-01-07/pdf/2026-00085.pdf")

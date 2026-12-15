@@ -885,21 +885,21 @@
   {
     "key": "mla.mapr.maximum",
     "row_id": "continuity-mla-mapr-snapshot",
-    "effective_start": "2026-12-07",
+    "effective_start": "2016-10-03",
     "effective_end": "ongoing",
     "value": "36",
     "authority_class": "regulatory_continuity",
     "citation": "32 CFR 232.4",
     "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-32.xml?part=232&section=232.4",
     "verified_snapshot_date": "2026-12-09",
-    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "extrapolation_method": "Continuity from the general compliance date; the pinned snapshot verifies the rule on its snapshot date.",
     "counsel_review_required_before_production": true,
-    "rationale": "Offline demonstration continuity decision. 32 CFR 232.4(b). Apply only to covered credit and a covered borrower. MAPR includes the prescribed charges; it is not simply APR. For open-end credit test each applicable billing cycle. Snapshot only."
+    "rationale": "Offline demonstration continuity decision. 32 CFR 232.4(b). Apply only to covered credit and a covered borrower. MAPR includes the prescribed charges; it is not simply APR. For open-end credit test each applicable billing cycle. The pinned snapshot verifies the rule on its snapshot date."
   },
   {
     "key": "mla.covered_borrower.safe_harbor_timing",
     "row_id": "continuity-mla-safe-harbor-snapshot",
-    "effective_start": "2026-12-07",
+    "effective_start": "2016-10-03",
     "effective_end": "ongoing",
     "value": {
       "before_initiation_or_application_days": "30",
@@ -911,9 +911,9 @@
     "citation": "32 CFR 232.5",
     "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-32.xml?part=232&section=232.5",
     "verified_snapshot_date": "2026-12-09",
-    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "extrapolation_method": "Continuity from the general compliance date; the pinned snapshot verifies the rule on its snapshot date.",
     "counsel_review_required_before_production": true,
-    "rationale": "Offline demonstration continuity decision. 32 CFR 232.5(b)(3)(i)-(iii). The 30-day period is tied to initiation or application, not a generic expiration date. Offer checks have their own conditions. Snapshot only."
+    "rationale": "Offline demonstration continuity decision. 32 CFR 232.5(b)(3)(i)-(iii). The 30-day period is tied to initiation or application, not a generic expiration date. Offer checks have their own conditions. The pinned snapshot verifies the rule on its snapshot date."
   },
   {
     "key": "vmi.dwelling.maximum_units",
@@ -1394,21 +1394,21 @@
   {
     "key": "mla.active_duty.order_period",
     "row_id": "continuity-mla-order-period-snapshot",
-    "effective_start": "2026-12-07",
+    "effective_start": "2016-10-03",
     "effective_end": "ongoing",
     "value": "30",
     "authority_class": "regulatory_continuity",
     "citation": "32 CFR 232.3",
     "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-32.xml?part=232&section=232.3",
     "verified_snapshot_date": "2026-12-09",
-    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "extrapolation_method": "Continuity from the general compliance date; the pinned snapshot verifies the rule on its snapshot date.",
     "counsel_review_required_before_production": true,
-    "rationale": "Offline demonstration continuity decision. 32 CFR 232.3(g)(1)(i). The order must not specify a period of 30 days or fewer. An absent or ambiguous order and other covered-borrower conditions require review. Snapshot only."
+    "rationale": "Offline demonstration continuity decision. 32 CFR 232.3(g)(1)(i). The order must not specify a period of 30 days or fewer. An absent or ambiguous order and other covered-borrower conditions require review. The pinned snapshot verifies the rule on its snapshot date."
   },
   {
     "key": "mla.consumer_credit.installments",
     "row_id": "continuity-mla-installments-snapshot",
-    "effective_start": "2026-12-07",
+    "effective_start": "2016-10-03",
     "effective_end": "ongoing",
     "value": {
       "additional_scope": "personal, family or household purposes and natural person",
@@ -1420,14 +1420,14 @@
     "citation": "32 CFR 232.3",
     "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-07/title-32.xml?part=232&section=232.3",
     "verified_snapshot_date": "2026-12-09",
-    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "extrapolation_method": "Continuity from the general compliance date; the pinned snapshot verifies the rule on its snapshot date.",
     "counsel_review_required_before_production": true,
-    "rationale": "Offline demonstration continuity decision. 32 CFR 232.3(f)(1). More than four installments under a written agreement is an alternative to a finance charge. Four or fewer installments alone cannot exclude credit with a finance charge. Other exclusions remain separate. Snapshot only."
+    "rationale": "Offline demonstration continuity decision. 32 CFR 232.3(f)(1). More than four installments under a written agreement is an alternative to a finance charge. Four or fewer installments alone cannot exclude credit with a finance charge. Other exclusions remain separate. The pinned snapshot verifies the rule on its snapshot date."
   },
   {
     "key": "mla.compliance_dates",
     "row_id": "continuity-mla-compliance-dates-snapshot",
-    "effective_start": "2026-12-10",
+    "effective_start": "2016-10-03",
     "effective_end": "ongoing",
     "value": {
       "credit_card_exemption_until": "2017-10-03",
@@ -1439,9 +1439,9 @@
     "citation": "32 CFR 232.13",
     "source_url": "https://www.ecfr.gov/api/versioner/v1/full/2026-12-10/title-32.xml?part=232&section=232.13",
     "verified_snapshot_date": "2026-12-12",
-    "extrapolation_method": "None; continuity from the pinned source snapshot.",
+    "extrapolation_method": "Continuity from the general compliance date; the pinned snapshot verifies the rule on its snapshot date.",
     "counsel_review_required_before_production": true,
-    "rationale": "Offline demonstration continuity decision. 32 CFR 232.13(a)-(c). General compliance and the limited credit-card exemption are separate; verify any applicable order. Snapshot only."
+    "rationale": "Offline demonstration continuity decision. 32 CFR 232.13(a)-(c). General compliance and the limited credit-card exemption are separate; verify any applicable order. The pinned snapshot verifies the rule on its snapshot date."
   },
   {
     "key": "fcra.proxy.recalculation_timing",
@@ -2717,7 +2717,7 @@
     "value": "2885000000",
     "authority_class": "cpi_extrapolation",
     "citation": "BLS CPI-W November 2026 and 12 CFR 1026.35",
-    "source_url": "https://www.bls.gov",
+    "source_url": "https://www.bls.gov/news.release/archives/cpi_12102026.htm",
     "verified_snapshot_date": "2026-12-15",
     "extrapolation_method": "2785000000 times 1.036, rounded to nearest million. November-over-November proxy; not the statutory two-12-month-average calculation.",
     "counsel_review_required_before_production": true,
@@ -2736,8 +2736,8 @@
       "assets_as_of": "2025-12-31"
     },
     "authority_class": "federal_published_2026_grace",
-    "citation": "12 CFR 1026.35 comment 35(b)(2)(iii)-1.iii.E",
-    "source_url": "https://www.ecfr.gov/current/title-12/part-1026/appendix-Supplement%20I%20to%20Part%201026",
+    "citation": "CFPB 2026 asset-size threshold final rule; 12 CFR 1026.35 comment 35(b)(2)(iii)-1.iii.E",
+    "source_url": "https://www.govinfo.gov/content/pkg/FR-2026-01-07/pdf/2026-00085.pdf",
     "verified_snapshot_date": "2026-12-15",
     "extrapolation_method": "None; offline demonstration decision.",
     "counsel_review_required_before_production": true,
@@ -2751,7 +2751,7 @@
     "value": "61000000",
     "authority_class": "cpi_extrapolation",
     "citation": "Offline demonstration decision register",
-    "source_url": "https://www.bls.gov",
+    "source_url": "https://www.bls.gov/news.release/archives/cpi_12102026.htm",
     "verified_snapshot_date": "2026-12-15",
     "extrapolation_method": "59000000 times 1.036, rounded to nearest million; November-over-November proxy.",
     "counsel_review_required_before_production": true,

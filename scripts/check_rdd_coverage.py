@@ -208,7 +208,11 @@ def validate_mapping(root: Path, expected: list[dict], actual: list[dict]) -> in
         raise ValueError("mapping differs from released evidence")
     pending = 0
     for row in actual:
-        if row["status"] not in {"held", "mapped", "verified_boundary"} or not row["owner"] or not row["reason"]:
+        if (
+            row["status"] not in {"held", "mapped", "verified_boundary"}
+            or not row["owner"].strip()
+            or not row["reason"].strip()
+        ):
             raise ValueError(f"unclassified setting: {row['key']}")
         if row["status"] == "mapped":
             for field, prefix in (("reader", "src/"), ("test", "tests/")):
@@ -235,7 +239,7 @@ def validate_mapping(root: Path, expected: list[dict], actual: list[dict]) -> in
                 n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
             }:
                 raise ValueError(f"invalid boundary test: {row['key']}")
-        elif row["kind"] == "setting":
+        else:
             pending += 1
     return pending
 

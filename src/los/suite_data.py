@@ -25,8 +25,9 @@ from typing import Literal
 
 from los.rdd_continuity import load_continuity_overlay, select_continuity_overlay
 
+_CONTINUITY_BUNDLE = "656d8deccb9890f80864420ed8385ad3e949b64575066018edac330c0fe849c5"
 _CONTINUITY_REVISION = "af2ac41293de11b5ca9efdbb37f753f1e1826935"
-_CONTINUITY_DIGEST = "b7b517f9425dd128055a6775dd08a1b34d2ab0e38e1293ca0e1f672b58c1d789"
+_CONTINUITY_DIGEST = "20bfbcef65cf5b38d43500d0bf372b84b0bc8f1e4f1202fb3d30fa0c0e5448bf"
 _SOURCE_ONLY = frozenset(
     {
         "atr.qm.annual_amounts",
@@ -782,11 +783,7 @@ def _read_los_setting(
             return None
 
         def continuity() -> SelectedSetting | None:
-            if (
-                policy_schedule
-                or lock["foundation_revision"] != _CONTINUITY_REVISION
-                or bound[0] != "656d8deccb9890f80864420ed8385ad3e949b64575066018edac330c0fe849c5"
-            ):
+            if policy_schedule or lock["foundation_revision"] != _CONTINUITY_REVISION or bound[0] != _CONTINUITY_BUNDLE:
                 return None
             path = root / "docs/rdd-continuity-decisions.json"
             _regular(path)
