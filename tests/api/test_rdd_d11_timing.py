@@ -78,7 +78,7 @@ def test_independent_review_is_authorized_and_current_evidence_bound(api, monkey
     with monkeypatch.context() as scoped:
         scoped.setattr(flood_timing_review, "read_los_setting", lambda *args, **kwargs: None)
         assert blocked(api, date(2027, 3, 12))
-    changed = fact(api, "document", doc, {"hash": "b" * 64})
+    changed = fact(api, "document", doc, {"hash": "b" * 64}, change_reason="Correct the source digest")
     assert changed.status_code == 200, changed.text
     assert blocked(api, date(2027, 3, 12))
 
