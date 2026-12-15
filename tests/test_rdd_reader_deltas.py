@@ -95,6 +95,9 @@ def test_exact_deltas_are_held_and_new_or_changed_occurrences_fail(scanner, isol
     path.write_text(source + "\nADDITIONAL = None\n")
     with pytest.raises(ValueError, match="changed reader delta"):
         scanner._held_reader_deltas(isolated, original)
+    path.write_text(source.replace("synthetic-second", "synthetic-altered"))
+    with pytest.raises(ValueError, match="changed reader delta"):
+        scanner._held_reader_deltas(isolated, original)
     path.write_text(source.replace('    "lender.d02.each_borrower_courtesy",\n', "", 1))
     with pytest.raises(ValueError, match="changed reader delta"):
         scanner._held_reader_deltas(isolated, original)
@@ -156,7 +159,11 @@ def test_flood_reader_group_is_exact_and_held(scanner, isolated):
     assert group["status"] == "held"
     assert group["source_step"] == "synthetic"
     assert group["focused_test"] == "tests/test_synthetic.py"
-    assert group["tuples"] > 0 and group["occurrences"] > 0
+    assert (group["tuples"], group["occurrences"], group["sha256"]) == (
+        2,
+        2,
+        "a8a983293bf6a7203a0ae5d300045fc9d9c646e8193709061f4913232dce39b0",
+    )
     assert scanner._held_reader_deltas(isolated, original) == 6
     path = isolated / group["path"]
     source = path.read_text()
