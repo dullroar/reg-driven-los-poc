@@ -752,7 +752,24 @@ def _hpml_appraisal_blockers(rt: Runtime, application_id: str, closing: date, cu
 
             context = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), closing)
             try:
-                limit = context.param(f"hpml_appraisal_exemption.{closing.year}.amount")
+                binding = context.binding_status()
+                if binding == "matched":
+                    selected = context.setting(
+                        "hpml.appraisal.small_loan_exemption",
+                        unit="USD",
+                        selector="consummation_date",
+                        value_type="decimal",
+                        as_of=closing,
+                    )
+                    if selected is None:
+                        raise MissingFact("parameter", "hpml.appraisal.small_loan_exemption", "dated_row")
+                    limit = selected.value
+                elif binding == "legacy":
+                    limit = context.param(
+                        f"hpml_appraisal_exemption.{closing.year}.amount"
+                    )  # check_rule_reads: ignore (annual table)
+                else:
+                    raise MissingFact("parameter", "hpml.appraisal.small_loan_exemption", "verified_release")
                 valid_small_loan = _loan_amount(context, request_id) <= limit
             except MissingFact:
                 valid_small_loan = False
