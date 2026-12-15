@@ -31,6 +31,7 @@ touches:
   - docs/rdd-consumer.csv
   - tests/test_rdd_controls.py
   - tests/test_rdd_reader_deltas.py
+  - tests/test_suite_projection.py
   - tests/deadlines/test_conditions.py
   - tests/test_calendars.py
   - tests/test_retention.py
@@ -86,6 +87,7 @@ Apply [07p-continuity-overlay](07p-continuity-overlay.md) and Section 5 of [regu
 - Migrate all active LOS settings (including `policy.native.role_catalog`, `policy.native.role_wide_delegations`, `policy.native.retention_class_anchors`, `policy.native.office_closures`, and all domain settings from `08-farm-values` and `09-consumer-values`) to `"status": "mapped"` via `src/los/suite_data.py` + `src/los/rdd_continuity.py`, and classify genuinely out-of-scope or synthetic demo-identity settings cleanly as `"status": "verified_boundary"` with owner, reason, and boundary test.
 - Review and promote all six local reader delta groups in `src/los/rdd_reader_deltas.json` from `"status": "held"` to `"status": "verified"` once their exact AST multiset SHA-256 and `focused_test` pass, updating `READER_DELTAS_SHA256` in `scripts/check_rdd_coverage.py`.
 - Reconcile any new delta groups from the policy steps by the same method. The existing mutation tests copy the live receipt and expect it to remain held. Keep their held, stale, forged, missing-test and unclassified-site cases in isolated receipts, and separately test the committed verified receipt. Run `python3 scripts/dev.py test tests/test_rdd_reader_deltas.py tests/test_suite_projection.py` in addition to the unchanged gate.
+- In the isolated inventory test in `tests/test_suite_projection.py`, copy the focused test files named by verified receipts. Preserve its existing assertions and the production coverage check. The operator approved this specific fixture correction.
 - Wire any shared-workflow writers noted by `09b-notice-policy` and `09c-product-policy` (reduced decision/counteroffer clock, queued suppression, monitoring inquiry, fee/MLA callers).
 - Pass the checked MLA ceiling to the exact MAPR calculation from its normal workflow caller. Preserve recorded terms, fee evidence and the exact equality comparison. Apply dated inquiry controls in `monitoring.py` while preserving per-applicant access and refusal checks.
 - In `deadlines/engine.py`, `deadlines/notice_clocks.py` and `workflow/gates/valuation_copy.py`, use the dated Regulation B application-notice and pre-consummation valuation clocks from 09b. The first uses creditor-open days. The second uses specific business days. Keep the independent HPML copy clock. Bind the TRID loan estimate clock to its own checked timing row.
