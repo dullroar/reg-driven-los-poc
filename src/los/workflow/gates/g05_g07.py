@@ -179,6 +179,80 @@ def _territory_notices_proved(
     return set(institutions) <= proved
 
 
+def _zero_peer_signoff(rt: Runtime, application_id: str, fact: Any, cutoff: datetime) -> Any | None:
+    """Authenticate a separate attestation of the immediately preceding search."""
+    import json
+
+    review = fact.value if fact and isinstance(fact.value, dict) else {}
+    signoff = review.get("zero_peer_signoff")
+    history = rt.store.history("application", application_id, "territory_review")
+    if not isinstance(signoff, dict) or len(history) < 2 or history[-1].fact_id != fact.fact_id:
+        return None
+    prior = history[-2]
+    prior_review = prior.value if isinstance(prior.value, dict) else {}
+    search = prior_review.get("similar_credit_search")
+    if (
+        set(signoff) != {"search_fact_id", "reviewed_by", "reviewed_at"}
+        or type(signoff.get("search_fact_id")) is not int
+        or signoff["search_fact_id"] != prior.fact_id
+        or {k: v for k, v in review.items() if k != "zero_peer_signoff"} != prior_review
+        or "zero_peer_signoff" in prior_review
+        or prior_review.get("institution_ids") != []
+        or prior_review.get("institutions_complete") is not True
+        or not isinstance(search, dict)
+        or search.get("complete") is not True
+        or not isinstance(search.get("basis"), str)
+        or not search["basis"].strip()
+        or not isinstance(search.get("lender_policy_reference"), str)
+        or not search["lender_policy_reference"].strip()
+        or search.get("peers") != {}
+        or not isinstance(signoff.get("reviewed_by"), str)
+        or signoff["reviewed_by"] != fact.collected_by
+        or fact.collected_by == prior.collected_by
+        or prior.superseded_at != fact.collected_at
+        or prior_review.get("reviewed_by") != prior.collected_by
+        or fact.source != "document"
+        or prior.source != "document"
+        or not fact.supporting_document_id
+        or not prior.supporting_document_id
+        or fact.supporting_document_id == prior.supporting_document_id
+    ):
+        return None
+    try:
+        actors = (prior.collected_by, fact.collected_by)
+        for actor in actors:
+            row = rt.conn.execute("SELECT roles FROM app_user WHERE user_id=?", (actor,)).fetchone()
+            if row is None or "compliance" not in json.loads(row["roles"]):
+                return None
+        search_reviewed = datetime.fromisoformat(prior_review["reviewed_at"])
+        searched = datetime.fromisoformat(prior.collected_at)
+        signed = datetime.fromisoformat(signoff["reviewed_at"])
+        recorded = datetime.fromisoformat(fact.collected_at)
+        policy_day = date.fromisoformat(search["lender_policy_date"])
+        if (
+            any(item.tzinfo is None for item in (search_reviewed, searched, signed, recorded))
+            or not search_reviewed <= searched < signed <= recorded < cutoff
+            or policy_day > search_reviewed.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+        ):
+            return None
+        for doc, actor, deadline in (
+            (prior.supporting_document_id, prior.collected_by, searched),
+            (fact.supporting_document_id, fact.collected_by, signed),
+        ):
+            events = [
+                event
+                for event in events_of(rt, application_id, "application_document_recorded")
+                if event.payload.get("document_id") == doc
+                and event.recorded_by == actor
+                and event.occurred_at <= event.recorded_at <= deadline
+            ]
+            if len(events) != 1:
+                return None
+    except (KeyError, TypeError, ValueError):
+        return None
+    return prior
+
+
 def _territory_review_blocker(
     rt: Runtime, application_id: str, closing_day: date, candidate: Any = None
 ) -> Blocker | None:
@@ -203,6 +277,20 @@ def _territory_review_blocker(
         return None
     fact = rt.store.get("application", application_id, "territory_review")
     review = fact.value if fact and isinstance(fact.value, dict) else {}
+    cutoff = _territory_cutoff(rt, application_id, closing_day, candidate)
+    if cutoff is None:
+        return Blocker("G05_TERRITORY_REVIEW", "Review the proposed closing time and territory evidence.", "AR-12")
+    signed_zero_peer = False
+    if review.get("institution_ids") == [] and "zero_peer_signoff" in review:
+        prior = _zero_peer_signoff(rt, application_id, fact, cutoff)
+        if prior is None:
+            return Blocker(
+                "G05_TERRITORY_NO_PEER_SIGNOFF_REVIEW",
+                "Review the independent sign-off for the scoped no-peer search.",
+                "AR-12",
+            )
+        fact, review = prior, prior.value
+        signed_zero_peer = True
     counties = current.details.get("operations_counties")
     institutions = review.get("institution_ids")
     links = rt.conn.execute(
@@ -279,12 +367,9 @@ def _territory_review_blocker(
             )
         except (KeyError, TypeError, ValueError):
             valid = False
-    cutoff = _territory_cutoff(rt, application_id, closing_day, candidate)
-    if cutoff is None:
-        return Blocker("G05_TERRITORY_REVIEW", "Review the proposed closing time and territory evidence.", "AR-12")
     if valid:
         valid = reviewed < cutoff
-    if valid and not institutions:
+    if valid and not institutions and not signed_zero_peer:
         return Blocker(
             "G05_TERRITORY_NO_PEER_SIGNOFF_REVIEW",
             "Record an independent authenticated sign-off for the scoped no-peer search.",

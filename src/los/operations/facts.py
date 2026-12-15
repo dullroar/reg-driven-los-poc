@@ -113,6 +113,12 @@ def get_facts(call: Call) -> dict:
 def record_facts(call: Call) -> dict:
     """Result: `{"ok": true, "facts": {attribute: <fact as in facts.get>}}` for the values that were sent.
 
+    For a complete zero-peer `application.territory_review`, record `similar_credit_search` with `complete`, `basis`,
+    `lender_policy_reference`, `lender_policy_date`, and an empty `peers` object with its application document. A
+    different compliance reviewer records a new version preserving that search and adds `zero_peer_signoff` with
+    `search_fact_id`, `reviewed_by`, and `reviewed_at`, linked to a separate application document. The records
+    document the attestations; they do not verify document contents.
+
     `values` maps an attribute to text. An empty text means no change. So does the masked form of a tax ID.
     Use `underwriting.record_narrative` for the application credit narrative. 422 `invalid_fact` (nothing written)
     for a value that does not decode, an unknown attribute, a derived attribute (class D), a write to the
