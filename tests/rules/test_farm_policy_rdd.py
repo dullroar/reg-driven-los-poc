@@ -163,10 +163,11 @@ def test_territory_bound_charter_window_and_changed_county(farm, tmp_path, monke
 def test_lending_limit_missing_separate_dated_proofs(farm, monkeypatch):
     _fact(farm, "party", PARTY, "existing_exposure", Decimal("30000000.01"))
     result, ctx = run(farm, "AR-15", APP, date(2027, 3, 3))
-    assert result.outcome == "indeterminate"
-    assert result.details["legal_threshold"] == "unavailable"
+    assert result.outcome == "over_limit"
+    assert result.details["limit"] == "30000000.00"
     assert any(x.key == "policy.native.lending_limit_base" for x in ctx.setting_reads)
-    assert result.missing_facts == (f"application:{APP}:portfolio_reconciliation",)
+    assert result.details["portfolio_reconciliation"] == "review_required"
+    assert result.details["portfolio_reconciliation_missing"] == f"application:{APP}:portfolio_reconciliation"
     with monkeypatch.context() as patch:
         patch.setattr(suite_data, "select_continuity_overlay", lambda *args: None)
         old, _ = run(farm, "AR-15", APP, date(2027, 3, 3))
@@ -236,7 +237,8 @@ def test_lending_base_mutation_stays_held(farm, tmp_path, monkeypatch):
     baseline, ctx = run(farm, "AR-15", APP, day)
     base = next(x.value for x in ctx.setting_reads if x.key == "policy.native.lending_limit_base")
     assert base == Decimal("200000000")
-    assert baseline.missing_facts == (f"application:{APP}:portfolio_reconciliation",)
+    assert baseline.details["portfolio_reconciliation"] == "review_required"
+    assert baseline.details["portfolio_reconciliation_missing"] == f"application:{APP}:portfolio_reconciliation"
     _mutate(
         farm, tmp_path, monkeypatch, "policy.native.lending_limit_base",
         lambda x: x["rows"][1].update(value="210000000.00"),

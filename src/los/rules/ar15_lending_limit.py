@@ -105,17 +105,33 @@ def lending_limit(ctx: RuleContext, application_id: str) -> Result:
                     if row is None
                 ),
             )
-        # Existing party totals do not establish a complete and independently reconciled portfolio.
-        return Result(
-            INDETERMINATE,
-            details={
-                "settings": [_setting_evidence(r) for r in ctx.setting_reads],
-                "legal_threshold": "unavailable",
-                "internal_warning": "unavailable",
-            },
-            rationale="A complete dated portfolio and independent reconciliation are required.",
-            missing_facts=(f"application:{application_id}:portfolio_reconciliation",),
-        )
+        base = base_row.value
+        limit = _share_of(base, limit_row.value)
+        native_base = ctx.param("lending_limit_base")
+        if Decimal(native_base) != base:
+            return Result(
+                INDETERMINATE,
+                details={
+                    "settings": [_setting_evidence(r) for r in ctx.setting_reads],
+                    "candidate_base": str(base),
+                    "native_base": str(native_base),
+                    "legal_threshold": "unavailable",
+                    "internal_warning": "unavailable",
+                    "portfolio_reconciliation": "review_required",
+                },
+                rationale="The approved native base must match the dated release base.",
+                missing_facts=(f"application:{application_id}:portfolio_reconciliation",),
+            )
+
+    review_details = (
+        {
+            "settings": [_setting_evidence(r) for r in ctx.setting_reads],
+            "portfolio_reconciliation": "review_required",
+            "portfolio_reconciliation_missing": f"application:{application_id}:portfolio_reconciliation",
+        }
+        if binding == "matched"
+        else {}
+    )
 
     # A recorded own exposure above the limit proves excess without estimating missing attribution.
     recorded = {party: ctx.fact("party", party, "existing_exposure", default=None) for party in borrower_ids}
@@ -131,6 +147,7 @@ def lending_limit(ctx: RuleContext, application_id: str) -> Result:
         return Result(
             OVER_LIMIT,
             details={
+                **review_details,
                 **(extra or {}),
                 "borrower_total": str(bound),
                 "total_is_lower_bound": True,
@@ -186,6 +203,7 @@ def lending_limit(ctx: RuleContext, application_id: str) -> Result:
     hold_limit = _share_of(base, ctx.param("internal_hold_limit_pct"))
 
     details = {
+        **review_details,
         "borrower_total": str(borrower_total),
         "limit": str(limit),
         "available": str(available),
