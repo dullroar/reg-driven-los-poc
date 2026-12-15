@@ -1,6 +1,6 @@
 ---
 id: 07p-continuity-overlay
-status: pending
+status: done
 depends_on: [07o-repin-existing-binding, 03b-repin-review-wire, 08d-d16-warning-proof, 10a-retention, 10b-scorecard-projection, 20b-poc-prep]
 touches:
   - src/los/rdd_continuity.py
@@ -14,9 +14,9 @@ lane: none
 gate: python3 scripts/import_rdd.py --check && python3 scripts/project_rdd.py --check && python3 scripts/dev.py test tests/test_rdd_continuity.py tests/test_rdd_setting_reader.py tests/test_rdd_reader_deltas.py
 requirements: [R1, R2]
 agent: codex
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: reconcile no-worker
+claimed_at: "2026-12-15T16:41:43Z"
+evidence: gate passed 2026-12-15 (driver-verified)
 ---
 
 # Implement the audited regulatory continuity overlay and verified reader-delta policy
