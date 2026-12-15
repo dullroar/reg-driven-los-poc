@@ -1612,3 +1612,49 @@ def test_bureau_screen_range_opt_in_uses_checked_current_bounds(rt, monkeypatch)
     missing = call({"simulator_range": "true"})
     assert missing.ok and missing.data == {"items": [], "simulator_range": None}
     assert call().data == plain.data
+
+
+def test_incompleteness_notice_uses_send_date_and_keeps_recorded_response(rt, monkeypatch):
+    from los.deadlines.notice_clocks import incompleteness_cure_due
+    from los.errors import FactError
+    from los.services import intake
+    from los.services.disclosures import send_incompleteness_notice
+    from los.workflow.events import events_of
+    from los.workflow.states import transition
+    from tests.notices import test_n01_n03
+
+    app = test_n01_n03.app_rt.__wrapped__(rt)
+    app.clock.set(at(2027, 3, 3))
+    transition(app, test_n01_n03.APP, "received", by="u1")
+    intake.mark_incomplete(app, test_n01_n03.APP, ["Tax return"], by="u1")
+    original = suite_data.read_los_setting
+    observed = []
+
+    def selected(conn, key, day, **kwargs):
+        row = original(conn, key, day, **kwargs)
+        if key == "policy.native.incomplete_cure_days":
+            observed.append(day)
+            return replace(row, value=20) if row else None
+        return row
+
+    def missing(conn, key, day, **kwargs):
+        return None if key == "policy.native.incomplete_cure_days" else original(conn, key, day, **kwargs)
+
+    monkeypatch.setattr(suite_data, "read_los_setting", missing)
+    with pytest.raises(FactError, match="cure period"):
+        send_incompleteness_notice(app, test_n01_n03.APP, by="u1", method="us_mail")
+    assert app.conn.execute("SELECT COUNT(*) FROM communication").fetchone()[0] == 0
+    monkeypatch.setattr(suite_data, "read_los_setting", selected)
+    ids = send_incompleteness_notice(app, test_n01_n03.APP, by="u1", method="us_mail", sent_at=at(2027, 3, 3))
+    data = json.loads(
+        app.conn.execute("SELECT data_snapshot FROM communication WHERE communication_id=?", (ids[0],)).fetchone()[0]
+    )
+    assert observed and all(day == date(2027, 3, 3) for day in observed)
+    assert data["cure_days"] == 20 and data["respond_by"] == "2027-03-23"
+    event = events_of(app, test_n01_n03.APP, "notice_sent:N-02")[-1]
+    monkeypatch.setattr(suite_data, "read_los_setting", missing)
+    assert incompleteness_cure_due(app, test_n01_n03.APP, None, event).due_at == date(2027, 3, 23)
+    historical = replace(event, payload={})
+    assert incompleteness_cure_due(app, test_n01_n03.APP, None, historical) is None
+    app.conn.execute("DELETE FROM rdd_binding")
+    assert incompleteness_cure_due(app, test_n01_n03.APP, None, historical).due_at == date(2027, 4, 2)
