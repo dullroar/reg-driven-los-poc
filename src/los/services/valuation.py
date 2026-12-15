@@ -354,12 +354,78 @@ def _requests(rt: Runtime, collateral_id: str, application_id: str) -> str:
 
 
 @implements("016", "053")
+def _d08_policy(rt: Runtime, keys: tuple[str, ...]) -> dict[str, Any] | None:
+    """Select D08 at the act date; prior adoption keeps the native path."""
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_policy_adoption, read_los_setting
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() == "legacy":
+        return None
+    if source.binding_status() != "matched":
+        raise FactError("The dated valuation policy needs review.")
+    expected = {
+        "assigned_independent_evaluator": "assigned independent evaluator only",
+        "successor_lineage": "retain original reason evidence document effective date and prior version",
+        "material_review": "Value calculation or method change reopens affected underwriting and delivery reviews.",
+        "independent_clerical_review": "independent classification before narrow clerical timing",
+        "escalate_appraisal": (
+            "Qualified independent USPAP appraisal for material market disruption, unusual property without "
+            "reliable local comparisons, or a documented material collateral dispute."
+        ),
+        "valuation_date_independence": (
+            "Every evaluation has an effective value date and independence from origination approval "
+            "and financial interest."
+        ),
+        "secured_real_estate_evaluation": "Require at least the prescribed evaluation for new secured real estate.",
+        "stricter_legal_trigger": "Preserve any stricter legal trigger.",
+        "board_bank_approvals": "Board adoption and required bank approvals remain unverified unless proved.",
+    }
+    day = rt.clock.today()
+    rows = [
+        read_los_policy_adoption(
+            rt.conn, "lender.d08." + key, day, unit="none", selector="event_date", value_type="text"
+        )
+        for key in keys
+    ]
+    if all(row.status == "before_adoption" and row.bundle_id == source.matched_release() for row in rows):
+        return None
+    if not all(
+        row.status == "active"
+        and row.selected is not None
+        and row.selected.bundle_id == source.matched_release()
+        and row.selected.value == expected[key]
+        for key, row in zip(keys, rows, strict=True)
+    ):
+        raise FactError("The dated valuation policy needs review.")
+    board = read_los_setting(
+        rt.conn, "policy.native.cev_board_adoption", day, unit="none", selector="event_date", value_type="object"
+    )
+    if (
+        board is None
+        or board.bundle_id != source.matched_release()
+        or board.authority_class != "synthetic_demo_profile"
+        or board.value != {"record_id": "BRD-2026-CEV-01", "synthetic_demo_profile": True}
+    ):
+        raise FactError("The synthetic board policy record needs review.")
+    return {
+        "policy_rows": [row.selected.row_id for row in rows],
+        "bundle_id": source.matched_release(),
+        "as_of": day.isoformat(),
+        "board_record": board.value["record_id"],
+        "board_authority_class": board.authority_class,
+        "bank_approval": "review",
+        "market_disruption_and_unusual_collateral": "review",
+    }
+
+
 def order_valuation(rt: Runtime, collateral_id: str, *, by: str, evaluator_party_id: str) -> str:
     """Make a `valuation` for a collateral. The ordering user is the `collected_by` of its first fact.
 
     The evaluator must have no other part in the application (see `has_other_role`).
     """
     applications = _applications(rt, collateral_id)
+    _d08_policy(rt, ("assigned_independent_evaluator", "valuation_date_independence"))
     _check_independent(rt, collateral_id, evaluator_party_id)
     with transaction(rt.conn):
         valuation_id = create_row(rt, "valuation", by=by, parents={"collateral_id": collateral_id})
@@ -380,6 +446,15 @@ def complete_valuation(
     """
     collateral_id = _collateral_of(rt, valuation_id)
     applications = _applications(rt, collateral_id)
+    policy = _d08_policy(
+        rt,
+        (
+            "valuation_date_independence",
+            "secured_real_estate_evaluation",
+            "stricter_legal_trigger",
+            "board_bank_approvals",
+        ),
+    )
     values = dict(facts)
     stored = rt.store.current("valuation", valuation_id)
     kinds = {kind for kind in (_value(stored, "valuation_kind"), values.get("valuation_kind")) if kind}
@@ -423,7 +498,7 @@ def complete_valuation(
                 "EV-08",
                 by=by,
                 occurred_at=values["completed_at"],
-                payload={"valuation_id": valuation_id},
+                payload={"valuation_id": valuation_id, **({"d08_policy": policy} if policy else {})},
                 evidence=[document_id] if document_id else (),
             )
             rt.conn.execute(
@@ -470,6 +545,25 @@ def revise_valuation(
     if any(facts.get(key) in (None, "", "Unknown") for key in required):
         raise FactError("The revised report needs its own value, dates, basis, kind and approaches.")
     _check_confirmations(facts)
+    policy = _d08_policy(
+        rt,
+        (
+            "assigned_independent_evaluator",
+            "successor_lineage",
+            "material_review",
+            "independent_clerical_review",
+            "escalate_appraisal",
+            "valuation_date_independence",
+            "board_bank_approvals",
+        ),
+    )
+    if policy is not None:
+        try:
+            effective, report = (date.fromisoformat(str(facts[key])) for key in ("effective_date", "report_date"))
+            if effective > report or report > rt.clock.today():
+                raise ValueError
+        except (TypeError, ValueError):
+            raise FactError("The revised valuation dates need review.") from None
     with transaction(rt.conn):
         stored = rt.store.current("valuation", valuation_id)
         evaluator = _value(stored, "evaluator_party_id")
@@ -551,7 +645,12 @@ def revise_valuation(
         for row in prior:
             app = row["application_id"]
             event = record_event(
-                rt, app, "EV-08", by=by, payload={"valuation_id": valuation_id}, evidence=[document_id]
+                rt,
+                app,
+                "EV-08",
+                by=by,
+                payload={"valuation_id": valuation_id, **({"d08_policy": policy} if policy else {})},
+                evidence=[document_id],
             )
             rt.conn.execute(
                 "INSERT INTO valuation_version VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -596,6 +695,7 @@ def mark_relied_on(rt: Runtime, valuation_id: str, *, by: str) -> None:
             (valuation_id,),
         ).fetchall()
         if revisions:
+            _d08_policy(rt, ("material_review", "independent_clerical_review", "escalate_appraisal"))
             reviewer = rt.conn.execute("SELECT roles, party_id FROM app_user WHERE user_id = ?", (by,)).fetchone()
             evaluator = rt.store.get("valuation", valuation_id, "evaluator_party_id")
             if (
