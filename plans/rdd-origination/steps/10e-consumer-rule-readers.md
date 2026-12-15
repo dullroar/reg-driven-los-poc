@@ -8,7 +8,6 @@ touches:
   - src/los/rules/ar08_hmda.py
   - src/los/rules/ar18_risk_based_pricing.py
   - src/los/rules/ar21_mla_coverage.py
-  - src/los/rules/mla_order_period.py
   - src/los/rules/ar22_ability_to_repay.py
   - src/los/review/hmda.py
   - tests/rules/test_notice_policy_rdd.py
@@ -51,6 +50,10 @@ Complete dated checked readers and executed regression/mutation/missing-source t
 Every one of the 23 assigned keys has a checked dated reader in the listed `src/los/` modules and an executed test function in `tests/rules/test_rdd_consumer_rule_readers.py` proving active selection, changed-value effect (or policy enforcement), and missing/out-of-window hold behavior while keeping all existing `test_ar06`, `test_ar07`, `test_ar08`, `test_ar18`, `test_ar22`, `test_mla_order_period`, and `test_*_policy_rdd` tests green.
 
 The exact Bash gate is in the header. Use isolated temporary files and synthetic data. Keep the gate unchanged. Follow the driver for status and evidence.
+
+The existing MLA order-period helper already uses the dated threshold. Prove
+its effects through AR-21, including missing or changed rows and separate
+safe-harbor evidence. AR-21 records the selected source in its scope result.
 
 ## Fixture scope amendment
 
