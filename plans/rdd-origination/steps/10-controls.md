@@ -120,11 +120,17 @@ scope review establish the agricultural measures. The current part-time
 path still holds for separately recorded stressed cash flow and a second
 approval by a user with delegated credit authority.
 
-The `d10c7307` reconciled candidate passed 585 offline tests. The later
-consent and monitoring changes added exact dated checks at the existing
-direct-send and authorized-read entry points. The mapping at `b1345141`
-retains all 617 identities, with 361 mapped, 20 verified boundaries and
-236 held. Outstanding evidence includes queued electronic suppression,
+The reconciled `ba623def` source passed 781 offline tests covering the
+controls and reader receipts, protected deadline and booking paths, HMDA,
+pricing, roles, notices, and both approved fixture corrections. The
+first-lien pricing replay passed after restoring the verified limit check
+before spread selection. Context, the projection, parameters, rule reads,
+and API parity also passed. Ralph's unchanged gate exited 1 on strict
+coverage and used no attempt.
+
+The coverage ledger retains all 617 identities, with 361 mapped,
+20 verified boundaries and 236 held. All 24 local reader groups verify.
+Outstanding evidence includes queued electronic suppression,
 outside-servicer notice evidence, the independent part-time approval,
 and complete ownership or portfolio evidence for the applicable cases.
 The exact held rows and their reasons remain in
