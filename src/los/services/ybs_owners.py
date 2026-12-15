@@ -1,7 +1,7 @@
 """Record source versions for the bounded YBS direct-owner inventory."""
 
 import json
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
@@ -134,3 +134,49 @@ def prepare_inventory(rt, request, value, *, by, source, as_of_date, verificatio
         "document": document,
         "source_versions": {key: fact.fact_id for key, fact in reads.items()},
     }
+
+
+def verified_owner_inventory(rt, application, request, now):
+    """Verify the dated document, booked event and current inventory sources."""
+    from los.review.snapshot import _instant
+    from los.services.facts import _escrow_document
+    from los.workflow.events import events_of
+
+    try:
+        fact = rt.store.get("credit_request", request, ATTRIBUTE)
+        if fact is None or fact.source != "document" or fact.verification_status != "stated":
+            return None
+        value = fact.value
+        subject = value["subject_id"]
+        doc = fact.supporting_document_id
+        observed = _instant(value["observed_at"])
+        recorded = _instant(fact.collected_at)
+        if value["application_id"] != application or not observed <= recorded <= now:
+            return None
+        loans = rt.conn.execute("SELECT id FROM loan WHERE credit_request_id = ?", (request,)).fetchall()
+        if len(loans) != 1:
+            return None
+        origin = rt.store.get("loan", loans[0]["id"], "consummated_at")
+        closes = [event for event in events_of(rt, application, "EV-16") if event.recorded_at <= now]
+        if (
+            origin is None
+            or not isinstance(origin.value, datetime)
+            or origin.value.utcoffset() is None
+            or not recorded <= origin.value <= now
+            or _instant(origin.collected_at) > now
+            or len(closes) != 1
+            or closes[0].occurred_at != origin.value
+        ):
+            return None
+        if (
+            _escrow_document(rt, application, doc, observed) != value["document"]
+            or _escrow_document(rt, application, doc, origin.value) != value["document"]
+        ):
+            return None
+        loan_day = origin.value.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+        reads, owners = inventory_sources(rt, application, subject, value["owner_ids"], observed, loan_day=loan_day)
+        if {key: item.fact_id for key, item in reads.items()} != value["source_versions"]:
+            return None
+        return subject, fact, owners, reads, origin, observed
+    except (ArithmeticError, FactError, KeyError, StopIteration, TypeError, ValueError):
+        return None

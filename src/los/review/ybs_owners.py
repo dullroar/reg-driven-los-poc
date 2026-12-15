@@ -1,15 +1,11 @@
 """Map document-backed YBS ownership for one entity at original loan making."""
 
-from datetime import datetime
 from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from los.clock import INSTITUTION_ZONE
-from los.errors import FactError
-from los.review.snapshot import _instant, _ref
-from los.services.facts import _escrow_document
-from los.services.ybs_owners import ATTRIBUTE, FLAGS, inventory_sources
-from los.workflow.events import events_of
+from los.review.snapshot import _ref
+from los.services.ybs_owners import FLAGS, verified_owner_inventory
 
 
 def _percent(ratio):
@@ -19,44 +15,11 @@ def _percent(ratio):
 
 def owner_case(rt, application, request, request_ref, now, secret):
     """Return an entity supplement only for the same dated inventory and booked request."""
-    try:
-        fact = rt.store.get("credit_request", request, ATTRIBUTE)
-        if fact is None or fact.source != "document" or fact.verification_status != "stated":
-            return None
-        value = fact.value
-        subject = value["subject_id"]
-        doc = fact.supporting_document_id
-        observed = _instant(value["observed_at"])
-        recorded = _instant(fact.collected_at)
-        if value["application_id"] != application or not observed <= recorded <= now:
-            return None
-        loans = rt.conn.execute("SELECT id FROM loan WHERE credit_request_id = ?", (request,)).fetchall()
-        if len(loans) != 1:
-            return None
-        origin = rt.store.get("loan", loans[0]["id"], "consummated_at")
-        closes = [event for event in events_of(rt, application, "EV-16") if event.recorded_at <= now]
-        if (
-            origin is None
-            or not isinstance(origin.value, datetime)
-            or origin.value.utcoffset() is None
-            or not recorded <= origin.value <= now
-            or _instant(origin.collected_at) > now
-            or len(closes) != 1
-            or closes[0].occurred_at != origin.value
-        ):
-            return None
-        if (
-            _escrow_document(rt, application, doc, observed) != value["document"]
-            or _escrow_document(rt, application, doc, origin.value) != value["document"]
-        ):
-            return None
-        loan_day = origin.value.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
-        reads, owners = inventory_sources(rt, application, subject, value["owner_ids"], observed, loan_day=loan_day)
-        if {key: item.fact_id for key, item in reads.items()} != value["source_versions"]:
-            return None
-        return _build_case(rt, application, subject, fact, owners, reads, origin, observed, request_ref, now, secret)
-    except (ArithmeticError, FactError, KeyError, StopIteration, TypeError, ValueError):
+    verified = verified_owner_inventory(rt, application, request, now)
+    if verified is None:
         return None
+    subject, fact, owners, reads, origin, observed = verified
+    return _build_case(rt, application, subject, fact, owners, reads, origin, observed, request_ref, now, secret)
 
 
 def _build_case(rt, application, subject, fact, owners, reads, origin, observed, request_ref, now, secret):
