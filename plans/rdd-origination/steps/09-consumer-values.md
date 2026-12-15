@@ -1,6 +1,6 @@
 ---
 id: 09-consumer-values
-status: pending
+status: done
 depends_on: [09a-mortgage-policy, 09b-notice-policy, 09c-product-policy, 09d-protected-replay]
 touches:
   - tests/rules/test_rdd_consumer.py
@@ -8,9 +8,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/rules/test_rdd_consumer.py tests/rules/test_ar05.py tests/rules/test_ar22.py tests/test_monitoring.py && python3 scripts/check_rule_reads.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-15T18:13:29Z"
+evidence: gate passed 2026-12-15 (driver-verified)
 ---
 
 # Finish the consumer and disclosure settings migration
