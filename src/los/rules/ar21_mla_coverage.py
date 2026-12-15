@@ -54,6 +54,13 @@ def mla_coverage(ctx: RuleContext, request: str) -> Result:
     def scope_details(**items):
         if binding == "matched":
             items["legal_source_status"] = source_status
+            if selected is not None:
+                items["order_period_source"] = {
+                    "row_id": selected.row_id,
+                    "bundle_id": selected.bundle_id,
+                    "as_of": selected.as_of,
+                    "days": selected.value,
+                }
             if policy_unavailable:
                 items["policy_status"] = "unavailable"
         return items

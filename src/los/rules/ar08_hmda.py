@@ -78,12 +78,28 @@ def hmda(ctx: RuleContext, credit_request_id: str) -> Result:
     # The institution test of 12 CFR 1003.2(g), with the volume thresholds of 1003.3(c)(11) and (12), is an
     # institution decision (OI-01). One parameter for each credit form carries it.
     credit_form = ctx.fact("credit_request", credit_request_id, "credit_form")
-    if credit_form == "open_end":
-        reporter_parameter = "hmda_reporter_open_end"
-        reporter = ctx.param("hmda_reporter_open_end")
+    reporter_parameter = "hmda_reporter_open_end" if credit_form == "open_end" else "hmda_reporter_closed_end"
+    if ctx.binding_status() == "legacy":
+        reporter = (
+            ctx.param("hmda_reporter_open_end") if credit_form == "open_end" else ctx.param("hmda_reporter_closed_end")
+        )
     else:
-        reporter_parameter = "hmda_reporter_closed_end"
-        reporter = ctx.param("hmda_reporter_closed_end")
+        key = f"policy.native.{reporter_parameter}"
+        selected = ctx.setting(key, unit="none", selector="effective_date", value_type="boolean")
+        if (
+            ctx.binding_status() != "matched"
+            or selected is None
+            or selected.bundle_id != ctx.matched_release()
+            or type(selected.value) is not bool
+        ):
+            return Result(
+                INDETERMINATE,
+                details=_details(),
+                rationale="The dated HMDA reporter policy needs review.",
+                cites=CITES,
+                missing_facts=(f"setting:{key}:verified_dated_row",),
+            )
+        reporter = "Y" if selected.value else "N"
     if reporter == "N":
         return Result(
             NOT_A_REPORTER,
@@ -195,9 +211,38 @@ def hmda(ctx: RuleContext, credit_request_id: str) -> Result:
         )
 
     purpose = purpose or _hmda_purpose(ctx, credit_request_id)
+    details = _details(collect=True, business=business, purpose=purpose)
+    policy_missing = []
+    if ctx.binding_status() == "matched":
+        expected = {
+            "lender.d13.draft_only": "draft and synthetic identifier",
+            "lender.d13.no_partial_exemption": "no partial exemption claimed",
+            "lender.d13.quarterly_annual_review": "compliance specialist each quarter and annual draft",
+        }
+        statuses = []
+        for key, value in expected.items():
+            adoption = ctx.policy_adoption(key, unit="none", selector="event_date", value_type="text")
+            if adoption.status == "before_adoption" and adoption.bundle_id == ctx.matched_release():
+                statuses.append("before_adoption")
+            elif (
+                adoption.status == "active"
+                and adoption.bundle_id == ctx.matched_release()
+                and adoption.selected is not None
+                and adoption.selected.value == value
+            ):
+                statuses.append("active")
+            else:
+                statuses.append("review")
+                policy_missing.append(f"setting:{key}:verified_dated_policy")
+        if statuses != ["before_adoption"] * len(expected):
+            details["d13_policy_status"] = "selected" if statuses == ["active"] * len(expected) else "review"
+            details["reporting_boundary"] = "draft_only_synthetic_identifier"
+            details["partial_exemption"] = "not_claimed"
+            details["compliance_review"] = "quarterly_and_annual_required"
     return Result(
         REPORTABLE,
-        details=_details(collect=True, business=business, purpose=purpose),
+        details=details,
+        missing_facts=tuple(policy_missing),
         rationale=f"The loan is secured by a dwelling and no exclusion applies, so it goes on the HMDA register "
         f"(purpose: {purpose}). Request the demographic information.",
         cites=CITES,

@@ -325,9 +325,15 @@ def test_hmda_minimum_reads_dated_setting_and_holds_missing(rt):
     ctx._source.setting = source
     assert evaluate("AR-08", ctx, "CR1").details["exclusion_reason"] == "under_minimum_amount"
     assert any(row.row_id == "continuity-hmda-small-amount-snapshot" for row in ctx.setting_reads)
-    ctx._source.setting = lambda key, when, **kw: replace(source(key, when, **kw), value=Decimal("400"))
+    ctx._source.setting = lambda key, when, **kw: (
+        replace(source(key, when, **kw), value=Decimal("400"))
+        if key == "hmda.excluded.small_amount"
+        else source(key, when, **kw)
+    )
     assert evaluate("AR-08", ctx, "CR1").outcome == "reportable"
-    ctx._source.setting = lambda key, when, **kw: None
+    ctx._source.setting = lambda key, when, **kw: (
+        None if key == "hmda.excluded.small_amount" else source(key, when, **kw)
+    )
     assert "setting:hmda.excluded.small_amount:verified_dated_row" in evaluate("AR-08", ctx, "CR1").missing_facts
 
 

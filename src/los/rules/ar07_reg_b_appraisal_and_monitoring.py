@@ -45,6 +45,48 @@ class _Undecided(Exception):
 @rule("AR-07", subject="credit_request", depends_on=("AR-01", "AR-02"), outcomes=OUTCOMES)
 @implements("AR-07", "064", "065", "121")
 def reg_b_appraisal_and_monitoring(ctx: RuleContext, credit_request_id: str) -> Result:
+    result = _reg_b_appraisal_and_monitoring(ctx, credit_request_id)
+    if ctx.binding_status() != "matched":
+        return result
+    expected = {
+        "lender.d23.lawful_marital_basis": "document lawful basis before inquiry for individual unsecured credit",
+        "lender.d23.marital_terms": "married unmarried separated",
+        "lender.d23.no_narrative_answers": "true",
+        "lender.d23.uncertain_inquiry_review": (
+            "Escalate uncertain inquiries and disputed scope without inventing an answer."
+        ),
+        "lender.d23.voluntary_response": "true",
+    }
+    states = []
+    missing = list(result.missing_facts)
+    for key, value in expected.items():
+        adoption = ctx.policy_adoption(key, unit="none", selector="event_date", value_type="text")
+        if adoption.status == "before_adoption" and adoption.bundle_id == ctx.matched_release():
+            states.append("before_adoption")
+        elif (
+            adoption.status == "active"
+            and adoption.bundle_id == ctx.matched_release()
+            and adoption.selected is not None
+            and adoption.selected.value == value
+        ):
+            states.append("active")
+        else:
+            states.append("review")
+            missing.append(f"setting:{key}:verified_dated_policy")
+    if states == ["before_adoption"] * len(expected):
+        return result
+    details = dict(result.details)
+    details["d23_policy_status"] = "selected" if states == ["active"] * len(expected) else "review"
+    details["marital_inquiry"] = "review_lawful_basis_before_inquiry"
+    details["marital_terms"] = ("married", "unmarried", "separated")
+    details["monitoring_response"] = "voluntary_no_narrative"
+    details["uncertain_inquiry"] = "specialist_review"
+    return Result(
+        result.outcome, details=details, rationale=result.rationale, cites=result.cites, missing_facts=tuple(missing)
+    )
+
+
+def _reg_b_appraisal_and_monitoring(ctx: RuleContext, credit_request_id: str) -> Result:
     dwelling_flags: dict[str, bool] = {}
     linked: set[str] = set()
     first_lien_dwellings: set[str] = set()

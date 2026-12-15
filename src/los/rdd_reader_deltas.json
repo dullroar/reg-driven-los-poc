@@ -72,34 +72,34 @@
       "tuples": 146
     },
     {
-      "focused_test": "tests/rules/test_ar06.py",
-      "occurrences": 106,
+      "focused_test": "tests/rules/test_rdd_consumer_rule_readers.py",
+      "occurrences": 152,
       "path": "src/los/rules/ar06_reg_b_notice_regime.py",
-      "reason": "Baseline reader changes await independent source and behavior review.",
-      "sha256": "e962a78121bfafa2c237149ae4b64b615ffe1296b321779d0c59846b69844b32",
-      "source_step": "baseline source commit 2efce3b4",
+      "reason": "Baseline reader changes await independent source and behavior review. 10e changed dated policy readers; independent review remains pending.",
+      "sha256": "280b194d7381ff4e986e5753a3962edc0e987e95ad92f0a7f6c8a014334b5f0b",
+      "source_step": "baseline source commit 2efce3b4, 10e-consumer-rule-readers",
       "status": "held",
-      "tuples": 76
+      "tuples": 98
     },
     {
-      "focused_test": "tests/rules/test_ar07.py",
-      "occurrences": 85,
+      "focused_test": "tests/rules/test_rdd_consumer_rule_readers.py",
+      "occurrences": 131,
       "path": "src/los/rules/ar07_reg_b_appraisal_and_monitoring.py",
-      "reason": "Baseline reader changes await independent source and behavior review.",
-      "sha256": "0e9154bc45e097ce32aaf3021c54a869c4cc06330bed461fbf3e0efdf3aae70c",
-      "source_step": "baseline source commit 4a03565a",
+      "reason": "Baseline reader changes await independent source and behavior review. 10e changed dated policy readers; independent review remains pending.",
+      "sha256": "8945c7a6721443a373e4da9b012cad0e49c5fc879828f3abbae9a29b2237442c",
+      "source_step": "baseline source commit 4a03565a, 10e-consumer-rule-readers",
       "status": "held",
-      "tuples": 67
+      "tuples": 99
     },
     {
-      "focused_test": "tests/rules/test_ar08.py",
-      "occurrences": 19,
+      "focused_test": "tests/rules/test_rdd_consumer_rule_readers.py",
+      "occurrences": 76,
       "path": "src/los/rules/ar08_hmda.py",
-      "reason": "Baseline reader changes await independent source and behavior review.",
-      "sha256": "a5b78c7a81d812cfd6c639dc5f67092dec3e1d3a26b41a31a8ace7df2c0020f6",
-      "source_step": "baseline source commit 0978ea0a",
+      "reason": "Baseline reader changes await independent source and behavior review. 10e changed dated policy readers; independent review remains pending.",
+      "sha256": "e4da306c42b5321d95083473ab819c1791d35c1f9e91061c9760feb5be0998f5",
+      "source_step": "baseline source commit 0978ea0a, 10e-consumer-rule-readers",
       "status": "held",
-      "tuples": 16
+      "tuples": 55
     },
     {
       "focused_test": "tests/rules/test_ar10.py",
@@ -172,14 +172,14 @@
       "tuples": 159
     },
     {
-      "focused_test": "tests/rules/test_ar18.py",
-      "occurrences": 69,
+      "focused_test": "tests/rules/test_rdd_consumer_rule_readers.py",
+      "occurrences": 72,
       "path": "src/los/rules/ar18_risk_based_pricing.py",
-      "reason": "Baseline reader changes await independent source and behavior review.",
-      "sha256": "94da9b88b3af9c708038d35b11879392bbd4cd93e2b96d8c2d0b1e55dc4e57f9",
-      "source_step": "baseline source commit 2efce3b4",
+      "reason": "Baseline reader changes await independent source and behavior review. 10e changed dated policy readers; independent review remains pending.",
+      "sha256": "ac9e82165b40c612b699682b901ecd6bbef47e82e64f9d43cab1b2e0758e20f9",
+      "source_step": "baseline source commit 2efce3b4, 10e-consumer-rule-readers",
       "status": "held",
-      "tuples": 56
+      "tuples": 58
     },
     {
       "focused_test": "tests/rules/test_ar19.py",
@@ -202,24 +202,24 @@
       "tuples": 43
     },
     {
-      "focused_test": "tests/rules/test_mla_order_period.py",
-      "occurrences": 132,
+      "focused_test": "tests/rules/test_rdd_consumer_rule_readers.py",
+      "occurrences": 139,
       "path": "src/los/rules/ar21_mla_coverage.py",
-      "reason": "Baseline reader changes await independent source and behavior review.",
-      "sha256": "6854cbf66b4a4e367f7b8d62e4e87f74d0df7bee1124ed7e65b669c106fcb8ec",
-      "source_step": "baseline source commit ce96e2c0",
+      "reason": "Baseline reader changes await independent source and behavior review. 10e changed dated policy readers; independent review remains pending.",
+      "sha256": "9180d0be0249743af6d2760a6870f9d57968009475f9ef0c0b640eb1ee1f3fca",
+      "source_step": "baseline source commit ce96e2c0, 10e-consumer-rule-readers",
       "status": "held",
-      "tuples": 85
+      "tuples": 90
     },
     {
-      "focused_test": "tests/rules/test_ar22.py",
-      "occurrences": 176,
+      "focused_test": "tests/rules/test_rdd_consumer_rule_readers.py",
+      "occurrences": 216,
       "path": "src/los/rules/ar22_ability_to_repay.py",
-      "reason": "Baseline reader changes await independent source and behavior review.",
-      "sha256": "da390573f89858511819453c153e8c355e1c1938033b411a0e178b7b408f7b20",
-      "source_step": "baseline source commit 7fad839f",
+      "reason": "Baseline reader changes await independent source and behavior review. 10e changed dated policy readers; independent review remains pending.",
+      "sha256": "972e12e32be9e2ad65a431479e749a57804379d89c2cc42c8a1f76f94bb73070",
+      "source_step": "baseline source commit 7fad839f, 10e-consumer-rule-readers",
       "status": "held",
-      "tuples": 103
+      "tuples": 132
     }
   ],
   "version": 1

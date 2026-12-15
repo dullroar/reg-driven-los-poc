@@ -61,7 +61,12 @@ def risk_based_pricing(ctx: RuleContext, credit_request_id: str) -> Result:
         if result.outcome == SCORE_DISCLOSURE_EXCEPTION
         else "lender.d18.other_notice_route"
     )
-    keys = (route_key, "lender.d18.each_consumer_delivery", "lender.d18.report_score_use_separate")
+    keys = (
+        route_key,
+        "lender.d18.each_consumer_delivery",
+        "lender.d18.report_score_use_separate",
+        "lender.d18.no_assumed_proxy",
+    )
     rows = [ctx.setting(key, unit="none", selector="event_date", value_type="text") for key in keys]
     legal = ctx.setting("fcra.risk_pricing.notice_timing", unit="none", selector="event_date", value_type="object")
     missing = list(result.missing_facts)
@@ -71,6 +76,7 @@ def risk_based_pricing(ctx: RuleContext, credit_request_id: str) -> Result:
         "lender.d18.other_notice_route": "ordinary risk-based pricing notice for other supported transactions",
         "lender.d18.each_consumer_delivery": "evidence of delivery to each consumer",
         "lender.d18.report_score_use_separate": "record report and score use separately",
+        "lender.d18.no_assumed_proxy": "no assumed cutoff proxy or prescreen",
     }
     for key, row in zip(keys, rows, strict=True):
         if row is None or not bundle or row.bundle_id != bundle or row.value != expected[key]:

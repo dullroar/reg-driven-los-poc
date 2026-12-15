@@ -113,6 +113,49 @@ def _held(ctx: RuleContext, key: str, party_ids: list[str]) -> Result:
 @rule("AR-06", subject="application", depends_on=("AR-01",), outcomes=OUTCOMES)
 @implements("AR-06", "060", "061", "062", "063")
 def reg_b_notice_regime(ctx: RuleContext, application_id: str) -> Result:
+    result = _reg_b_notice_regime(ctx, application_id)
+    if ctx.binding_status() != "matched" or result.outcome not in (REGIME_A, REGIME_B, REGIME_C):
+        return result
+    details = dict(result.details)
+    missing = list(result.missing_facts)
+    policies = {
+        "lender.d03.independent_counteroffer_clock": "track acceptance expiry content and delivery independently",
+        "lender.d03.written_all_business_sizes": "written for all business sizes",
+    }
+    states = []
+    for key, expected in policies.items():
+        adoption = ctx.policy_adoption(key, unit="none", selector="event_date", value_type="text")
+        if adoption.status == "before_adoption" and adoption.bundle_id == ctx.matched_release():
+            states.append("before_adoption")
+        elif (
+            adoption.status == "active"
+            and adoption.bundle_id == ctx.matched_release()
+            and adoption.selected is not None
+            and adoption.selected.value == expected
+        ):
+            states.append("active")
+        else:
+            states.append("review")
+            missing.append(f"setting:{key}:verified_dated_policy")
+    if states != ["before_adoption"] * len(policies):
+        details["d03_policy_status"] = "selected" if states == ["active"] * len(policies) else "review"
+    if result.outcome == REGIME_C:
+        for key, field in (
+            ("ecoa.business_notice.reasons_request_days", "reasons_request_days"),
+            ("policy.native.regime_c_notice_days", "institution_notice_days"),
+        ):
+            row = _selected(ctx, key, unit="day", value_type="integer")
+            if row is None or type(row.value) is not int or row.value < 1:
+                missing.append(f"setting:{key}:verified_dated_row")
+            else:
+                details[field] = row.value
+        details["setting_evidence"] = _provenance(ctx)
+    return Result(
+        result.outcome, details=details, rationale=result.rationale, cites=result.cites, missing_facts=tuple(missing)
+    )
+
+
+def _reg_b_notice_regime(ctx: RuleContext, application_id: str) -> Result:
     credit_request_ids = ctx.children("application", application_id, "credit_request")
     if not credit_request_ids:
         return Result(

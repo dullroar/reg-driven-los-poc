@@ -415,6 +415,35 @@ def _qm(ctx, qm, dti, request_id=None):
         return "unresolved", None, None
 
 
+def _portfolio_policy_hold(ctx, closing):
+    """Check the dated QM policy without treating it as underwriting evidence."""
+    if ctx.binding_status() == "legacy":
+        return ()
+    key = "policy.native.qualified_mortgage_lending"
+    selected = ctx.setting(key, unit="none", selector="effective_date", value_type="boolean", as_of=closing)
+    missing = []
+    if (
+        ctx.binding_status() != "matched"
+        or selected is None
+        or selected.bundle_id != ctx.matched_release()
+        or selected.value is not True
+    ):
+        missing.append(f"setting:{key}:verified_dated_row")
+    key = "lender.d17.documented_portfolio_qm"
+    adoption = ctx.policy_adoption(key, unit="none", selector="event_date", value_type="text", as_of=closing)
+    if not (
+        adoption.bundle_id == ctx.matched_release()
+        and (
+            adoption.status == "before_adoption"
+            or adoption.status == "active"
+            and adoption.selected is not None
+            and adoption.selected.value == "only when documented and supported"
+        )
+    ):
+        missing.append(f"setting:{key}:verified_dated_policy")
+    return tuple(missing)
+
+
 @rule(
     "AR-22",
     subject="credit_request",
@@ -466,6 +495,16 @@ def ability_to_repay(ctx: RuleContext, request_id: str) -> Result:
         dti=calculated,
     )
     status, presumption, qm_dti = _qm(ctx, evidence.get("qm", {}), dti, request_id)
+    policy_hold = ()
+    if status == "qualified":
+        try:
+            closing = date.fromisoformat(evidence["qm"]["consummation_date"])
+            policy_hold = _portfolio_policy_hold(ctx, closing)
+        except (KeyError, TypeError, ValueError):
+            policy_hold = ("portfolio_qm:policy_date",)
+        if policy_hold:
+            status, presumption = "unresolved", None
+            details["portfolio_qm_policy_status"] = "review"
     details.update(qm_status=status, presumption=presumption, qm_dti=qm_dti)
     outcome = (
         INDETERMINATE
@@ -483,4 +522,5 @@ def ability_to_repay(ctx: RuleContext, request_id: str) -> Result:
             else "Evidence supports the listed factors. Record the authorized ATR conclusion separately."
         ),
         cites=CITES,
+        missing_facts=policy_hold,
     )
