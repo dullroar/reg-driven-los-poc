@@ -292,7 +292,11 @@ def _hvcre_assessment(ctx: RuleContext, credit_request_id: str, *, definition=No
 
     if definition:
         selected_weight = ctx.setting(
-            "hvcre.exposure.risk_weight", unit="percent", selector="event_date", value_type="decimal"
+            "hvcre.exposure.risk_weight",
+            unit="percent",
+            selector="event_date",
+            value_type="decimal",
+            as_of=transaction_date,
         )
         if not selected_weight or selected_weight.bundle_id != ctx.matched_release():
             raise MissingFact("setting", "hvcre.exposure.risk_weight", "verified_dated_row")

@@ -2137,3 +2137,64 @@ def test_d03_reduced_decision_requires_active_checked_policy_before_write(drt, m
         )
     assert before == {table: drt.conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0] for table in tables}
     assert state_for_decision("approve_reduced", True, rt=drt) == "approved"
+
+
+def test_hvcre_checked_sources_follow_origination_date(rt):
+    from los.rules.base import evaluate
+    from tests.rules import test_ar19
+
+    day = date(2027, 3, 1)
+    ctx = test_ar19.context(as_of=date(2027, 3, 3), credit_request={"expected_closing_date": day})
+    bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+    ctx._source.binding_status = lambda: "matched"
+    ctx._source.matched_release = lambda: bundle
+    original = suite_data.read_los_setting
+
+    def setting(key, as_of, **kwargs):
+        return original(rt.conn, key, as_of, **kwargs)
+
+    ctx._source.setting = setting
+    result = evaluate("AR-19", ctx, "CR1")
+    assert result.outcome == "hvcre" and Decimal(str(result.details["risk_weight_pct"])) == Decimal("150")
+    weight = next(row for row in ctx.setting_reads if row.key == "hvcre.exposure.risk_weight")
+    assert weight.as_of == day.isoformat() and weight.bundle_id == bundle
+
+
+@pytest.mark.parametrize("variant", ["changed", "missing", "missing_event"])
+def test_hvcre_booking_uses_checked_actual_date_without_partial_writes(rt, monkeypatch, variant):
+    from los.errors import ControlError
+    from los.workflow import closing
+    from tests.workflow import test_closing
+
+    rt = test_closing.crt.__wrapped__(rt)
+    test_closing._determine(rt, "AR-19", test_closing.REQUEST, "hvcre", exclusion="", risk_weight_pct="150")
+    loan_id = test_closing._funded(rt)
+    original = suite_data.read_los_setting
+    selected_days = []
+
+    def setting(conn, key, as_of, **kwargs):
+        row = original(conn, key, as_of, **kwargs)
+        if key == "hvcre.exposure.risk_weight":
+            selected_days.append(as_of)
+            if variant == "missing":
+                return None
+            if variant == "changed":
+                return replace(row, value=Decimal("175"))
+        return row
+
+    monkeypatch.setattr(suite_data, "read_los_setting", setting)
+    if variant == "missing_event":
+        events = closing.events_of
+        monkeypatch.setattr(
+            closing, "events_of", lambda rt, app, kind: [] if kind == "EV-16" else events(rt, app, kind)
+        )
+    if variant == "changed":
+        closing.book(rt, loan_id, test_closing.TERMS, test_closing.CLASSIFICATION, by="u-closer")
+        assert rt.store.get("loan", loan_id, "risk_weight").value == Decimal("175")
+        assert selected_days == [date(2027, 3, 1)]
+    else:
+        with pytest.raises(ControlError, match="HVCRE"):
+            closing.book(rt, loan_id, test_closing.TERMS, test_closing.CLASSIFICATION, by="u-closer")
+        assert rt.conn.execute("SELECT count(*) FROM term_set WHERE stage='booked'").fetchone()[0] == 0
+        assert rt.conn.execute("SELECT count(*) FROM origination_snapshot").fetchone()[0] == 0
+        assert rt.store.get("loan", loan_id, "risk_weight") is None
