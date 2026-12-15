@@ -23,6 +23,30 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
+from los.rdd_continuity import load_continuity_overlay, select_continuity_overlay
+
+_CONTINUITY_REVISION = "af2ac41293de11b5ca9efdbb37f753f1e1826935"
+_CONTINUITY_DIGEST = "b7b517f9425dd128055a6775dd08a1b34d2ab0e38e1293ca0e1f672b58c1d789"
+_SOURCE_ONLY = frozenset(
+    {
+        "atr.qm.annual_amounts",
+        "atr.qm.points_fees_tiers",
+        "atr.qm.rate_spread_tiers",
+        "reference.atr.native_dti_agreement_tolerance_points",
+        "reference.atr.native_residual_agreement_tolerance_dollars",
+        "hvcre.appendix_a.ltv_limits",
+        "respa.temporary_and_vacant.coverage",
+        "mla.consumer_credit.installments",
+        "mla.mapr.maximum",
+        "mla.covered_borrower.safe_harbor_timing",
+        "mla.compliance_dates",
+    }
+)
+_LOCAL_CONTINUITY = {
+    "hpml.apor.synthetic_schedule": ("rate_set_date", "none", "object"),
+    "atr.qm.small_creditor.asset_threshold.grace": ("consummation_date", "none", "object"),
+}
+
 _HEX = re.compile(r"[0-9a-f]{64}\Z")
 _REVISION = re.compile(r"[0-9a-f]{40}\Z")
 SUPPORTED_SCHEMA_SHA256 = frozenset({"0c5342e328c2a158204009d4195f5e8f40523dd28e68f02e90e0b619b068e9a8"})
@@ -619,6 +643,11 @@ class SelectedSetting:
     source: str
     start: str
     end: str
+    authority_class: str | None = None
+    source_url: str | None = None
+    verified_snapshot_date: str | None = None
+    extrapolation_method: str | None = None
+    counsel_review_required_before_production: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -730,17 +759,65 @@ def _read_los_setting(
             return None
         projected = [s for s in projection["settings"] if s.get("key") == key]
         approved = [s for s in config["settings"] if s.get("key") == key]
-        if len(projected) != 1 or len(approved) != 1:
+        local = key in _LOCAL_CONTINUITY
+        source_only = key in _SOURCE_ONLY
+        if len(projected) > 1 or len(approved) > 1:
             return None
-        item, authority = projected[0], approved[0]
-        if (
-            "los" not in authority["consumers"]
+        if local:
+            if projected or approved or (selector, unit, value_type) != _LOCAL_CONTINUITY[key]:
+                return None
+            item = authority = None
+        elif len(approved) == 1 and (len(projected) == 1 or source_only):
+            authority = approved[0]
+            item = projected[0] if projected else authority
+        else:
+            return None
+        if not local and (
+            ("los" not in authority["consumers"] and not (source_only and not projected))
             or item["selector"] != selector
             or item["unit"] != unit
             or item["type"] != value_type
             or any(item[k] != authority[k] for k in ("key", "selector", "unit", "type", "scope", "kind", "rows"))
         ):
             return None
+
+        def continuity() -> SelectedSetting | None:
+            if policy_schedule or lock["foundation_revision"] != _CONTINUITY_REVISION:
+                return None
+            path = root / "docs/rdd-continuity-decisions.json"
+            _regular(path)
+            if _sha(path.read_bytes()) != _CONTINUITY_DIGEST:
+                return None
+            row = select_continuity_overlay(load_continuity_overlay(root), key, as_of)
+            if row is None:
+                return None
+            current = conn.execute(
+                "SELECT r.bundle_id, r.lock_json FROM rdd_binding b JOIN rdd_release r ON r.bundle_id=b.bundle_id "
+                "WHERE b.singleton=1"
+            ).fetchone()
+            if current is None or tuple(current) != tuple(bound):
+                return None
+            return SelectedSetting(
+                key,
+                row["row_id"],
+                bound[0],
+                as_of.isoformat(),
+                selector,
+                unit,
+                value_type,
+                _setting_value(row["value"], value_type),
+                row["citation"],
+                row["effective_start"],
+                row["effective_end"],
+                row["authority_class"],
+                row["source_url"],
+                row["verified_snapshot_date"],
+                row["extrapolation_method"],
+                row["counsel_review_required_before_production"],
+            )
+
+        if local:
+            return continuity()
         first = None
         if policy_schedule:
             match = re.fullmatch(r"lender\.(d[0-9]{2})\.[a-z0-9_]+", key)
@@ -804,7 +881,12 @@ def _read_los_setting(
                 )
         value = select_setting([item], key, as_of, unit=unit)
         if value is None:
-            return None
+            # Invalid window markers are not evidence of a missing applicable row.
+            if any(
+                r.get("start") in (None, "", "unknown") or r.get("end") in (None, "", "unknown") for r in item["rows"]
+            ):
+                return None
+            return continuity()
         rows = [
             r
             for r in item["rows"]
