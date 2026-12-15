@@ -859,10 +859,21 @@ def test_d01_worklist_records_target_and_scoped_dispatch_without_changing_legal_
 def test_hmda_demo_identity_requires_explicit_draft_profile(rt):
     from los.reports.hmda_transmittal import profile
 
-    assert "lei" not in profile(rt, "2027")
+    normal = profile(rt, "2027")
+    assert "lei" not in normal
     draft = profile(rt, "2027", include_demo_identity=True)
     assert draft["lei"] == "DEMO00FARMCREDIT0000"
     assert all(value and value != "Unknown" for value in draft.values())
+    unavailable = {
+        "contact_name",
+        "contact_phone",
+        "contact_email",
+        "contact_street",
+        "contact_city",
+        "contact_state",
+        "contact_zip",
+    }
+    assert unavailable.isdisjoint(normal) and unavailable.isdisjoint(draft)
 
 
 def test_d01_same_day_dispatch_and_missing_legal_parameter_hold(rt, monkeypatch):
