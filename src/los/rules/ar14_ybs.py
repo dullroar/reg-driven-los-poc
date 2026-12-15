@@ -252,24 +252,12 @@ def _d07_review(ctx: RuleContext, obligors: list[str], request_id: str) -> dict:
             before += 1
             continue
         row = ctx.setting(key, unit=unit, selector="origination_date", value_type=value_type)
-        if (
-            adoption.status != "active"
-            or adoption.bundle_id != bundle
-            or row is None
-            or not bundle
-            or row.bundle_id != bundle
-            or (expected is not None and row.value != expected)
-        ):
+        if row is None or not bundle or row.bundle_id != bundle or (expected is not None and row.value != expected):
             missing.append(f"setting:{key}:verified_dated_row")
         else:
             values[name] = row.value
     if before == len(_D07_POLICIES):
         return {"status": "before_adoption", "missing_facts": []}
-    missing.extend(
-        f"party:{party}:complete_owner_inventory_and_complex_structure_review"
-        for party in obligors
-        if ctx.fact("party", party, "party_kind") != "individual"
-    )
     inventory = ctx.verified_ybs_owner_inventory(request_id) if len(values) == len(_D07_POLICIES) else None
     candidate = None
     if inventory is not None:
@@ -281,10 +269,17 @@ def _d07_review(ctx: RuleContext, obligors: list[str], request_id: str) -> dict:
             and all(flags.get(key) is False for key in ("ambiguous_control", "overlap", "mixed_structure"))
         ):
             candidate = _d07_numeric_candidate(owners, values)
+    if candidate is None:
+        missing.extend(
+            f"party:{party}:complete_owner_inventory_and_complex_structure_review"
+            for party in obligors
+            if ctx.fact("party", party, "party_kind") != "individual"
+        )
     return {
         "status": "review_required",
         "missing_facts": missing,
         "candidate": candidate,
+        "inventory_status": "verified" if candidate is not None else "review_required",
         "selected_thresholds": {
             key: str(values[key])
             for key in ("natural_person_limit", "control_votes", "material_owner")
@@ -308,8 +303,8 @@ def _d07_numeric_candidate(owners: dict, values: dict) -> dict | None:
             return None
         qualifying = [item for item in owners.values() if item[3] and item[2] * 100 >= material]
         return {
-            "within_person_limit": len(owners) <= limit,
-            "producer_control": sum((item[1] * 100 for item in qualifying), Decimal(0)) > votes,
+            "closely_held": sum(sorted((item[1] * 100 for item in owners.values()), reverse=True)[:limit], Decimal(0))
+            > votes,
             "material_active_producer": bool(qualifying),
         }
     except (KeyError, TypeError, ValueError, ArithmeticError):

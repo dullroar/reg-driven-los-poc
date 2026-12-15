@@ -393,10 +393,59 @@ def test_d07_numeric_boundaries_and_active_producer():
         return ("relation", Decimal(votes), Decimal(share), active)
 
     assert not _d07_numeric_candidate({"a": owner("0.51", "0.0999")}, thresholds)["material_active_producer"]
-    assert _d07_numeric_candidate({"a": owner("0.5001", "0.10")}, thresholds)["producer_control"]
-    assert not _d07_numeric_candidate({"a": owner("0.50", "0.10")}, thresholds)["producer_control"]
-    assert not _d07_numeric_candidate({"a": owner("0.51", "0.10", False)}, thresholds)["producer_control"]
-    assert _d07_numeric_candidate({str(i): owner("0.2", "0.2") for i in range(5)}, thresholds)["within_person_limit"]
-    assert not _d07_numeric_candidate({str(i): owner("0.1", "0.1") for i in range(6)}, thresholds)[
-        "within_person_limit"
-    ]
+    assert _d07_numeric_candidate({"a": owner("0.5001", "0.10")}, thresholds)["closely_held"]
+    assert not _d07_numeric_candidate({"a": owner("0.50", "0.10")}, thresholds)["closely_held"]
+    assert not _d07_numeric_candidate({"a": owner("0.51", "0.10", False)}, thresholds)["material_active_producer"]
+    assert _d07_numeric_candidate({str(i): owner("0.2", "0.2") for i in range(5)}, thresholds)["closely_held"]
+    assert not _d07_numeric_candidate({str(i): owner("0.1", "0.1") for i in range(6)}, thresholds)["closely_held"]
+
+
+def test_d07_top_votes_independent_of_active_material_owner():
+    from los.rules.ar14_ybs import _d07_numeric_candidate
+
+    thresholds = {"natural_person_limit": 5, "control_votes": Decimal("50"), "material_owner": Decimal("10")}
+    owners = {str(i): ("r", Decimal("0.12"), Decimal("0.15"), False) for i in range(5)}
+    owners["active"] = ("r", Decimal("0.01"), Decimal("0.10"), True)
+    result = _d07_numeric_candidate(owners, thresholds)
+    assert result["closely_held"] and result["material_active_producer"]
+
+
+from tests.review.test_ybs_owner_inventory import entity_rt  # noqa: E402, F401
+
+
+def test_d07_verified_booked_inventory_rejects_changed_source(entity_rt):
+    from datetime import timedelta
+    from los.rules.ar14_ybs import _d07_review
+    from los.rules.base import RuleContext
+    from los.rules.sources import DatabaseSource
+    from los.services.facts import create_row, record_facts
+    from los.workflow.events import record_event
+    from tests.review.test_ybs_owner_inventory import APP, DAY, RELATION, REQUEST, SUBJECT, _observation, _save
+
+    from tests.reports.test_reports import hrt
+
+    rt = entity_rt
+    hrt.__wrapped__(rt)
+    doc, statement = _observation(rt)
+    _save(rt, doc, statement)
+    booked = DAY + timedelta(hours=1)
+    rt.clock.set(booked)
+    loan = create_row(rt, "loan", by="u-officer", parents={"credit_request_id": REQUEST})
+    rt.store.set("loan", loan, "consummated_at", booked, collected_by="u-officer", source="staff_observed")
+    record_event(rt, APP, "EV-16", occurred_at=booked, by="u-officer")
+    ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), DAY.date())
+    result = _d07_review(ctx, [SUBJECT], REQUEST)
+    assert result["inventory_status"] == "verified", result
+    assert result["candidate"]["closely_held"]
+    assert result["candidate"]["material_active_producer"]
+    rt.clock.set(booked + timedelta(minutes=1))
+    record_facts(
+        rt,
+        "party_relationship",
+        RELATION,
+        {"ownership_pct": "0.99"},
+        by="u-officer",
+        source="document",
+        change_reason="Synthetic owner change",
+    )
+    assert _d07_review(ctx, [SUBJECT], REQUEST)["candidate"] is None
