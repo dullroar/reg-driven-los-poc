@@ -112,24 +112,24 @@
       "tuples": 61
     },
     {
-      "focused_test": "tests/rules/test_ar11.py",
-      "occurrences": 104,
+      "focused_test": "tests/rules/test_rdd_farm_rule_readers.py",
+      "occurrences": 153,
       "path": "src/los/rules/ar11_scope_of_financing.py",
-      "reason": "Baseline reader changes await independent source and behavior review.",
-      "sha256": "56bae325d9061b0eb1fcc164c590862c2405465d499b1854e3ddbc4db407566f",
-      "source_step": "baseline source commit faf684c8",
+      "reason": "Dated farm readers and protective review holds require independent mapping review.",
+      "sha256": "ce50c86585f868a5575bb9c206d4bd7fecdf5ca47912e1deed0353f8189de924",
+      "source_step": "10c-farm-rule-readers",
       "status": "held",
-      "tuples": 71
+      "tuples": 102
     },
     {
-      "focused_test": "tests/rules/test_ar12.py",
-      "occurrences": 131,
+      "focused_test": "tests/rules/test_rdd_farm_rule_readers.py",
+      "occurrences": 188,
       "path": "src/los/rules/ar12_territory.py",
-      "reason": "Baseline reader changes await independent source and behavior review.",
-      "sha256": "0c0814bb0dbf0154d23b39fdea2a25d7f2b05a158c6905f39c461ccdb56b6751",
-      "source_step": "baseline source commit 94848d48",
+      "reason": "Dated farm readers and protective review holds require independent mapping review.",
+      "sha256": "17d10cd42c9e67d96492851f552cb3666348e33da8a9dd7b102369d248cffd53",
+      "source_step": "10c-farm-rule-readers",
       "status": "held",
-      "tuples": 86
+      "tuples": 117
     },
     {
       "focused_test": "tests/rules/test_ar13.py",
@@ -142,24 +142,24 @@
       "tuples": 62
     },
     {
-      "focused_test": "tests/rules/test_ar14.py",
-      "occurrences": 130,
+      "focused_test": "tests/rules/test_rdd_farm_rule_readers.py",
+      "occurrences": 291,
       "path": "src/los/rules/ar14_ybs.py",
-      "reason": "Baseline reader changes await independent source and behavior review.",
-      "sha256": "a5523b8fbbf36dab05900ad8f1e3f5e6680805958e068198781e3ed0536e5e6f",
-      "source_step": "baseline source commit 9116d9a6",
+      "reason": "Dated farm readers and protective review holds require independent mapping review.",
+      "sha256": "0beba29702a2f348c6f755f966cc018de98ebe5fda0c08c0ef1f0040554b5b83",
+      "source_step": "10c-farm-rule-readers",
       "status": "held",
-      "tuples": 94
+      "tuples": 177
     },
     {
-      "focused_test": "tests/rules/test_ar15.py",
-      "occurrences": 124,
+      "focused_test": "tests/rules/test_rdd_farm_rule_readers.py",
+      "occurrences": 192,
       "path": "src/los/rules/ar15_lending_limit.py",
-      "reason": "Baseline reader changes await independent source and behavior review.",
-      "sha256": "4af18c1b37c565c00d05d81453a08d570dd691c2b00546d05da3675120af61aa",
-      "source_step": "baseline source commit 01921d65",
+      "reason": "Dated farm readers and protective review holds require independent mapping review.",
+      "sha256": "59007a20d7f9b57b80b4977bdf8789c9987ba0663f52b365c651cadb82c56fa7",
+      "source_step": "10c-farm-rule-readers",
       "status": "held",
-      "tuples": 85
+      "tuples": 125
     },
     {
       "focused_test": "tests/rules/test_ar16.py",
