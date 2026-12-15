@@ -9,6 +9,7 @@ touches:
   - src/los/db/loader.py
   - src/los/calc/mapr_draft.py
   - src/los/calc/mapr_wrapper_private.py
+  - src/los/calc/tolerance_revision.py
   - src/los/deadlines/**
   - src/los/retention.py
   - src/los/monitoring.py
@@ -111,6 +112,7 @@ Apply [07p-continuity-overlay](07p-continuity-overlay.md) and Section 5 of [regu
 - Wire any shared-workflow writers noted by `09b-notice-policy` and `09c-product-policy` (reduced decision/counteroffer clock, queued suppression, monitoring inquiry, fee/MLA callers).
 - Pass the checked MLA ceiling to the exact MAPR calculation from its normal workflow caller. Preserve recorded terms, fee evidence and the exact equality comparison. Apply dated inquiry controls in `monitoring.py` while preserving per-applicant access and refusal checks.
 - In `deadlines/engine.py`, `deadlines/notice_clocks.py` and `workflow/gates/valuation_copy.py`, use the dated Regulation B application-notice and pre-consummation valuation clocks from 09b. The first uses creditor-open days. The second uses specific business days. Keep the independent HPML copy clock. Bind the TRID loan estimate clock to its own checked timing row.
+- Bind the tolerance revision calculation to the separate checked information, receipt, aggregate, and construction rows at the applicable event dates. Preserve the required actual revision, causal charge, and prior disclosure evidence.
 - Complete the shared D11 notice-reader migration for the dated benchmark and documented shorter-interval review. Preserve the actual borrower and servicer evidence checks. Review the separate D05 no-peer sign-off and D15 part-time approval evidence identified in the farm fragment.
 - Use the existing territory review fact history and application document operation to record a scoped D05 zero-peer search and its independent sign-off. Document the evidence fields in the territory fact catalog. Keep separate board, notice, concurrence, and reviewer evidence requirements.
 - Pass the matched release binding and date to the office-closure calendar at runtime construction. Migrate the role catalog at its reference loader. Keep the operation permission registry and actor-specific delegation checks in force.
