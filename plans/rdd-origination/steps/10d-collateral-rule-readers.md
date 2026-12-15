@@ -7,6 +7,7 @@ touches:
   - src/los/rules/ar16_flood.py
   - src/los/rules/flood_escrow.py
   - src/los/review/fzd.py
+  - tests/review/test_fzd_mapping.py
   - tests/rules/test_collateral_policy_rdd.py
   - tests/rules/test_rdd_collateral_rule_readers.py
 lane: none
@@ -49,3 +50,11 @@ this lookup to confirm a date before adoption or to check the active rule.
 Connect these test sources to `read_los_policy_adoption` with the same database
 and release root as their setting lookup. Keep all test inputs and assertions.
 The new reader tests still cover a source with no policy proof.
+
+The existing March projection test assumes the dated maximum is absent so it
+can exercise the marked synthetic fallback. Step 07p now supplies an approved
+continuity row at that date. In the fallback test only, omit this one row from
+the source. Keep all assertions and the December source. Add a separate test
+that proves the ordinary March continuity row is used with its provenance.
+Run `python3 scripts/dev.py test tests/review/test_fzd_mapping.py` as well as
+the unchanged gate.
