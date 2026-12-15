@@ -37,6 +37,8 @@ _SOURCE_ONLY = frozenset(
         "reference.atr.native_residual_agreement_tolerance_dollars",
         "hvcre.appendix_a.ltv_limits",
         "cev.fca.income_capacity_threshold",
+        "fcra.risk_pricing.notice_timing",
+        "vmi.dwelling.maximum_units",
         "respa.temporary_and_vacant.coverage",
         "mla.consumer_credit.installments",
         "mla.mapr.maximum",

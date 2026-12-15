@@ -180,11 +180,17 @@ def test_valuation_notice_dated_source_and_independent_calendar_scope(rt):
 
     bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
     ctx = test_ar07.context()
+    from datetime import UTC, datetime
+
+    ctx._source._facts[("collateral", "C1")]["residential_units"] = 4
+    ctx._source._facts[("application", "APP1")] = {"received_at": datetime(2027, 3, 1, 18, tzinfo=UTC)}
     ctx.as_of = date(2027, 3, 3)
     ctx._source.binding_status = lambda: "matched"
     ctx._source.matched_release = lambda: bundle
+
     def real(key, day, **kwargs):
         return read_los_setting(rt.conn, key, day, root=ROOT, **kwargs)
+
     ctx._source.setting = real
     result = evaluate("AR-07", ctx, "CR1")
     assert result.outcome == "applies" and result.details["valuation_timing_source"] == "selected"
@@ -197,3 +203,105 @@ def test_valuation_notice_dated_source_and_independent_calendar_scope(rt):
     assert "setting:ecoa.valuation_copy_requirements:verified_dated_row" in missing.missing_facts
     ctx._source.setting = lambda key, day, **kwargs: replace(real(key, day, **kwargs), value={})
     assert evaluate("AR-07", ctx, "CR1").details["valuation_timing_source"] == "review"
+
+
+def test_score_route_reads_dated_fcra_timing_without_claiming_delivery(rt):
+    day = date(2027, 3, 3)
+    ctx = test_ar18.context(others=(("co_applicant", {"CRPT2": True}),))
+    ctx.as_of = day
+    bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+    ctx._source.binding_status = lambda: "matched"
+    ctx._source.matched_release = lambda: bundle
+    ctx._source.setting = lambda key, selected_day, **kw: read_los_setting(rt.conn, key, selected_day, root=ROOT, **kw)
+    result = evaluate("AR-18", ctx, "CR1")
+    assert result.details["legal_timing_status"] == "selected"
+    assert result.details["delivery_status"] == "not_established"
+    assert result.details["credit_report_ids"] == ["CRPT1", "CRPT2"]
+    assert any(row["row_id"] == "continuity-fcra-risk-notice-snapshot" for row in result.details["setting_evidence"])
+    read = ctx._source.setting
+    ctx._source.setting = lambda key, selected_day, **kw: (
+        None if key == "fcra.risk_pricing.notice_timing" else read(key, selected_day, **kw)
+    )
+    assert evaluate("AR-18", ctx, "CR1").details["legal_timing_status"] == "review"
+
+
+def test_dated_demo_notice_identity_and_hmda_gaps(rt):
+    from los.notices.render import _param
+    from los.reports.hmda_transmittal import profile
+    from los.services.credit_bureau import _parameter
+    from los.suite_data import read_los_setting
+
+    selected = read_los_setting(
+        rt.conn,
+        "policy.native.ecoa_agency_name_address",
+        rt.clock.now().date(),
+        unit="none",
+        selector="effective_date",
+        value_type="text",
+    )
+    assert selected is not None and _param(rt, "ecoa_agency_name_address") == selected.value
+    bureau = read_los_setting(
+        rt.conn,
+        "policy.native.credit_bureau_name",
+        rt.clock.today(),
+        unit="none",
+        selector="effective_date",
+        value_type="text",
+    )
+    assert bureau is not None and bureau.authority_class == "synthetic_demo_profile"
+    assert _parameter(rt, "credit_bureau_name") == bureau.value
+    report = profile(rt, "2027")
+    assert "lei" not in report and "contact_name" not in report and "tax_id" not in report
+
+
+def test_matched_identity_reader_never_falls_back_when_source_missing(rt, monkeypatch):
+    import los.suite_data
+    from los.errors import ControlError, FactError
+    from los.notices.render import _param
+    from los.reports.hmda_transmittal import profile
+    from los.services.credit_bureau import _parameter
+
+    monkeypatch.setattr(los.suite_data, "read_los_setting", lambda *args, **kwargs: None)
+    with pytest.raises(ControlError):
+        _param(rt, "ecoa_agency_name_address")
+    with pytest.raises(FactError):
+        _parameter(rt, "credit_bureau_name")
+    assert "lei" not in profile(rt, "2027")
+
+
+def test_vmi_unit_limit_is_independent_of_valuation_copy_scope(rt):
+    from dataclasses import replace
+
+    from tests.rules import test_ar07
+
+    day = date(2027, 3, 3)
+    ctx = test_ar07.context()
+    from datetime import UTC, datetime
+
+    ctx._source._facts[("collateral", "C1")]["residential_units"] = 4
+    ctx._source._facts[("application", "APP1")] = {"received_at": datetime(2027, 3, 1, 18, tzinfo=UTC)}
+    ctx.as_of = day
+    bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+    ctx._source.binding_status = lambda: "matched"
+    ctx._source.matched_release = lambda: bundle
+
+    def source(key, when, **kwargs):
+        return read_los_setting(rt.conn, key, when, root=ROOT, **kwargs)
+
+    ctx._source.setting = source
+    result = evaluate("AR-07", ctx, "CR1")
+    assert result.details["appraisal_copies_required"] is True
+    assert result.details["monitoring_information_required"] is True
+    ctx._source.setting = lambda key, when, **kw: (
+        replace(source(key, when, **kw), value=3) if key == "vmi.dwelling.maximum_units" else source(key, when, **kw)
+    )
+    changed = evaluate("AR-07", ctx, "CR1")
+    assert changed.details["appraisal_copies_required"] is True
+    assert changed.details["monitoring_information_required"] is False
+    ctx._source.setting = lambda key, when, **kw: (
+        None if key == "vmi.dwelling.maximum_units" else source(key, when, **kw)
+    )
+    missing = evaluate("AR-07", ctx, "CR1")
+    assert missing.details["appraisal_copies_required"] is True
+    assert missing.details["monitoring_information_required"] is None
+    assert "setting:vmi.dwelling.maximum_units:verified_dated_row" in missing.missing_facts

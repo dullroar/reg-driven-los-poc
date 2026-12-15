@@ -80,6 +80,27 @@ def render(notice_id: str, data: dict[str, Any]) -> Rendered:
 
 
 def _param(rt: Runtime, name: str) -> Any:
+    if name in {"institution_address", "ecoa_agency_name_address"}:
+        from los.rules.sources import DatabaseSource
+        from los.suite_data import read_los_setting
+
+        source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+        if source.binding_status() != "legacy":
+            selected = read_los_setting(
+                rt.conn,
+                "policy.native." + name,
+                rt.clock.now().date(),
+                unit="none",
+                selector="effective_date",
+                value_type="text",
+            )
+            if (
+                selected is None
+                or source.binding_status() != "matched"
+                or selected.bundle_id != source.matched_release()
+            ):
+                raise ControlError(f"The parameter '{name}' has no verified dated value.")
+            return selected.value
     found = rt.params.get(name, rt.clock.now().date())
     if found is None:
         raise ControlError(f"The parameter '{name}' is not set. The notice needs it.")
