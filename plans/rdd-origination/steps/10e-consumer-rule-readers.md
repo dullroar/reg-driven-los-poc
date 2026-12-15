@@ -11,6 +11,7 @@ touches:
   - src/los/rules/mla_order_period.py
   - src/los/rules/ar22_ability_to_repay.py
   - src/los/review/hmda.py
+  - tests/rules/test_notice_policy_rdd.py
   - tests/rules/test_rdd_consumer_rule_readers.py
 lane: none
 gate: python3 scripts/check_rule_reads.py && python3 scripts/dev.py test tests/rules/test_rdd_consumer_rule_readers.py tests/rules/test_notice_policy_rdd.py tests/rules/test_mortgage_policy_rdd.py tests/rules/test_product_policy_rdd.py tests/rules/test_ar06.py tests/rules/test_ar07.py tests/rules/test_ar08.py tests/rules/test_ar18.py tests/rules/test_ar22.py tests/rules/test_mla_order_period.py
@@ -50,3 +51,12 @@ Complete dated checked readers and executed regression/mutation/missing-source t
 Every one of the 23 assigned keys has a checked dated reader in the listed `src/los/` modules and an executed test function in `tests/rules/test_rdd_consumer_rule_readers.py` proving active selection, changed-value effect (or policy enforcement), and missing/out-of-window hold behavior while keeping all existing `test_ar06`, `test_ar07`, `test_ar08`, `test_ar18`, `test_ar22`, `test_mla_order_period`, and `test_*_policy_rdd` tests green.
 
 The exact Bash gate is in the header. Use isolated temporary files and synthetic data. Keep the gate unchanged. Follow the driver for status and evidence.
+
+## Fixture scope amendment
+
+The existing HMDA amount test replaces every selected setting with a dollar
+amount, then removes every setting. This also replaces or removes the separate
+reporter evidence when AR-08 reads it. Apply both fixture changes only to
+`hmda.excluded.small_amount`. Keep the normal dated source for the reporter
+settings and preserve all existing assertions. The new reader tests cover
+invalid and missing reporter evidence separately.
