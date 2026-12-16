@@ -1,6 +1,6 @@
 ---
 id: 10-controls
-status: pending
+status: done
 depends_on: [08-farm-values, 09-consumer-values, 07i-flood-order, 07k-escrow-evidence, 07l-review-wire-v11, 07m-flood-reader-inventory, 07n-ybs-experience-evidence, 10a-retention, 20b-poc-prep, 10b-scorecard-projection, 10c-farm-rule-readers, 10d-collateral-rule-readers, 10e-consumer-rule-readers]
 touches:
   - src/los/calendars.py
@@ -50,9 +50,9 @@ touches:
 lane: none
 gate: python3 scripts/check_rdd_coverage.py --strict && python3 scripts/project_rdd.py --check && python3 scripts/check_parameters.py && python3 scripts/dev.py test tests/test_rdd_controls.py tests/test_calendars.py tests/test_retention.py tests/api/test_operation_roles.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: Terra, verified by Sol
+claimed_at: "2026-12-16T01:10:51Z"
+evidence: Verified 95d4cdb5. Strict coverage passes all 617 identities, with zero held rows and groups. Exact controls gate passed 240 tests. Supplementary replay passed 671 tests.
 ---
 
 # Remove remaining lender defaults and enforce drift checks
@@ -368,3 +368,23 @@ passes cleanly, then merge the ordered reader steps and finish `10-controls`:
        unchanged `10-controls` gate (`check_rdd_coverage.py --strict` exit 0,
        0 held setting rows, 0 held reader groups). Then proceed to `11-snapshot`
        through `25-release-review`.
+
+### Integrated controls evidence · 2026-12-15
+
+The baseline at `29f8286c` completed `scripts/dev.py check` in 371 seconds
+with zero failures. Farm, collateral, and consumer readers passed their
+unchanged gates and Ralph full checks in that order. The operator approved
+both HMDA amount mock adjustments at 10e. The original assertions remain.
+
+Candidate `95d4cdb5` retained all 617 evidence identities. The unchanged
+controls gate passed with no held setting rows or reader groups, 86 projected
+files, two bound historical inputs, and 240 tests. The supplementary protected
+reader, release, flood, committee, and HMDA run passed 671 tests. The release
+and both protected HMDA LAR assertions retain their original bytes.
+
+For non-consummation, the native copy-delivery status stays separate from
+proof of a creditor decision. A linked denial verifies the narrow supported
+path. Other final actions retain a review note in the native projection. The
+actual committee date requires a current retained document. The annual HMDA
+clock validates the dated retention terms and does not record a filing or
+retention act. A qualified flood-policy review records scoped staff evidence.
