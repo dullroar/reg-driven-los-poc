@@ -1,6 +1,6 @@
 ---
 id: 10c-farm-rule-readers
-status: pending
+status: done
 depends_on: [08-farm-values]
 touches:
   - scripts/check_rdd_coverage.py
@@ -19,9 +19,9 @@ touches:
 lane: none
 gate: python3 scripts/check_rule_reads.py && python3 scripts/dev.py test tests/rules/test_rdd_farm_rule_readers.py tests/rules/test_farm_policy_rdd.py tests/rules/test_ar10.py tests/rules/test_ar11.py tests/rules/test_ar12.py tests/rules/test_ar14.py tests/rules/test_ar15.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: Terra, verified by Sol
+claimed_at: "2026-12-16T00:08:25Z"
+evidence: Verified ce78d0a8. Exact gate passed 239 tests. Lint and 4 IC-7/YBS tests passed. Paired BRR timing passed at Compliance 54bd4faa. Ralph full check passed. All prior test IDs retained and 17 added.
 ---
 
 # Bind remaining Farm Credit, eligibility, territory, YBS and lending-limit readers
