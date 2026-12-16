@@ -26,7 +26,7 @@
 
 - The booked witness passed 141 HTTP assertions and exercised five browser roles on synthetic data.
 - Both review roles shared commitments; review left the disposable database unchanged.
-- The auditor reported missing agents. Full domain comparisons, lender decisions and the joined proof remain open.
+- Joined evidence is synthetic; see the [cycle-11 summary](../test-cases/results/cycle-11-summary.md) after verification.
 
 ## Pilot decision
 
