@@ -18,7 +18,10 @@ def annual_filing_weekend(c: Case):
         (2030, "2031-03-03T10:00:00-06:00", "met"),
         (2027, "2028-03-02T10:00:00-06:00", "missed"),
     ):
-        set_clock(c, when)
+        # Record historical submissions after the released role catalog begins.
+        # The submission instant remains the source of the filing timing.
+        recorded = "2027-03-01T09:00:00-06:00" if year in (2024, 2025) else when
+        set_clock(c, recorded)
         body = {
             "submitted_at": when,
             "issuing_agency": "Fictional agency",
@@ -34,6 +37,9 @@ def annual_filing_weekend(c: Case):
             result,
         )
         current = c.ok(c.api.get(path, EXAM), "examiner reads external evidence")
+        submission = current.get("submission", {})
+        c.expect(submission.get("submitted_at") == when, "the recorded submission keeps its historical time", submission)
+        c.expect(submission.get("recorded_at") == recorded, "the attestation keeps its recording time", submission)
         c.expect(
             current.get("submission", {}).get("acknowledgment") == f"TEST-{year}",
             "evidence belongs to the selected year",
