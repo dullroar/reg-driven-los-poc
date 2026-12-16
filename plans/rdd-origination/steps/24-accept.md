@@ -42,6 +42,15 @@ checks passed before that stop. The traceability update belongs to
 [23-readers](23-readers.md). Rerun the entire unchanged gate after that
 step and the joined proof are complete.
 
+The imported controls and snapshot work remain verified. The full
+18-command check passed on partial mapping checkpoint `2b150255` in
+501 seconds. It ran 26 catalog tests and 6,227 remaining tests with
+20 skips and 23 subtests. The comparison retained all 6,196 snapshot
+baseline test IDs and added 77. The five mapping gates passed those
+77 tests together. Their acceptance remains open where the required
+native evidence is missing. The full joined gate still fails as
+recorded in [21-joined-proof](21-joined-proof.md).
+
 Preflight regression on `0c73bde164f2b772a20f416fdacc6956e6eae0a3`
 with Foundation 1.1 passed lint and the catalog gate. The full pytest
 run returned 5,374 passes, 55 failures and one setup error. All 56

@@ -45,6 +45,11 @@ separate bounded decision witnesses. Those witnesses retain their own
 scope and evidence holds. A passing witness does not close an unproved
 decision or a missing applicable-reader case.
 
+The unchanged gate gave the same result on mapping checkpoint `2b150255`
+with Compliance `b6d89505` in a detached clean checkout. The mapping
+changes preserved the observed native results and comparison. The
+all-family check remains open.
+
 Keep this step pending. Resume after the dependencies pass. Add the
 portfolio producer and focused tests to the step scope before changing
 them. Bind each decision to same-pair evidence from its applicable
