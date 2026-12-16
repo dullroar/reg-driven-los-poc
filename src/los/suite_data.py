@@ -927,7 +927,7 @@ def _read_los_setting(
         def continuity() -> SelectedSetting | None:
             if policy_schedule or lock["foundation_revision"] != _CONTINUITY_REVISION:
                 return None
-            overlay_root = root
+            path = root / "docs/rdd-continuity-decisions.json"
             if bound[0] != _CONTINUITY_BUNDLE:
                 expected = _SCOPED_CONTINUITY_CONTRACTS.get(key)
                 if (
@@ -938,11 +938,10 @@ def _read_los_setting(
                     or _sha(_canonical({name: authority[name] for name in _SCOPED_CONTINUITY_FIELDS})) != expected
                 ):
                     return None
-                overlay_root = _TRUSTED_CONTINUITY_ROOT
-            path = overlay_root / "docs/rdd-continuity-decisions.json"
+                path = _TRUSTED_CONTINUITY_ROOT / "docs/rdd-continuity-decisions.json"
             _regular(path)
             row = select_continuity_overlay(
-                _load_continuity_catalog(overlay_root, expected_digest=_CONTINUITY_DIGEST), key, as_of
+                _load_continuity_catalog(path, expected_digest=_CONTINUITY_DIGEST), key, as_of
             )
             if row is None or row["value"] == "Unknown":
                 return None

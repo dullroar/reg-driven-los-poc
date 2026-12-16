@@ -58,7 +58,7 @@ class _Catalog:
 _CACHE: dict[str, _Catalog] = {}
 
 
-def _load_continuity_catalog(root: Path, *, expected_digest: str | None = None) -> _Catalog:
+def _load_continuity_catalog(path: Path, *, expected_digest: str | None = None) -> _Catalog:
     def unique(pairs: list[tuple[str, object]]) -> dict:
         result = {}
         for key, value in pairs:
@@ -67,7 +67,7 @@ def _load_continuity_catalog(root: Path, *, expected_digest: str | None = None) 
             result[key] = value
         return result
 
-    raw = (Path(root) / "docs/rdd-continuity-decisions.json").read_bytes()
+    raw = path.read_bytes()
     digest = hashlib.sha256(raw).hexdigest()
     if expected_digest is not None and digest != expected_digest:
         raise ValueError("continuity digest mismatch")
@@ -121,7 +121,8 @@ def _load_continuity_catalog(root: Path, *, expected_digest: str | None = None) 
 
 def load_continuity_overlay(root: Path, *, expected_digest: str | None = None) -> tuple[dict, ...]:
     """Load the catalog, rejecting malformed or overlapping decisions."""
-    return copy.deepcopy(_load_continuity_catalog(root, expected_digest=expected_digest).rows)
+    path = Path(root) / "docs/rdd-continuity-decisions.json"
+    return copy.deepcopy(_load_continuity_catalog(path, expected_digest=expected_digest).rows)
 
 
 def select_continuity_overlay(rows: tuple[dict, ...] | _Catalog, key: str, as_of: date) -> dict | None:
