@@ -23,7 +23,7 @@ def release(rt, tmp_path):
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / "suite_data" / name, target)
 
-    def attach(ctx, *, cev=False):
+    def attach(ctx, *, cev=False, hvcre=False):
         def setting(key, day, **kwargs):
             if key == "cev.fca.income_capacity_threshold":
                 from los.suite_data import SelectedSetting
@@ -50,7 +50,7 @@ def release(rt, tmp_path):
             return row[0] if row else None
 
         ctx._source.setting = setting
-        if cev:
+        if cev or hvcre:
             ctx._source.policy_adoption = lambda key, when, **kwargs: read_los_policy_adoption(
                 rt.conn, key, when, root=tmp_path, **kwargs
             )
@@ -172,7 +172,7 @@ def test_hvcre_dated_exclusion_and_unsupported_date(release):
         ctx = test_ar19.context(
             as_of=day, credit_request={"expected_closing_date": day, "requested_amount": Decimal(amount)}
         )
-        return evaluate("AR-19", attach(ctx), "CR1")
+        return evaluate("AR-19", attach(ctx, hvcre=True), "CR1")
 
     selected = run("499999.99")
     assert selected.outcome == "not_hvcre" and selected.details["exclusion"] == "small_loan"
@@ -299,6 +299,9 @@ def test_hvcre_2027_guidance_and_definition_from_matched_release(rt):
     ctx._source.binding_status = lambda: "matched"
     ctx._source.matched_release = lambda: bundle
     ctx._source.setting = lambda key, when, **args: read_los_setting(rt.conn, key, when, root=ROOT, **args)
+    ctx._source.policy_adoption = lambda key, when, **args: read_los_policy_adoption(
+        rt.conn, key, when, root=ROOT, **args
+    )
     result = evaluate("AR-19", ctx, "CR1")
     assert result.outcome == "not_hvcre" and result.details["exclusion"] == "small_loan"
     evidence = {row["key"]: row["row_id"] for row in result.details["setting_evidence"]}
@@ -351,6 +354,9 @@ def test_hvcre_property_ltv_uses_dated_category_and_holds_missing_or_changed_sou
             return change(selected) if key == "hvcre.appendix_a.ltv_limits" and change else selected
 
         ctx._source.setting = setting
+        ctx._source.policy_adoption = lambda key, when, **args: read_los_policy_adoption(
+            rt.conn, key, when, root=ROOT, **args
+        )
         return evaluate("AR-19", ctx, "CR1")
 
     result = run()
@@ -415,6 +421,9 @@ def test_hvcre_new_origination_on_implementation_day_uses_guidance(rt):
     ctx._source.binding_status = lambda: "matched"
     ctx._source.matched_release = lambda: bundle
     ctx._source.setting = lambda key, when, **args: read_los_setting(rt.conn, key, when, root=ROOT, **args)
+    ctx._source.policy_adoption = lambda key, when, **args: read_los_policy_adoption(
+        rt.conn, key, when, root=ROOT, **args
+    )
     result = evaluate("AR-19", ctx, "CR1")
     assert result.outcome == "not_hvcre" and result.details["exclusion"] == "small_loan"
     evidence = {row["key"]: row["row_id"] for row in result.details["setting_evidence"]}
@@ -437,6 +446,9 @@ def test_hvcre_undated_candidate_is_separate_from_origination(rt):
         ctx._source.binding_status = lambda: "matched"
         ctx._source.matched_release = lambda: bundle
         ctx._source.setting = lambda key, when, **args: read_los_setting(rt.conn, key, when, root=ROOT, **args)
+        ctx._source.policy_adoption = lambda key, when, **args: read_los_policy_adoption(
+            rt.conn, key, when, root=ROOT, **args
+        )
         return ctx
 
     ctx = context()
@@ -488,6 +500,9 @@ def test_hvcre_prefers_actual_loan_date_and_holds_inconsistent_dates(rt):
     ctx._source.binding_status = lambda: "matched"
     ctx._source.matched_release = lambda: bundle
     ctx._source.setting = lambda key, when, **args: read_los_setting(rt.conn, key, when, root=ROOT, **args)
+    ctx._source.policy_adoption = lambda key, when, **args: read_los_policy_adoption(
+        rt.conn, key, when, root=ROOT, **args
+    )
     ctx._source._children[("credit_request", "CR1", "loan")] = ["L1"]
     ctx._source._facts[("loan", "L1")] = {"consummated_at": datetime(2027, 3, 3, tzinfo=ZoneInfo("America/Chicago"))}
     result = evaluate("AR-19", ctx, "CR1")

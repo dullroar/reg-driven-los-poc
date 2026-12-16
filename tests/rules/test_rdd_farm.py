@@ -45,7 +45,7 @@ def test_hvcre_changed_exclusion_and_source(release):
         ctx = test_ar19.context(
             as_of=day, credit_request={"expected_closing_date": day, "requested_amount": Decimal("499999.99")}
         )
-        result = evaluate("AR-19", attach(ctx), "CR1")
+        result = evaluate("AR-19", attach(ctx, hvcre=True), "CR1")
         return result, ctx
 
     original, _ = run()
