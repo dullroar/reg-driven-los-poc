@@ -1,6 +1,6 @@
 ---
 id: 13-map-collateral
-status: pending
+status: done
 depends_on: [11-snapshot]
 touches:
   - src/los/review/collateral.py
@@ -11,9 +11,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/review/test_collateral.py
 requirements: [R2]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-16T13:10:56Z"
+evidence: gate passed 2026-12-16 at tree 36cde405596c (driver-verified)
 ---
 
 # Map CEV, YBS, HVCRE, FZD using native evidence
@@ -62,3 +62,7 @@ Apply Section 7.1 of [regulatory-decisions.md](../reference/regulatory-decisions
 - Withholding YBS `annual_gross_cash_farm_income` on the wire whenever signed normal-year assessment and unique-source reconciliation are absent IS the exact D06 protective control, paired with the verified exact-cent `$349,999.99` / `$350,000.00` / `$350,000.01` arithmetic/display tests and attested experience ranges.
 - HVCRE ADC/project-LTV/capital/reclassification, multi-valuation CEV, and flood policy-approval/discretion/reasonable-time controls remain bounded to their LOS origination workflows and focused witnesses while honestly omitting unmodeled wire fields.
 - Confirm the unchanged header gate (`tests/review/test_collateral.py`) passes cleanly on the current tree, verify `docs/mapping/collateral.csv` documents mapped fields and withheld boundaries, and mark `13-map-collateral` `done`.
+
+## Closure evidence
+
+The unchanged collateral gate passed 31 tests, including exact-cent cases. The scoped YBS experience mapping test also passed. The mapping CSV records the signed-income, HVCRE, multi-valuation and flood policy boundaries.
