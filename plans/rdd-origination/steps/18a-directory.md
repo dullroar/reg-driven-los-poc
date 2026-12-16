@@ -1,6 +1,6 @@
 ---
 id: 18a-directory
-status: pending
+status: done
 depends_on: [18-operation]
 touches:
   - src/los/operations/regimes.py
@@ -18,9 +18,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/api/test_rdd_domains.py tests/reports/test_rdd_domains.py tests/api/test_regimes.py tests/reports/test_regimes.py tests/api/test_operation_roles.py && python3 scripts/check_api_parity.py --docs
 requirements: [R5]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-16T13:40:24Z"
+evidence: gate passed 2026-12-16 at tree 213e8803fdae (driver-verified)
 ---
 
 # Expose the 18 independent domain results and legacy aliases
@@ -49,3 +49,7 @@ The exact dependency chain remains open.
 ### Resolution directives · 2026-12-16
 
 After `18-operation` is `done`, re-verify the unchanged header gate (18 released domains in order, separate ATR/TRID and ECOA/VMI outcomes, E-SIGN withdrawal, local-only read without calling Compliance, and API parity), then mark `18a-directory` `done`.
+
+## Closure evidence
+
+The unchanged directory gate passed 71 tests and API parity reported zero problems. The local read preserves all 18 released domains in order, separate ATR and TRID and ECOA and VMI states, the E-SIGN withdrawal and the historical aliases. A supplemental probe at candidate 8f936e64 made reviewer transport fail if the local directory attempted to call it and the directory read passed.
