@@ -13564,6 +13564,142 @@
         ]
       }
     },
+    "/api/v1/applications/{application_id}/review/committee/meeting": {
+      "post": {
+        "description": "Record the actual credit review committee meeting.\n\nRoles: Approver, Compliance Specialist.\n\nRecord a dated meeting with a retained source for this review.",
+        "operationId": "reviews.record_committee_meeting",
+        "parameters": [
+          {
+            "description": "The ID of the application.",
+            "in": "path",
+            "name": "application_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "document_id": "example-id",
+                "meeting_date": "2027-03-01"
+              },
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "document_id": {
+                    "description": "The ID of a thing, as text.",
+                    "type": "string"
+                  },
+                  "meeting_date": {
+                    "description": "An ISO date.",
+                    "format": "date",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "meeting_date",
+                  "document_id"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`no_user`: No user, or a user that does not exist."
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`role`: The user lacks the role. `control`: A control refuses (authority, separation of duties). The body has `spec_ids`."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`workflow`: The state diagram does not allow the act. `gate_blocked`: A gate blocks. The body has `blockers`: each with `code`, `text`, `spec_id`."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
+          },
+          "500": {
+            "description": "A program fault. It is not caught, and it has no error body."
+          }
+        },
+        "security": [
+          {
+            "X-LOS-User": []
+          }
+        ],
+        "summary": "Record the actual credit review committee meeting",
+        "tags": [
+          "reviews"
+        ],
+        "x-los-public": false,
+        "x-los-roles": [
+          "approver",
+          "compliance"
+        ]
+      }
+    },
     "/api/v1/applications/{application_id}/review/completion-options": {
       "get": {
         "description": "List the notices, evaluator lists and deadlines for review completion.\n\nRoles: Loan Officer, Customer Service Representative, Compliance Specialist, Examiner.\n\nResult: `notices`, `lists` and `deadlines` offer source IDs and dates for completion acts.\n\nNotices identify the actual recipient, lists identify the sent names, and deadlines identify the exact\napplicant and trigger. 404 for an unknown application.",
@@ -23782,6 +23918,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "`true` includes the fictional score simulator range when available.",
+            "in": "query",
+            "name": "simulator_range",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -23794,6 +23939,16 @@
               }
             },
             "description": "Success. The body is the result."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`bad_request`: The body or the query is not well formed. A body with an unknown field, with no required field or with a number with a fraction is refused. `fields` maps a field to a message."
           },
           "401": {
             "content": {
@@ -23824,6 +23979,16 @@
               }
             },
             "description": "`not_found`: The operation or the thing does not exist."
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_fact`: A fact is not valid, or a value does not decode to its type. `fields` has the messages."
           },
           "500": {
             "description": "A program fault. It is not caught, and it has no error body."
