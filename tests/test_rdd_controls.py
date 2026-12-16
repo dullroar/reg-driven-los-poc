@@ -1954,7 +1954,7 @@ def test_matched_hpml_real_source_seniority_mutations(grt, monkeypatch, lien, sp
 @pytest.mark.parametrize("kind", ["certified", "business"])
 def test_cev_matched_threshold_mutation(rt, kind):
     from los.rules.base import evaluate
-    from los.suite_data import read_los_setting
+    from los.suite_data import read_los_policy_adoption, read_los_setting
     from tests.rules import test_ar13
 
     day = date(2027, 3, 3)
@@ -1975,6 +1975,7 @@ def test_cev_matched_threshold_mutation(rt, kind):
         ctx._source.binding_status = lambda: "matched"
         ctx._source.matched_release = lambda: bundle
         ctx._source.setting = lambda key, when, **kw: read_los_setting(rt.conn, key, when, **kw)
+        ctx._source.policy_adoption = lambda key, when, **kw: read_los_policy_adoption(rt.conn, key, when, **kw)
         return ctx
 
     ctx = context()
