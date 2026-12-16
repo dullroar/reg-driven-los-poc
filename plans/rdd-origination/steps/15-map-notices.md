@@ -1,6 +1,6 @@
 ---
 id: 15-map-notices
-status: pending
+status: done
 depends_on: [11-snapshot]
 touches:
   - src/los/review/notices.py
@@ -11,9 +11,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/review/test_notices.py
 requirements: [R2]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-16T13:11:18Z"
+evidence: gate passed 2026-12-16 at tree 81f2ef300ba2 (driver-verified)
 ---
 
 # Map ECOA, FCRA, ESIGN, VMI using native evidence
@@ -61,3 +61,7 @@ Apply Section 7.1 of [regulatory-decisions.md](../reference/regulatory-decisions
 - Sealed Foundation 1.1 omits ECOA valuation-copy wire fields (standing `12 CFR § 1002.14` authority from `2014-01-18` `ongoing` is resolved in Section 1), carries date-only E-SIGN withdrawal without same-day timestamps, and defers VMI `application_date` to optional wire 1.2. Do NOT block waiting for wire 1.2 or unmodeled wire fields.
 - Verified N-01 decision/recipient scoping, per-consumer FCRA receipts, E-SIGN electronic notice/withdrawal handling, and restricted monitoring/score isolation satisfy R2 on Foundation 1.1.
 - Confirm the unchanged header gate (`tests/review/test_notices.py`) passes cleanly on the current tree, verify `docs/mapping/notices.csv` documents mapped fields and withheld boundaries, and mark `15-map-notices` `done`.
+
+## Closure evidence
+
+The unchanged notices gate passed 9 tests. The supplementary ECOA mapping suite passed 7 tests. The mapping CSV records decision-bound N-01 recipients, per-consumer receipt, withdrawal date scope, and the withheld valuation-copy, same-day withdrawal and VMI 1.2 fields.
