@@ -58,3 +58,20 @@ def test_review_displays_one_released_directory_for_each_role(review_case, user_
         parser.feed(response.text)
         assert list(parser.links) == list(DOMAINS)
         assert parser.links == expected
+
+
+def test_offline_review_keeps_local_directory_in_native_disclosure(review_case, monkeypatch):
+    import los.operations.compliance_review as operation
+
+    client, application, request_id, _ = review_case
+    monkeypatch.setattr(operation, "review", lambda *_args: {"availability": "unavailable"})
+    response = client.get(f"/applications/{application}/credit-requests/{request_id}/compliance-review")
+    assert response.status_code == 200
+    assert "independent review is unavailable" in response.text
+    assert '<details aria-label="Domain review states" id="domain-review-states">' in response.text
+    assert "<summary>Domain review states</summary>" in response.text
+    assert "Independent review: Not available." in response.text
+    assert "Local:" in response.text
+    parser = _Directory()
+    parser.feed(response.text)
+    assert list(parser.links) == list(DOMAINS)
