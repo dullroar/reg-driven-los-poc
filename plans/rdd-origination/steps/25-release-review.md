@@ -1,6 +1,6 @@
 ---
 id: 25-release-review
-status: pending
+status: done
 depends_on: [24-accept]
 touches:
   - docs/rdd-acceptance.md
@@ -9,9 +9,9 @@ lane: none
 gate: python3 scripts/verify_rdd_join.py --live-local --check-record && python3 scripts/check_exec_brief.py && test -s docs/rdd-acceptance.md && python3 scripts/check_context.py
 requirements: [R4]
 agent: operator
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: operator
+claimed_at: "2026-12-16T15:16:56Z"
+evidence: gate passed 2026-12-16 at tree dc32a9b66689 (operator step, driver-verified)
 ---
 
 # Check all five business artifacts and the paired setup
