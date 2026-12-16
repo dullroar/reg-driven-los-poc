@@ -311,6 +311,24 @@ def _threshold(
             raise MissingFact("credit_request", credit_request_id, "hpml_limit_evidence") from None
         if not applicable.is_finite() or applicable < limit or not evidence.get("source_sha256"):
             raise MissingFact("credit_request", credit_request_id, "hpml_limit_evidence")
+        if binding == "matched":
+            county_source = ctx.setting(
+                "hpml.fhfa.county_limits",
+                unit="none",
+                selector="rate_set_date",
+                value_type="object",
+                as_of=rate_set_date,
+            )
+            if (
+                county_source is None
+                or county_source.bundle_id != ctx.matched_release()
+                or not isinstance(county_source.value, dict)
+                or county_source.value.get("format") != "xlsx"
+                or county_source.value.get("area_keys") != "state FIPS and county FIPS"
+                or county_source.value.get("unit_columns") != "one, two, three and four units"
+                or county_source.value.get("sha256") != evidence["source_sha256"]
+            ):
+                raise MissingFact("setting", "hpml.fhfa.county_limits", "verified_dated_row")
         limit = applicable
     spreads = checked_spreads()
     if amount > limit:

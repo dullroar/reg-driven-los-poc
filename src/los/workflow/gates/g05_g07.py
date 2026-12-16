@@ -941,10 +941,21 @@ def _hpml_appraisal_blockers(rt: Runtime, application_id: str, closing: date, cu
     requests = request_ids(rt, application_id)
     for request_id in requests:
         actual = determinations.current(rt.conn, "AR-05", request_id)
+        from los.controls import checked_dated_policy
+
         if (
             actual is not None
             and actual.outcome in {"hpml", "not_hpml"}
-            and not _hpml_principal_matches(rt, request_id, actual, cutoff)
+            and (
+                not checked_dated_policy(
+                    rt,
+                    "lender.d10.consummation_principal",
+                    closing,
+                    selector="consummation_date",
+                    expected="principal at consummation",
+                )
+                or not _hpml_principal_matches(rt, request_id, actual, cutoff)
+            )
         ):
             blockers.append(
                 Blocker(
@@ -955,6 +966,16 @@ def _hpml_appraisal_blockers(rt: Runtime, application_id: str, closing: date, cu
             )
         if actual is None or actual.outcome != "hpml":
             continue
+        if not checked_dated_policy(
+            rt,
+            "lender.d09.historic_replay",
+            closing,
+            selector="event_date",
+            expected="retain valid dated historical scenarios",
+        ):
+            blockers.append(
+                Blocker("G05_HPML_HISTORY_REVIEW", f"Review the HPML history policy for '{request_id}'.", "AR-05")
+            )
         details = actual.details
         if details.get("appraisal_exemption") in {"streamlined_refinance", "mobile_home_boat_trailer"}:
             blockers.append(

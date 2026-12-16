@@ -2295,6 +2295,9 @@ def test_hvcre_checked_sources_follow_origination_date(rt):
         return original(rt.conn, key, as_of, **kwargs)
 
     ctx._source.setting = setting
+    ctx._source.policy_adoption = lambda key, as_of, **kw: suite_data.read_los_policy_adoption(
+        rt.conn, key, as_of, **kw
+    )
     result = evaluate("AR-19", ctx, "CR1")
     assert result.outcome == "hvcre" and Decimal(str(result.details["risk_weight_pct"])) == Decimal("150")
     weight = next(row for row in ctx.setting_reads if row.key == "hvcre.exposure.risk_weight")
@@ -2403,6 +2406,9 @@ def test_hvcre_definition_checked_percentages_change_actual_rule(rt):
             return row
 
         ctx._source.setting = setting
+        ctx._source.policy_adoption = lambda key, as_of, **kw: suite_data.read_los_policy_adoption(
+            rt.conn, key, as_of, **kw
+        )
         return evaluate("AR-19", ctx, "CR1")
 
     residential = {**test_ar19.ONE_TO_FOUR_FAMILY}
@@ -2430,6 +2436,9 @@ def test_hvcre_2025_source_dates_are_informational_and_stay_held(rt, monkeypatch
         ctx._source.matched_release = lambda: bundle
         ctx._source.setting = lambda key, when, **kwargs: (
             None if key == missing else original(rt.conn, key, when, **kwargs)
+        )
+        ctx._source.policy_adoption = lambda key, as_of, **kw: suite_data.read_los_policy_adoption(
+            rt.conn, key, as_of, **kw
         )
         return evaluate("AR-19", ctx, "CR1")
 
@@ -2766,3 +2775,284 @@ def test_d11_notice_review_policy_missing_and_changed_hold(rt, monkeypatch, key)
     assert flood_notice_review._policies(rt, day) is None
     monkeypatch.setattr(flood_notice_review, "read_los_policy_adoption", lambda *args, **kwargs: None)
     assert flood_notice_review._policies(rt, day) is None
+
+
+@pytest.mark.parametrize("key", ["lender.d19.event_time_revision", "lender.d19.no_automatic_reset"])
+def test_d19_revision_policy_on_information_date_holds_bad_source(historical_loan_estimate_app, monkeypatch, key):  # noqa: F811
+    from los.services import tolerance
+
+    rt = historical_loan_estimate_app
+    tolerance_cases.test_tolerance_two_changes_cross_threshold_on_sufficient_information(rt)
+    expected = tolerance.preview(rt, tolerance_cases.APP, tolerance_cases.CR)
+    assert expected is not None
+    adoption = suite_data.read_los_policy_adoption
+    seen = []
+    mode = "active"
+
+    def selected(conn, name, day, **kwargs):
+        seen.append((name, day))
+        # The original fixture predates adoption. Use the real adopted row to
+        # exercise the policy branch while retaining its historical event times.
+        result = adoption(conn, name, date(2027, 3, 3), **kwargs)
+        if name == key and mode == "changed":
+            return replace(result, selected=replace(result.selected, value="unsupported"))
+        if name == key and mode == "missing":
+            return replace(result, status="review", selected=None)
+        return result
+
+    monkeypatch.setattr(suite_data, "read_los_policy_adoption", selected)
+    assert tolerance.preview(rt, tolerance_cases.APP, tolerance_cases.CR) == expected
+    assert any(name == key and day < date(2027, 3, 3) for name, day in seen)
+    mode = "changed"
+    assert tolerance.preview(rt, tolerance_cases.APP, tolerance_cases.CR) is None
+    mode = "missing"
+    assert tolerance.preview(rt, tolerance_cases.APP, tolerance_cases.CR) is None
+
+
+def test_hpml_county_table_controls_live_rule_and_source_digest(rt):
+    from los.rules.base import evaluate
+    from los.rules.sources import DatabaseSource
+    from tests.rules import test_ar05
+
+    day = date(2027, 3, 1)
+    bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+    evidence = {**test_ar05.baseline_evidence(), "bundle_id": bundle}
+    ctx = test_ar05.context(
+        credit_request={"requested_amount": Decimal("900000"), "hpml_limit_evidence": evidence},
+        collateral={"county_fips": "01001", "residential_units": 1},
+        pricing={"rate_spread": Decimal("2.500")},
+    )
+    database = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    ctx._source.binding_status = database.binding_status
+    ctx._source.matched_release = database.matched_release
+    original = database.setting
+    ctx._source.setting = original
+    active = evaluate("AR-05", ctx, "CR1")
+    assert active.outcome == "hpml", active
+    assert any(row.key == "hpml.fhfa.county_limits" and row.as_of == day.isoformat() for row in ctx.setting_reads)
+
+    def changed(key, when, **kwargs):
+        row = original(key, when, **kwargs)
+        if key == "hpml.fhfa.county_limits" and row:
+            return replace(row, value={**row.value, "sha256": "0" * 64})
+        return row
+
+    ctx._source.setting = changed
+    result = evaluate("AR-05", ctx, "CR1")
+    assert result.outcome == "indeterminate"
+    assert "setting:hpml.fhfa.county_limits:verified_dated_row" in result.missing_facts
+    ctx._source.setting = lambda key, when, **kwargs: (
+        None if key == "hpml.fhfa.county_limits" else original(key, when, **kwargs)
+    )
+    assert evaluate("AR-05", ctx, "CR1").outcome == "indeterminate"
+
+
+def test_hpml_resale_dated_threshold_changes_normal_rule(rt):
+    from los.rules.base import evaluate
+    from los.rules.sources import DatabaseSource
+    from tests.rules import test_ar05
+
+    ctx = test_ar05.documented_prior_sale(
+        test_ar05.context(
+            purposes=("purchase_dwelling",),
+            collateral=test_ar05.seller_facts(85, "200000", "230000"),
+        )
+    )
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    ctx._source.binding_status = source.binding_status
+    ctx._source.matched_release = source.matched_release
+    original = source.setting
+    ctx._source.setting = original
+    first = evaluate("AR-05", ctx, "CR1")
+    assert first.outcome == "hpml" and first.details["second_appraisal_required"] is True
+
+    def changed(key, day, **kwargs):
+        row = original(key, day, **kwargs)
+        if row and key == "hpml.resale_appraisal_conditions":
+            rows = [dict(item) for item in row.value]
+            rows[0]["increase_percent"] = "20"
+            return replace(row, value=rows)
+        return row
+
+    ctx._source.setting = changed
+    revised = evaluate("AR-05", ctx, "CR1")
+    assert revised.outcome == "hpml" and revised.details["second_appraisal_required"] is False
+    ctx._source.setting = lambda key, day, **kwargs: (
+        None if key == "hpml.resale_appraisal_conditions" else original(key, day, **kwargs)
+    )
+    missing = evaluate("AR-05", ctx, "CR1")
+    assert missing.outcome == "hpml" and missing.details["second_appraisal_status"] == "pending"
+    assert "parameter:hpml.resale_appraisal_conditions:dated_row" in missing.missing_facts
+
+
+@pytest.mark.parametrize("suffix", ["date_scope_review", "property_ltv_evidence"])
+def test_d25_checked_policy_controls_real_hvcre_assessment(rt, suffix):
+    from los.rules.base import evaluate
+    from tests.rules import test_ar19
+
+    day = date(2027, 3, 3)
+    bundle = rt.conn.execute("SELECT bundle_id FROM rdd_binding WHERE singleton=1").fetchone()[0]
+    evidence = {**test_ar19.CREDIT_REQUEST["hvcre_capital_evidence"], "as_of_date": day.isoformat()}
+    ctx = test_ar19.context(
+        as_of=day,
+        credit_request={
+            "expected_closing_date": day,
+            "borrower_contributed_capital": Decimal("1000000"),
+            "hvcre_capital_evidence": evidence,
+        },
+    )
+    ctx._source.binding_status = lambda: "matched"
+    ctx._source.matched_release = lambda: bundle
+    ctx._source.setting = lambda key, when, **kw: suite_data.read_los_setting(rt.conn, key, when, **kw)
+    original = suite_data.read_los_policy_adoption
+    mode = "active"
+
+    def policy(key, when, **kw):
+        result = original(rt.conn, key, when, **kw)
+        if key == "lender.d25." + suffix and mode == "changed":
+            return replace(result, selected=replace(result.selected, value="unsupported"))
+        if key == "lender.d25." + suffix and mode == "missing":
+            return replace(result, status="review", selected=None)
+        return result
+
+    ctx._source.policy_adoption = policy
+    active = evaluate("AR-19", ctx, "CR1")
+    assert active.outcome == "not_hvcre" and active.details["exclusion"] == "contributed_capital", active
+    for value in ("changed", "missing"):
+        mode = value
+        result = evaluate("AR-19", ctx, "CR1")
+        assert result.outcome == "indeterminate"
+        assert f"setting:lender.d25.{suffix}:verified_dated_policy" in result.missing_facts
+
+
+@pytest.mark.parametrize("key", ["lender.d10.consummation_principal", "lender.d09.historic_replay"])
+def test_hpml_closing_policies_hold_at_actual_closing_date(grt, monkeypatch, key):  # noqa: F811
+    from types import SimpleNamespace
+
+    from los.workflow.gates import g05_g07 as gate
+    from tests.workflow import test_gates_g05_g07 as fixtures
+
+    day = date(2027, 3, 3)
+    real = gate.determinations.current
+    actual = SimpleNamespace(outcome="hpml", details={"appraisal_required": False, "second_appraisal_required": False})
+    monkeypatch.setattr(
+        gate.determinations, "current", lambda conn, rule, ident: actual if rule == "AR-05" else real(conn, rule, ident)
+    )
+    monkeypatch.setattr(gate, "_hpml_principal_matches", lambda *args: True)
+    adoption = suite_data.read_los_policy_adoption
+    mode = "active"
+
+    def policy(conn, name, when, **kwargs):
+        selected = adoption(conn, name, when, **kwargs)
+        if name == key and mode == "changed":
+            return replace(selected, selected=replace(selected.selected, value="unsupported"))
+        if name == key and mode == "missing":
+            return replace(selected, status="review", selected=None)
+        return selected
+
+    monkeypatch.setattr(suite_data, "read_los_policy_adoption", policy)
+    code = "G05_HPML_PRINCIPAL_REVIEW" if key.startswith("lender.d10") else "G05_HPML_HISTORY_REVIEW"
+
+    def codes():
+        return {item.code for item in gate._hpml_appraisal_blockers(grt, fixtures.APP, day, grt.clock.now())}
+
+    assert code not in codes()
+    for value in ("changed", "missing"):
+        mode = value
+        assert code in codes()
+
+
+@pytest.mark.parametrize("key", ["lender.d10.property_area_units", "lender.d10.verified_sources"])
+def test_hpml_county_operation_checks_dated_policy_before_write(grt, monkeypatch, key):  # noqa: F811
+    from los.errors import FactError
+    from los.services import valuation
+    from tests.workflow import test_gates_g05_g07 as fixtures
+
+    grt.clock.set(at(2027, 3, 3))
+    fixtures._fact(grt, "collateral", fixtures.COLLATERAL, "county_fips", "15003")
+    fixtures._fact(grt, "collateral", fixtures.COLLATERAL, "residential_units", 1)
+    pricing = grt.conn.execute(
+        "SELECT id FROM pricing_terms WHERE credit_request_id=?", (fixtures.REQUEST,)
+    ).fetchone()[0]
+    fixtures._fact(grt, "pricing_terms", pricing, "rate_set_date", date(2027, 3, 3))
+    monkeypatch.setattr(valuation, "run_rules", lambda *args, **kwargs: None)
+    adoption = suite_data.read_los_policy_adoption
+    mode = "active"
+
+    def policy(conn, name, day, **kwargs):
+        result = adoption(conn, name, day, **kwargs)
+        if name == key and mode == "changed":
+            return replace(result, selected=replace(result.selected, value="unsupported"))
+        if name == key and mode == "missing":
+            return replace(result, status="review", selected=None)
+        return result
+
+    monkeypatch.setattr(suite_data, "read_los_policy_adoption", policy)
+    fact_id = valuation.record_hpml_limit(grt, fixtures.REQUEST, fixtures.COLLATERAL, by="u-comp")
+    saved = grt.store.get("credit_request", fixtures.REQUEST, "hpml_limit_evidence")
+    assert saved.fact_id == fact_id and saved.value["county_fips"] == "15003"
+    assert saved.value["amount"] == "1283100" and saved.value["units"] == 1
+    for value in ("changed", "missing"):
+        mode = value
+        with pytest.raises(FactError, match="selection policy needs review"):
+            valuation.record_hpml_limit(grt, fixtures.REQUEST, fixtures.COLLATERAL, by="u-comp")
+        assert grt.store.get("credit_request", fixtures.REQUEST, "hpml_limit_evidence").fact_id == fact_id
+
+
+def test_hpml_apor_pricing_policy_requires_supported_selected_row(rt, monkeypatch):
+    from los.errors import FactError
+    from los.services import pricing
+    from tests.services import test_pricing
+
+    rt.clock.set(at(2027, 3, 3))
+    adoption = suite_data.read_los_policy_adoption
+    mode = "active"
+
+    def policy(conn, name, day, **kwargs):
+        result = adoption(conn, name, day, **kwargs)
+        if name == "lender.d10.apor_product_date" and mode == "changed":
+            return replace(result, selected=replace(result.selected, value="unsupported"))
+        if name == "lender.d10.apor_product_date" and mode == "missing":
+            return replace(result, status="review", selected=None)
+        return result
+
+    monkeypatch.setattr(suite_data, "read_los_policy_adoption", policy)
+    _, request = test_pricing.loan(rt, "personal_family_household")
+    terms = {**test_pricing.TERMS, "rate_set_date": date(2027, 3, 3)}
+    terms_id = pricing.price(rt, request, terms, by=test_pricing.USER)
+    facts = rt.store.current("pricing_terms", terms_id)
+    assert facts["apor_term_used"].value == 30
+    assert facts["apor_table_date"].value <= terms["rate_set_date"]
+    for value in ("changed", "missing"):
+        mode = value
+        with pytest.raises(FactError, match="comparable APOR policy"):
+            pricing.price(rt, request, terms, by=test_pricing.USER)
+
+
+def test_d25_consummated_2025_exposure_keeps_historical_review_on_later_evaluation(grt):  # noqa: F811
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from los.rules.base import RuleContext, evaluate
+    from los.rules.sources import DatabaseSource
+    from tests.workflow import test_gates_g05_g07 as fixtures
+
+    instant = datetime(2025, 6, 1, 9, 0, tzinfo=ZoneInfo("America/Denver"))
+    fixtures._fact(grt, "loan", fixtures.LOAN, "consummated_at", instant, source="system_derived")
+    grt.clock.set(at(2027, 3, 3))
+
+    def run():
+        ctx = RuleContext(DatabaseSource(grt.conn, grt.catalog, grt.params), date(2027, 3, 3))
+        return evaluate("AR-19", ctx, fixtures.REQUEST)
+
+    earlier = run()
+    assert earlier.outcome == "indeterminate"
+    assert earlier.details["applicability"] == "review_required"
+    assert earlier.details["origination_date_basis"] == "actual_consummation"
+    assert earlier.details["fca_implementation_date"] == "2026-01-01"
+    fixtures._fact(grt, "credit_request", fixtures.REQUEST, "expected_closing_date", date(2027, 3, 3))
+    later = run()
+    assert later.outcome == "indeterminate"
+    assert later.details["applicability"] == "review_required"
+    assert later.details["origination_date_basis"] == "actual_consummation"
+    assert later.details["setting_evidence"][0]["as_of"] == "2025-06-01"

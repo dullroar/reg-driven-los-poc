@@ -770,6 +770,16 @@ def _derive_apor(
     ):
         return []
     rate_set = terms["rate_set_date"].value
+    from los.controls import checked_dated_policy
+
+    if not checked_dated_policy(
+        rt,
+        "lender.d10.apor_product_date",
+        rate_set,
+        selector="event_date",
+        expected="document comparable product and table date",
+    ):
+        raise FactError("The dated comparable APOR policy needs review.")
     rate_type = "fixed" if terms["rate_type"].value == "fixed" else "adjustable"
     years = _closest_term(rt, rate_type, rate_set, int(request["term_months"].value))
     if years is None:

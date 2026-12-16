@@ -124,3 +124,28 @@ def record_compensating_control(
             (control_id, application_id, pair, reason.strip(), approved_by, rt.clock.now().isoformat()),
         )
     return control_id
+
+
+def checked_dated_policy(rt, key, day, *, selector, expected):
+    """Allow a verified pre-adoption history or the supported active policy."""
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_policy_adoption
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    state = source.binding_status()
+    if state == "legacy":
+        return True
+    if state != "matched":
+        return False
+    selected = read_los_policy_adoption(rt.conn, key, day, unit="none", selector=selector, value_type="text")
+    if selected.bundle_id != source.matched_release():
+        return False
+    if selected.status == "before_adoption":
+        return True
+    row = selected.selected
+    return bool(
+        selected.status == "active"
+        and row is not None
+        and row.bundle_id == selected.bundle_id
+        and row.value == expected
+    )

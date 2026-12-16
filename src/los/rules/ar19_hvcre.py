@@ -77,6 +77,7 @@ def hvcre(ctx: RuleContext, credit_request_id: str) -> Result:
         return _hvcre_assessment(ctx, credit_request_id)
     transaction, date_basis = _transaction_date(ctx, credit_request_id)
     selection_date = transaction if transaction is not None else ctx.as_of
+    _d25_policy(ctx, "date_scope_review", "review exact-day interpretation", selection_date)
     adoption = ctx.setting(
         "lender.d25.guidance_adoption_date",
         unit="none",
@@ -196,6 +197,18 @@ def hvcre(ctx: RuleContext, credit_request_id: str) -> Result:
         cites=result.cites,
         missing_facts=result.missing_facts,
     )
+
+
+def _d25_policy(ctx: RuleContext, suffix: str, expected: str, day: date) -> None:
+    key = "lender.d25." + suffix
+    adoption = ctx.policy_adoption(key, unit="none", selector="origination_date", value_type="text", as_of=day)
+    if adoption.bundle_id != ctx.matched_release():
+        raise MissingFact("setting", key, "verified_dated_policy")
+    if adoption.status == "before_adoption":
+        return
+    row = adoption.selected
+    if adoption.status != "active" or row is None or row.bundle_id != adoption.bundle_id or row.value != expected:
+        raise MissingFact("setting", key, "verified_dated_policy")
 
 
 def _transaction_date(ctx: RuleContext, request: str) -> tuple[date | None, str]:
@@ -706,6 +719,8 @@ def _contributed_capital_exclusion(
         ctx, "contributed_capital_percent", "hvcre_contributed_capital_pct", transaction_date
     ):
         return False
+    if ctx.binding_status() == "matched":
+        _d25_policy(ctx, "property_ltv_evidence", "require dated property-specific LTV table", transaction_date)
     timing = ctx.fact("credit_request", credit_request_id, "contribution_before_first_advance", default=None)
     retention = ctx.fact("credit_request", credit_request_id, "capital_retention_required_by_contract", default=None)
     if timing == "N" or retention == "N":

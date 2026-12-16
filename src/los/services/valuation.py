@@ -134,6 +134,14 @@ def record_hpml_limit(rt: Runtime, request: str, collateral: str, *, by: str) ->
         )
     ):
         raise FactError("Verify the released limit-at-rate-set policy before recording a county limit.")
+    from los.controls import checked_dated_policy
+
+    for key, expected in (
+        ("lender.d10.property_area_units", "verified applicable area and unit count"),
+        ("lender.d10.verified_sources", "verified annual source and no arbitrary override"),
+    ):
+        if not checked_dated_policy(rt, key, day, selector="event_date", expected=expected):
+            raise FactError("The dated FHFA source selection policy needs review.")
     amount, digest = _fhfa_limit(day.year, county.value, units.value)
     value = {
         "collateral_id": collateral,

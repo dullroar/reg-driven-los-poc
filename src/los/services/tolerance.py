@@ -80,6 +80,32 @@ def _revision_policy(rt):
     return lambda name, day, legacy: checked_trid_clock(rt, name, day, legacy), aggregate, construction
 
 
+def _revision_decision_policy(rt, day):
+    """Check adopted D19 controls at the time revision information was received."""
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_policy_adoption
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    binding = source.binding_status()
+    if binding == "legacy":
+        return True
+    if binding != "matched":
+        return False
+    for key, expected in (
+        ("lender.d19.event_time_revision", "retain actual event time and original revision terms"),
+        ("lender.d19.no_automatic_reset", "no restart from rounded aggregate alone"),
+    ):
+        adoption = read_los_policy_adoption(rt.conn, key, day, unit="none", selector="event_date", value_type="text")
+        if adoption.bundle_id != source.matched_release():
+            return False
+        if adoption.status == "before_adoption":
+            continue
+        row = adoption.selected
+        if adoption.status != "active" or row is None or row.bundle_id != adoption.bundle_id or row.value != expected:
+            return False
+    return True
+
+
 def preview(rt, app, request, *, at=None, require_final=False):
     """Return a result only where the simple initial-LE history is complete.
 
@@ -287,6 +313,8 @@ def preview(rt, app, request, *, at=None, require_final=False):
                 .astimezone(ZoneInfo(INSTITUTION_ZONE))
                 .date()
             )
+            if not _revision_decision_policy(rt, info_day):
+                return None
             construction = None
             if event.payload.get("reason") == "construction_delay":
                 details = event.payload["reason_details"]
