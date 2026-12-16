@@ -1,6 +1,6 @@
 ---
 id: 23-readers
-status: pending
+status: done
 depends_on: [22-story]
 touches:
   - README.md
@@ -27,9 +27,9 @@ touches:
 lane: none
 gate: python3 scripts/check_docs.py reader && python3 scripts/check_docs.py walkthrough && python3 scripts/check_exec_brief.py && python3 scripts/dev.py test tests/tools/test_check_docs.py tests/tools/test_reader_contract.py && python3 scripts/build_indexes.py --check && python3 scripts/check_context.py
 requirements: [R4]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-16T14:57:15Z"
+evidence: gate passed 2026-12-16 at tree 1a08a2b03bc2 (driver-verified)
 ---
 
 # Separate WHY from setup and refresh agent context
@@ -71,3 +71,7 @@ Apply Section 7.3 of [regulatory-decisions.md](../reference/regulatory-decisions
 - Refresh the 5 stale source excerpts reported by `python3 scripts/check_docs.py walkthrough`: `docs/walkthrough/03-a-deadline-dl01.md` (`src/los/calendars.py` and `src/los/deadlines/engine.py`), `docs/walkthrough/04-a-gate-g05.md` (`src/los/workflow/gates/g05_g07.py`), `docs/walkthrough/05-a-notice-n01.md` (`src/los/notices/render.py`), and `docs/walkthrough/07-a-change-in-the-law.md` (`src/los/rules/ar05_hpml.py`).
 - Make `tests/tools/test_rdd_crosswalk.py` archive-safe by reading `suite_data/inventory/issues.csv` and recognizing both `plans/rdd-origination/steps` and `plans/archive/rdd-origination/steps` (preserving all 63 seed and step-owner checks).
 - Preserve existing protected checks in `tests/tools/test_check_docs.py` and `tests/tools/test_reader_contract.py` (keeping quick-start commands reachable where protected tests require them while keeping full setup in `GETTING_STARTED.md`). Rebuild indexes (`python3 scripts/build_indexes.py`), run the unchanged header gate, and mark `23-readers` `done`.
+
+## Closure evidence
+
+The unchanged reader gate passed. The generated matrix and five excerpts match the current code. All 12 protected reader tests passed. Three additional crosswalk tests passed in each of the active and simulated archived layouts.
