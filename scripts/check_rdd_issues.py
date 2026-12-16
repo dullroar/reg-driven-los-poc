@@ -2,6 +2,7 @@
 # Run me when: checking the frozen issue accounting for the joined proof.
 """Check local issue ledger artifacts against the verified Foundation release."""
 
+import ast
 import csv
 import hashlib
 import io
@@ -90,22 +91,56 @@ def check_document(root):
         raise ValueError("CSV and Foundation issue ledger differ")
     valid = {"policy_implemented", "excluded_boundary_verified", "deferred_legal_boundary",
              "reconciled_authority", "behavior_proved_residual", "trace_reconciled",
-             "wire_scope_limit", "evidence_review_required"}
+             "wire_scope_limit", "evidence_review_required", "policy_bound_residual", "trace_partial_verified"}
+    with (root / "docs/rdd-mapping.csv").open(encoding="utf-8", newline="") as stream:
+        settings = {(r["key"], r["reader"], r["test"]) for r in csv.DictReader(stream)
+                    if r["kind"] == "setting" and r["status"] in {"mapped", "verified_boundary"}}
     for row in rows:
         if set(row) != baseline_fields | live_fields or row["live_disposition"] not in valid:
             raise ValueError(f"invalid live fields or disposition: {row['id']}")
         if not all(row[field].strip() for field in ("live_evidence", "live_residual", "live_next_proof")):
             raise ValueError(f"missing live evidence or residual: {row['id']}")
+        native_path = f"docs/spec/issues/{row['native_identity']}.md"
+        refs = row["live_evidence"].split(" | ")
+        if native_path not in refs:
+            raise ValueError(f"missing native issue evidence: {row['id']}")
+        if row["planned_route"] == "Authority" and row["live_disposition"] not in {
+            "deferred_legal_boundary", "reconciled_authority"
+        }:
+            raise ValueError(f"invalid authority disposition: {row['id']}")
+        if row["live_disposition"] in {"behavior_proved_residual", "excluded_boundary_verified",
+                                       "trace_partial_verified", "trace_reconciled"} and not any(
+            ref.startswith("tests/") and ":" in ref for ref in refs
+        ):
+            raise ValueError(f"missing focused proof: {row['id']}")
+        if row["planned_route"] == "Authority" and not any(
+            ref.startswith("https://") for ref in row["live_evidence"].split(" | ")
+        ):
+            raise ValueError(f"missing authority reference: {row['id']}")
         if row["planned_route"] == "Authority" and row["counsel_review_required_before_production"] != "true":
             raise ValueError(f"missing counsel boundary: {row['id']}")
         if row["counsel_review_required_before_production"] not in {"true", "false"}:
             raise ValueError(f"invalid counsel flag: {row['id']}")
         for ref in row["live_evidence"].split(" | "):
-            if not (root / ref.split(":", 1)[0]).is_file():
+            if ref.startswith("https://"):
+                host = urlparse(ref).hostname or ""
+                if not (host == "gov" or host.endswith(".gov")):
+                    raise ValueError(f"invalid authority reference: {row['id']}")
+                continue
+            path, separator, symbol = ref.partition(":")
+            source = root / path
+            if not source.is_file():
                 raise ValueError(f"missing live evidence reference: {row['id']}")
+            if separator and path.endswith(".py"):
+                names = {node.name for node in ast.walk(ast.parse(source.read_text()))
+                         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
+                if symbol not in names:
+                    raise ValueError(f"missing evidence symbol: {row['id']}")
         key = row["live_setting_key"]
         if key and (key != row["configuration_keys"] or not row["live_setting_evidence"] or not row["live_setting_test"]):
             raise ValueError(f"invalid setting evidence: {row['id']}")
+        if key and (key, row["live_setting_evidence"], row["live_setting_test"]) not in settings:
+            raise ValueError(f"unmapped setting evidence: {row['id']}")
         if row["live_disposition"] == "policy_implemented" and not key:
             raise ValueError(f"policy has no setting evidence: {row['id']}")
     return records, seeds
@@ -131,6 +166,7 @@ def main():
         print(error, file=sys.stderr)
         return 1
     print(f"{len(records)} frozen issue IDs accounted for")
+    print(f"{len(records)} live issue IDs validated")
     return 0
 
 

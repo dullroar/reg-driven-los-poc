@@ -24,6 +24,7 @@ def test_missing_seed_and_unproved_closure_are_rejected(script, tmp_path):
         "suite_data/inventory/policy.csv",
         "docs/rdd-issues.json",
         "docs/rdd-issues.csv",
+        "docs/rdd-mapping.csv",
     ):
         target = tmp_path / name
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -52,6 +53,7 @@ def test_live_ledger_rejects_missing_evidence_and_invalid_disposition(script, tm
         "suite_data/inventory/policy.csv",
         "docs/rdd-issues.json",
         "docs/rdd-issues.csv",
+        "docs/rdd-mapping.csv",
     ):
         target = tmp_path / name
         target.parent.mkdir(parents=True, exist_ok=True)
