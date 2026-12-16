@@ -206,3 +206,9 @@ Apply Section 7.2 of [regulatory-decisions.md](../reference/regulatory-decisions
 - `20-tour` wires the real same-pair D01–D25 witness suite into `scripts/verify_rdd_portfolio.py` and `20a-issues` reconciles all 63 LOS seeds.
 - The five-person booked Chromium tour is already proved by [21c-march-booked](21c-march-booked.md) (`scripts/verify_rdd_march.py`); replay it if needed at the final revision without building a duplicate harness.
 - After `20a-issues` is `done`, supply `RDD_REVIEW_ROOT` (clean paired `compliance_poc` checkout), `RDD_REVIEW_REVISION=d2acf62e278770b4838cbf4b6a55901f3522ad56`, and `RDD_REVIEW_PYTHON` (its pinned Python interpreter), run `python3 scripts/verify_rdd_join.py --live-local --record`, commit `test-cases/results/cycle-11-summary.md` and `test-cases/results/cycle-11-matrix.csv`, verify the unchanged gate `python3 scripts/verify_rdd_join.py --live-local --check-record`, and mark `21-joined-proof` `done`.
+
+## Closure evidence
+
+The unscoped record passed on clean LOS revision `df4f7260d2013d160bc4d78322778108a9b2d94f` and clean Compliance revision `d2acf62e278770b4838cbf4b6a55901f3522ad56`. The shared Foundation lock has SHA-256 `9cb23b7a47e86d4ea260634ff69b21ecdff5207c5ab7271e383309c3b189f020`.
+
+The record contains 18 native domains, a like-for-like comparison, strict Compliance coverage, 386 issue identities and 25 verified witnesses with all residual holds. An earlier preflight reported one D09 child failure without a retained diagnostic. A direct replay passed both escrow scenarios. The integrated record passed the same full acceptance checks.
