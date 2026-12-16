@@ -2709,6 +2709,7 @@ def test_d12_mandatory_acceptance_and_disputed_review_hold(grt):  # noqa: F811
     _row(grt, "structure", "B1", collateral_id=COLLATERAL)
     _determine(grt, "AR-16", LINK, "designated_loan", required_coverage="50000.00", buildings=[_building("B1")])
     _policy(grt, "D12-PRIVATE", "50000.00", {"B1": "50000.00"})
+    _fact(grt, "credit_request", REQUEST, "flood_contents_collateral", {"pledged": False})
     _fact(grt, "insurance_policy", "D12-PRIVATE", "policy_kind", "private")
     names = (
         "policy_kind",
@@ -2744,10 +2745,70 @@ def test_d12_mandatory_acceptance_and_disputed_review_hold(grt):  # noqa: F811
                 "fact_versions": versions,
             },
         )
-        return _flood_coverage_blockers(grt, REQUEST, date(2027, 3, 3), "G-05", building_only=True)
+        return _flood_coverage_blockers(grt, REQUEST, date(2027, 3, 3), "G-05")
 
     assert not assess("mandatory_acceptance_reviewed")
     assert "qualified dispute review" in assess("mutual_aid")[0].text
+
+    # Record the review through the same operation used by an authenticated client.
+    from tests.workflow.test_gates_g05_g07 import APP
+
+    grt.clock.set(at(2027, 3, 3))
+    grt.conn.execute(
+        "INSERT INTO app_user (user_id, display_name, roles) VALUES (?, ?, ?)",
+        ("d12-compliance", "D12 reviewer", json.dumps(["compliance"])),
+    )
+    created = call_operation(
+        grt,
+        "d12-compliance",
+        "documents.record",
+        body={"application_id": APP, "document_type": "other", "source": "Fictional policy review"},
+    )
+    assert created.ok, created.data
+    document_id = created.data["document_id"]
+    updated = call_operation(
+        grt,
+        "d12-compliance",
+        "facts.record",
+        path={"entity": "document", "entity_id": document_id},
+        body={"values": {"effective_date": "2027-03-03", "hash": "a" * 64}, "source": "document"},
+    )
+    assert updated.ok, updated.data
+    payload = {
+        "credit_request_id": REQUEST,
+        "policy_id": "D12-PRIVATE",
+        "document_id": document_id,
+        "qualification": "Specialist experience reviewing private flood coverage",
+        "dispute": "Reviewed the mutual-aid coverage and staff assessment",
+        "decision": "accepted",
+    }
+
+    def review(decision):
+        return call_operation(
+            grt,
+            "d12-compliance",
+            "flood.record_policy_dispute_review",
+            path={"application_id": APP},
+            body={**payload, "decision": decision},
+        )
+
+    def closing_coverage():
+        return _flood_coverage_blockers(grt, REQUEST, date(2027, 3, 3), "G-05")
+
+    recorded = review("accepted")
+    assert recorded.ok, recorded.data
+    assert not closing_coverage()
+    declined = review("not_accepted")
+    assert declined.ok, declined.data
+    assert "qualified dispute review" in closing_coverage()[0].text
+    assert review("accepted").ok
+    assert not closing_coverage()
+
+    _fact(grt, "insurance_policy", "D12-PRIVATE", "building_coverage", Decimal("51000.00"))
+    assert "staff acceptance review" in closing_coverage()[0].text
+    assert "qualified dispute review" in assess("mutual_aid")[0].text
+    assert review("accepted").ok
+    assert not closing_coverage()
 
 
 @pytest.mark.parametrize(
