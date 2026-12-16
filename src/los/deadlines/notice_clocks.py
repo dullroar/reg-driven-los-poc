@@ -136,6 +136,15 @@ def combined_counteroffer_notice(rt: Runtime, application_id: str, trigger: Even
     from los.rules.sources import DatabaseSource
     from los.suite_data import read_los_policy_adoption
 
+    decision_id, ids = trigger.payload.get("decision_id"), trigger.payload.get("communication_ids")
+    if (
+        not isinstance(decision_id, str)
+        or not isinstance(ids, list)
+        or not ids
+        or not all(isinstance(i, str) and i for i in ids)
+        or len(set(ids)) != len(ids)
+    ):
+        return None
     source = DatabaseSource(rt.conn, rt.catalog, rt.params)
     if source.binding_status() != "legacy":
         if source.binding_status() != "matched":
@@ -154,15 +163,6 @@ def combined_counteroffer_notice(rt: Runtime, application_id: str, trigger: Even
             row.selected is None or row.selected.value != "counteroffer reasons and review rights at decision"
         ):
             return None
-    decision_id, ids = trigger.payload.get("decision_id"), trigger.payload.get("communication_ids")
-    if (
-        not isinstance(decision_id, str)
-        or not isinstance(ids, list)
-        or not ids
-        or not all(isinstance(i, str) and i for i in ids)
-        or len(set(ids)) != len(ids)
-    ):
-        return None
     decision = next(
         (e for e in events_of(rt, application_id, "EV-10") if e.payload.get("decision_id") == decision_id), None
     )

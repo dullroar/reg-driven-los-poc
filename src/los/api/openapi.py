@@ -104,6 +104,9 @@ QUERY: dict[str, list[tuple[str, bool, str]]] = {
         ("open", False, "`true` keeps the applications with no final status. `false` keeps all."),
         ("number", False, "A whole application number, with no case. Keep the application with this number."),
     ],
+    "credit_reports.list": [
+        ("simulator_range", False, "`true` includes the fictional score simulator range when available."),
+    ],
     "citations.resolve": [("citation", False, "Citation text to resolve. Defaults to empty text.")],
     "gates.stop_advice": [("code", False, "Gate blocker code. Unknown codes receive general review guidance.")],
     "closing.get": [("consummation_date", False, "The day of consummation (ISO date). The default is today.")],
