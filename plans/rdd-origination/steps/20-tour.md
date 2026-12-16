@@ -22,6 +22,11 @@ touches:
   - scripts/verify_rdd_join.py
   - scripts/verify_rdd_portfolio.py
   - scripts/verify_rdd_decisions.py
+  - scripts/verify_rdd_flood.py
+  - scripts/verify_rdd_flood_contents.py
+  - scripts/verify_rdd_hvcre_dates.py
+  - test-cases/cycle4_clock_register.py
+  - test-cases/cycle5_credit.py
   - tests/tools/test_decision_witness_runner.py
   - scripts/AGENTS.md
 lane: none

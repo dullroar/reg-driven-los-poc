@@ -7,7 +7,7 @@ touches:
   - src/los/web/routes/compliance_file.py
   - src/los/web/templates/applications/show.html
   - src/los/web/templates/compliance_file/show.html
-  - src/los/web/templates/compliance_file/review.html
+  - src/los/web/templates/compliance_file/independent_review.html
   - src/los/web/static/**
   - tests/web/test_rdd_review.py
   - tests/browser/rdd_review_check.py
