@@ -72,6 +72,7 @@ def _record_policy(rt, coverage: Decimal | None = None) -> None:
                 "policy_kind": "nfip",
                 "coverage_type": "flood",
                 "building_coverage": _lesser(rt) if coverage is None else coverage,
+                "building_allocations": {"s06-building-1": str(_lesser(rt) if coverage is None else coverage)},
                 "effective_date": LOAN_DATE,
                 "expiry_date": date(2028, 3, 1),
             },
