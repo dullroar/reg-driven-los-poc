@@ -32,6 +32,16 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
+### Reader gate preflight · 2026-12-15
+
+The exact step gate ran on `df5199e6` and stopped at
+`python3 scripts/check_docs.py reader`. Four lines in the committed
+traceability matrix differ from `python3 scripts/trace.py matrix`.
+The import, projection, strict coverage, parameter and rule-reader
+checks passed before that stop. The traceability update belongs to
+[23-readers](23-readers.md). Rerun the entire unchanged gate after that
+step and the joined proof are complete.
+
 Preflight regression on `0c73bde164f2b772a20f416fdacc6956e6eae0a3`
 with Foundation 1.1 passed lint and the catalog gate. The full pytest
 run returned 5,374 passes, 55 failures and one setup error. All 56
