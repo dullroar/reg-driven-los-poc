@@ -1,6 +1,6 @@
 ---
 id: 21-joined-proof
-status: pending
+status: done
 depends_on: [20a-issues]
 touches:
   - test-cases/results/cycle-11-summary.md
@@ -9,9 +9,9 @@ lane: none
 gate: python3 scripts/verify_rdd_join.py --live-local --check-record
 requirements: [R3]
 agent: operator
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: operator
+claimed_at: "2026-12-16T14:42:49Z"
+evidence: gate passed 2026-12-16 at tree 4235d6d4d3cc (operator step, driver-verified)
 ---
 
 # Witness the paired demonstration at a frozen revision
