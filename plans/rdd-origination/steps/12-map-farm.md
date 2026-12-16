@@ -1,6 +1,6 @@
 ---
 id: 12-map-farm
-status: pending
+status: done
 depends_on: [11-snapshot]
 touches:
   - src/los/review/farm.py
@@ -10,9 +10,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/review/test_farm.py
 requirements: [R2]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-16T13:10:33Z"
+evidence: gate passed 2026-12-16 at tree cae996f95aac (driver-verified)
 ---
 
 # Map ELIG, TERR, LLIM, BRR using native evidence
@@ -62,3 +62,7 @@ Apply Section 7.1 of [regulatory-decisions.md](../reference/regulatory-decisions
 - The LLIM related-loan/borrower enterprise portfolio inventory and BRR secondary-market designation/sale are declared external/out-of-origination boundaries (Section 5.4). Withholding unrecorded `borrower_loans`, `related_borrowers`, `secondary_market`, `subject_to_tila`, `rate_review_notice`, `eligibility_basis`, and enterprise-wide `total_credit_primarily_agricultural` (never inferring or substituting empty lists) IS the required protective mapping behavior on Foundation 1.1.
 - The one-peer and two-peer territory replays (`scripts/verify_rdd_territory_peer.py --two-peers`) plus the verified `docs/mapping/farm.csv` fragment and passing exact gate (`tests/review/test_farm.py`) satisfy R2 for `12-map-farm`.
 - Confirm the unchanged header gate passes cleanly on the current tree, verify `docs/mapping/farm.csv` matches the current mappers, and mark `12-map-farm` `done`.
+
+## Closure evidence
+
+The isolated candidate passed all 6 farm mapping tests. The clean checkpoint and pinned Compliance reviewer passed both territory replays. The two-peer replay held G-05 until both notices were sent and refused an unauthorized sender. The mapping CSV records the omitted enterprise loan inventory, eligibility paths and unrecorded borrower-rights facts.
