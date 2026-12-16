@@ -48,3 +48,8 @@ usable sibling facts. Missing whole domains carry an explicit reason. Before
 transport, the snapshot checks bounded wire evidence and native property names
 and primitive types against the authenticated release. Native semantic
 constraints such as enum, range and conditional rules remain reviewer checks.
+
+The separate full check passed on `df5199e6`. It ran 26 catalog tests and
+6,150 remaining tests, with 20 skips and 23 subtests. The test ID comparison
+retained all 6,177 prior IDs and added 19. The live paired check is recorded
+in [21-joined-proof](21-joined-proof.md).
