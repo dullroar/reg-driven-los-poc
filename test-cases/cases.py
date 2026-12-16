@@ -601,7 +601,10 @@ def hp05(c: Case):
             "/applications/s09-app-1/monitoring",
             {
                 "party_id": "s09-party-1",
-                "values": {"sex": "female", "collection_context": json.dumps({"channel": "in_person", "present": True})},
+                "values": {
+                    "sex": "female",
+                    "collection_context": json.dumps({"channel": "in_person", "present": True}),
+                },
             },
             OFFICER,
         ),
