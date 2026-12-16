@@ -3,6 +3,8 @@
 from datetime import UTC, datetime
 from types import SimpleNamespace
 
+import pytest
+
 from los.review.ecoa import action_case
 
 NOW = datetime.fromisoformat("2027-03-10T12:00:00+00:00")
@@ -41,8 +43,51 @@ def runtime():
     return SimpleNamespace(conn=Connection(), store=SimpleNamespace(get=lambda *key: facts.get(key))), facts
 
 
+@pytest.fixture(autouse=True)
+def scoped_written_notice_fixture(monkeypatch):
+    """Provide explicit decision-linked send proof for this module's fake runtime."""
+    from los.deadlines import fca_notice_evidence
+
+    original = fca_notice_evidence.written_notice_sends
+    original_decision = fca_notice_evidence._decision
+    original_recipients = fca_notice_evidence.decision_notice_recipients
+
+    def written(rt, app, decision_id, *, communication_id=None):
+        if isinstance(rt.conn, Connection):
+            if app != "a" or decision_id != "d" or communication_id not in (None, "n"):
+                return {}
+            sent = datetime.fromisoformat("2027-03-04T12:00:00+00:00")
+            return {"p": SimpleNamespace(event_id=10, occurred_at=sent, recorded_at=sent)}
+        return original(rt, app, decision_id, communication_id=communication_id)
+
+    def decision(rt, app, decision_id):
+        if isinstance(rt.conn, Connection):
+            at = datetime.fromisoformat("2027-03-03T12:00:00+00:00")
+            return SimpleNamespace(occurred_at=at, recorded_at=at)
+        return original_decision(rt, app, decision_id)
+
+    def recipients(rt, app, event):
+        return ["p"] if isinstance(rt.conn, Connection) else original_recipients(rt, app, event)
+
+    monkeypatch.setattr(fca_notice_evidence, "written_notice_sends", written)
+    monkeypatch.setattr(fca_notice_evidence, "_decision", decision)
+    monkeypatch.setattr(fca_notice_evidence, "decision_notice_recipients", recipients)
+
+
 def mapped(rt):
-    return action_case(rt, "a", "r", "ref-request", NOW, b"test-secret")
+    # The aggregate regression imports this module with runpy, without pytest fixtures.
+    from unittest.mock import patch
+
+    sent = datetime.fromisoformat("2027-03-04T12:00:00+00:00")
+    decided = datetime.fromisoformat("2027-03-03T12:00:00+00:00")
+    event = SimpleNamespace(event_id=10, occurred_at=sent, recorded_at=sent)
+    proof = {
+        "_decision": lambda *_args: SimpleNamespace(occurred_at=decided, recorded_at=decided),
+        "decision_notice_recipients": lambda *_args: ["p"],
+        "written_notice_sends": lambda *_args, **_kwargs: {"p": event},
+    }
+    with patch.multiple("los.deadlines.fca_notice_evidence", **proof):
+        return action_case(rt, "a", "r", "ref-request", NOW, b"test-secret")
 
 
 def test_recorded_denial_and_notice_and_fact_lineage():

@@ -174,7 +174,22 @@ def action_case(rt, application, request, request_ref, now, secret):
         if len(notices) == 1:
             notice = notices[0]
             sent, recorded = _instant(notice["sent_at"]), _instant(notice["created_at"])
-            if decided.value <= sent <= recorded <= now:
+            from los.deadlines.fca_notice_evidence import _decision, decision_notice_recipients, written_notice_sends
+
+            decision_event = _decision(rt, application, decision["id"])
+            recipients = decision_notice_recipients(rt, application, decision_event) if decision_event else []
+            sends = written_notice_sends(rt, application, decision["id"])
+            linked = written_notice_sends(rt, application, decision["id"], communication_id=notice["communication_id"])
+            all_recipients = bool(recipients) and set(sends) == set(recipients)
+            event_ids = {event.event_id for event in sends.values()}
+            linked_ids = {event.event_id for event in linked.values()}
+            same_send = len(event_ids) == 1 and event_ids == linked_ids
+            chronology = decision_event is not None and (
+                decision_event.occurred_at == decided.value
+                and decision_event.occurred_at <= decision_event.recorded_at <= sent
+                and all(event.occurred_at == sent and recorded <= event.recorded_at <= now for event in sends.values())
+            )
+            if decided.value <= sent <= recorded <= now and all_recipients and same_send and chronology:
                 section = "notice" if action.value == "deny" else "counteroffer"
                 case[section] = {
                     "sent" if section == "notice" else "notice_sent": True,
