@@ -16,13 +16,7 @@ No published March 2027 APOR was available when the synthetic case was prepared,
 
 ## What was measured
 
-The March booked witness passed 141 HTTP assertions and exercised five browser roles. Both review roles shared commitments, and the review did not change the disposable database. The policy auditor reported missing agents. The separately staged [scoped witness](../test-cases/results/cycle-11-poc-summary.md) verified `HPML-SPREAD=applies` and `YBS-PERSON-BEGINNING-EXPERIENCE=eligible`; it did not prove closing gates. These are different synthetic cases, not a portfolio-wide pass. The full joined domain comparisons and lender-decision evidence remain open.
-
-The separate [joined portfolio](../test-cases/results/cycle-11-portfolio-summary.md)
-uses ordinary booking, denial, notice and counteroffer operations. It reports
-native results for its evidenced domains and the remaining gaps. Its paired
-review distinguishes the Regulation B intake observation from the TRID sixth-item
-receipt. Both can share a calendar date.
+The March booked witness passed 141 HTTP assertions and exercised five browser roles. Both review roles shared commitments, and the review did not change the disposable database. The policy auditor reported missing agents. The separately staged [scoped witness](../test-cases/results/cycle-11-poc-summary.md) verified `HPML-SPREAD=applies` and `YBS-PERSON-BEGINNING-EXPERIENCE=eligible`; it did not prove closing gates. These are different synthetic cases, not a portfolio-wide pass. The [joined synthetic run](../test-cases/results/cycle-11-summary.md) returned results for 18 domains and verified D01–D25 witnesses. Residual holds remain.
 
 ## Directory
 

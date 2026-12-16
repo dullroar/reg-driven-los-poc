@@ -1,6 +1,6 @@
 ---
 id: 22-story
-status: pending
+status: done
 depends_on: [21-joined-proof]
 touches:
   - docs/executive-overview.md
@@ -13,9 +13,9 @@ touches:
 lane: none
 gate: python3 scripts/check_exec_brief.py && python3 scripts/dev.py test tests/tools/test_exec_brief.py
 requirements: [R4]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-16T14:42:55Z"
+evidence: gate passed 2026-12-16 at tree ec43e8d48c73 (driver-verified)
 ---
 
 # Create the executive overview and slide deck
@@ -48,3 +48,7 @@ proof governs any broader release claim.
 ### Resolution directives · 2026-12-16
 
 After `21-joined-proof` lands, update `docs/executive-overview.md` and `docs/executive-briefing.md` (and `docs/executive-briefing.pptx` only if slide numbers/claims change — re-rendering and checking modified slides if edited) to cite the verified `test-cases/results/cycle-11-summary.md` record while preserving explicit synthetic/non-legal-advice limits. Run the unchanged header gate and mark `22-story` `done`.
+
+## Closure evidence
+
+The briefing and overview cite the verified synthetic joined record and retain scope limits. The checker verified all 18 visible domain links, TILA and the separate policy auditor. All four briefing tests passed. PowerPoint rendered every slide. The updated evidence slide was inspected without clipping, and the other 11 slide XML entries and authority link relationships match the prior deck.
