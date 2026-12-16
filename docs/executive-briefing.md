@@ -26,7 +26,7 @@
 
 - The booked witness passed 141 HTTP assertions and exercised five browser roles on synthetic data.
 - Both review roles shared commitments; review left the disposable database unchanged.
-- Joined evidence is synthetic; see the [cycle-11 summary](../test-cases/results/cycle-11-summary.md) after verification.
+- The [joined synthetic run](../test-cases/results/cycle-11-summary.md) returned results for 18 domains and verified D01–D25 witnesses. Residual holds remain.
 
 ## Pilot decision
 
