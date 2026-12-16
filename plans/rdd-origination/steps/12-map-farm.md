@@ -32,4 +32,18 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The gate passed 6 tests at `9f945197`. Lint and 13 supplementary mapper
+and boundary tests passed. The snapshot checks recorded ELIG borrower
+facts, TERR loan and purpose evidence, the dated LLIM base, and BRR
+receipt and amounts. The tests change or remove inputs and verify that
+the snapshot keeps two requests separate.
+
+Full mapping acceptance remains open. The D15 worksheet proves a
+request-level calculation. A complete borrower credit inventory and the
+lender's relied processing path still need evidence. LLIM has aggregate
+exposure and lacks a complete related-loan inventory. The documented
+N-11 witness covers one synthetic peer. A routed two-peer case with
+one planned send remains. The BRR projection lacks TILA classification
+and rate-review recipient, written delivery, and meeting evidence.
+The secondary market remains outside LOS origination. Resume by proving
+the affected native fields and run the exact farm mapping gate again.
