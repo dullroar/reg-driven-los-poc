@@ -44,7 +44,9 @@ touches:
   - tests/test_calendars.py
   - tests/test_retention.py
   - tests/api/operation_roles.d/rdd-d11-timing.csv
+  - tests/api/operation_roles.d/rdd-review.csv
   - tests/api/test_rdd_d11_timing.py
+  - tests/api/test_reviews.py
 lane: none
 gate: python3 scripts/check_rdd_coverage.py --strict && python3 scripts/project_rdd.py --check && python3 scripts/check_parameters.py && python3 scripts/dev.py test tests/test_rdd_controls.py tests/test_calendars.py tests/test_retention.py tests/api/test_operation_roles.py
 requirements: [R1]
@@ -72,6 +74,8 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 Generate both API descriptions after registering the scoped flood review operations.
 Declare the credit report simulator query and render the decision notice controls
 with readable worklist labels.
+Keep the committee schedule projection and record evidence of when the committee
+actually met through the restricted review operation.
 
 ## Resume notes
 
