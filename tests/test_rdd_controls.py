@@ -2349,3 +2349,156 @@ def test_d23_restricted_reader_keeps_roles_and_logs_policy_review(rt, monkeypatc
         with pytest.raises(RestrictedError, match="Only the role"):
             method(database, "APP1", "P1", by="under", user_roles=["underwriter"])
         assert not monitoring.access_log_of(database, "APP1")[-1].allowed
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "active_producer",
+        "complete_owners",
+        "complex_structure_review",
+        "control_votes",
+        "entity_income",
+        "material_owner",
+        "natural_person_limit",
+        "no_credit_denial",
+        "one_owner_method",
+    ],
+)
+def test_d07_each_selected_policy_mutation_controls_candidate(name):
+    from types import SimpleNamespace
+
+    from los.rules.ar14_ybs import _D07_POLICIES, _d07_review
+
+    values = {key: expected for key, (_, _, expected) in _D07_POLICIES.items()}
+    values.update(natural_person_limit=5, control_votes=Decimal("50"), material_owner=Decimal("10"))
+
+    class Context:
+        def matched_release(self):
+            return "bundle"
+
+        def policy_adoption(self, key, **kwargs):
+            return SimpleNamespace(status="active", bundle_id="bundle")
+
+        def setting(self, key, **kwargs):
+            value = values[key.rsplit(".", 1)[-1]]
+            return None if value is None else SimpleNamespace(value=value, bundle_id="bundle")
+
+        def verified_ybs_owner_inventory(self, request):
+            return "entity", [(Decimal("0.26"), Decimal("0.10"), True), (Decimal("0.26"), Decimal("0.09"), True)]
+
+        def fact(self, *args):
+            return "legal_entity"
+
+    def run():
+        return _d07_review(Context(), ["entity"], "request")
+
+    active = run()
+    assert active["candidate"] == {"closely_held": True, "material_active_producer": True}
+    if name in ("natural_person_limit", "control_votes", "material_owner"):
+        changed = {"natural_person_limit": 1, "control_votes": Decimal("53"), "material_owner": Decimal("11")}
+        values[name] = changed[name]
+        result = run()
+        if name in ("natural_person_limit", "control_votes"):
+            assert result["candidate"]["closely_held"] is False
+        else:
+            assert result["candidate"]["material_active_producer"] is False
+    else:
+        values[name] = "unsupported policy"
+        result = run()
+        assert result["candidate"] is None
+        assert f"setting:lender.d07.{name}:verified_dated_row" in result["missing_facts"]
+    values[name] = None
+    assert f"setting:lender.d07.{name}:verified_dated_row" in run()["missing_facts"]
+
+
+@pytest.mark.parametrize(
+    "name", ["exclusion_review", "separate_legal_limit", "signed_finance_reconciliation", "unique_portfolio"]
+)
+def test_d16_each_selected_policy_mutation_holds(name):
+    from types import SimpleNamespace
+
+    from los.rules.ar15_lending_limit import _D16_POLICIES, _d16_review
+
+    values = dict(_D16_POLICIES)
+
+    class Context:
+        as_of = date(2027, 3, 3)
+
+        def matched_release(self):
+            return "bundle"
+
+        def policy_adoption(self, key, **kwargs):
+            value = values[key.rsplit(".", 1)[-1]]
+            row = None if value is None else SimpleNamespace(value=value, bundle_id="bundle")
+            return SimpleNamespace(status="active", bundle_id="bundle", selected=row)
+
+        def setting(self, key, **kwargs):
+            return SimpleNamespace(value="2027-02-28", bundle_id="bundle")
+
+    def run():
+        return _d16_review(Context(), "app")
+
+    target = f"setting:lender.d16.{name}:verified_dated_row"
+    assert target not in run()["missing_facts"]
+    for value in ("unsupported policy", None):
+        values[name] = value
+        assert target in run()["missing_facts"]
+    assert "application:app:signed_finance_reconciliation" in run()["missing_facts"]
+    assert "application:app:unique_portfolio_evidence" in run()["missing_facts"]
+
+
+def test_atr_asset_threshold_changed_and_missing_reach_qm(rt, monkeypatch):
+    from los.rules import ar22_ability_to_repay as atr
+    from los.rules.base import RuleContext
+    from los.rules.sources import DatabaseSource
+
+    day = date(2027, 5, 1)
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    original = source.setting
+    key = "atr.qm.small_creditor.asset_threshold"
+    mode = "active"
+
+    def selected(name, on, **kwargs):
+        row = original(name, on, **kwargs)
+        if name != key:
+            return row
+        if mode == "missing":
+            return None
+        return replace(row, value=Decimal("2000000000")) if mode == "changed" and row else row
+
+    source.setting = selected
+    ctx = RuleContext(source, day)
+    assert source.binding_status() == "matched"
+    reached = []
+
+    def calculation(_):
+        reached.append(True)
+        return {"status": "incomplete"}
+
+    monkeypatch.setattr(atr, "calculate", calculation)
+    qm = {
+        "application_date": "2027-05-01",
+        "consummation_date": "2027-05-01",
+        "term_months": 360,
+        "negative_amortization": False,
+        "interest_only": False,
+        "balloon": False,
+        "substantially_equal": True,
+        "forward_commitment": False,
+        "note_amount": "200000",
+        "total_loan_amount": "200000",
+        "points_and_fees": "5000",
+        "assets_by_year": {"2026": "2800000000"},
+        "transferred_counts_by_year": {"2026": 1},
+        "five_year_max_rate": "0.09",
+    }
+    assert atr._qm(ctx, qm, {"loan": {}})[0] == "unresolved"
+    assert reached == [True], [(row.key, row.value) for row in ctx.setting_reads]
+    reached.clear()
+    mode = "changed"
+    assert atr._qm(ctx, qm, {"loan": {}})[0] == "non_qm"
+    assert not reached
+    mode = "missing"
+    assert atr._qm(ctx, qm, {"loan": {}})[0] == "unresolved"
+    assert not reached
