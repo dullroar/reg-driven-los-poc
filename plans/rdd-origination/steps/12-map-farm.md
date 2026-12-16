@@ -6,6 +6,7 @@ touches:
   - src/los/review/farm.py
   - tests/review/test_farm.py
   - docs/mapping/farm.csv
+  - scripts/verify_rdd_territory_peer.py
 lane: none
 gate: python3 scripts/dev.py test tests/review/test_farm.py
 requirements: [R2]
@@ -38,12 +39,19 @@ facts, TERR loan and purpose evidence, the dated LLIM base, and BRR
 receipt and amounts. The tests change or remove inputs and verify that
 the snapshot keeps two requests separate.
 
+The plan lead added the existing peer witness to the scope. Its default
+one-peer replay and the new two-peer replay passed at `30956838` with
+Compliance `b6d89505` and identical lock bytes. The staged search finds a
+second peer after the first N-11 send. G-05 holds until the normal N-11
+operation sends to the full roster. The booked snapshot carries two
+distinct opaque references. Recheck with the pinned local reviewer and
+`python3 scripts/dev.py run -- python scripts/verify_rdd_territory_peer.py --two-peers`.
+
 Full mapping acceptance remains open. The D15 worksheet proves a
 request-level calculation. A complete borrower credit inventory and the
 lender's relied processing path still need evidence. LLIM has aggregate
-exposure and lacks a complete related-loan inventory. The documented
-N-11 witness covers one synthetic peer. A routed two-peer case with
-one planned send remains. The BRR projection lacks TILA classification
-and rate-review recipient, written delivery, and meeting evidence.
+exposure and lacks a complete related-loan inventory. The BRR projection
+lacks TILA classification and rate-review recipient, written delivery,
+and meeting evidence.
 The secondary market remains outside LOS origination. Resume by proving
 the affected native fields and run the exact farm mapping gate again.
