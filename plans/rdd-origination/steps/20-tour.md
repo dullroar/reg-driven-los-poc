@@ -1,6 +1,6 @@
 ---
 id: 20-tour
-status: pending
+status: done
 depends_on: [19-screen]
 touches:
   - test-cases/cycle11_rdd.py
@@ -32,9 +32,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/review/test_join.py && python3 scripts/verify_rdd_join.py --fixtures && python3 scripts/check_api_parity.py --docs
 requirements: [R3]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-16T14:11:53Z"
+evidence: gate passed 2026-12-16 at tree a1c983f01062 (driver-verified)
 ---
 
 # Prove the cases through normal operations and the real reviewer
@@ -73,3 +73,8 @@ Apply Section 7.2 of [regulatory-decisions.md](../reference/regulatory-decisions
 - Preserve each decision's `witness`, `evidence_scope` (`SCOPES.get(decision, "paired_applicable_readers")`), and verbatim residual `hold` in `render(report)` without hiding scope boundaries. Keep `render(report)` strictly deterministic (omit volatile durations, temp paths, or non-deterministic stdout hashes) so `--live-local --record` and `--live-local --check-record` match byte-for-byte.
 - Include `scripts/verify_rdd_decisions.py` and the witness script files in `input_hash()` so edits to any witness invalidate committed records.
 - Keep `require_full_acceptance(report)`'s four invariants unchanged, add focused unit tests in `tests/review/test_join.py` covering D01–D25 verification and failure/skip rejection, run the unchanged `20-tour` gate, and mark `20-tour` `done`.
+
+## Closure evidence
+
+The unchanged tour gate passed. The unscoped portfolio runs the 25 live witnesses in separate processes, validates their outputs and keeps their evidence scope and residual holds. D11 verifies the nine- and ten-day boundary. D12 verifies the missing-contents hold before recording a separate explicit nonpledge. D25 retains the historical role and underwriting holds, tests both standalone date boundaries and verifies an actual March 2027 booking. The HTTP fixtures record fictional inquiry context and retain the original HMDA submission dates.
+The clean synthetic HTTP preflight passed all 70 cases with 3,499 API calls.
