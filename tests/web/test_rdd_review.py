@@ -68,7 +68,7 @@ def test_offline_review_keeps_local_directory_in_native_disclosure(review_case, 
     response = client.get(f"/applications/{application}/credit-requests/{request_id}/compliance-review")
     assert response.status_code == 200
     assert "independent review is unavailable" in response.text
-    assert '<details aria-label="Domain review states">' in response.text
+    assert '<details aria-label="Domain review states" id="domain-review-states">' in response.text
     assert "<summary>Domain review states</summary>" in response.text
     assert "Independent review: Not available." in response.text
     assert "Local:" in response.text

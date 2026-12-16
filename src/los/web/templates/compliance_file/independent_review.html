@@ -31,7 +31,7 @@
 {% else %}<li>No comparisons are available.</li>{% endfor %}</ul>
 {% endif %}
 {% endif %}
-<details aria-label="Domain review states">
+<details aria-label="Domain review states" id="domain-review-states">
   <summary>Domain review states</summary>
   <ul>
   {% if directory and directory.status == "available" %}
@@ -51,6 +51,15 @@
   {% endif %}
   </ul>
 </details>
+<script>
+  const domainStates = document.getElementById("domain-review-states");
+  let domainStatesWasOpen = false;
+  window.addEventListener("beforeprint", () => {
+    domainStatesWasOpen = domainStates.open;
+    domainStates.open = true;
+  });
+  window.addEventListener("afterprint", () => { domainStates.open = domainStatesWasOpen; });
+</script>
 {% if response and response.auditor %}
 <p>
   {% if directory and directory.auditor %}<a href="{{ directory.auditor.policy_url }}">{{ directory.auditor.name }}</a>
