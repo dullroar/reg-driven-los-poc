@@ -34,6 +34,7 @@ touches:
   - docs/rdd-farm.csv
   - docs/rdd-consumer.csv
   - docs/api.md
+  - docs/openapi.json
   - tests/test_rdd_controls.py
   - tests/test_rdd_reader_deltas.py
   - tests/test_suite_projection.py
@@ -65,6 +66,8 @@ Join fragments and resolve remaining census sites. Cover institution zone and cl
 Strict coverage accounts for all configurable sites, rejecting dead settings and undocumented fixed values. Two approved policy versions produce different behavior in the right window only. Run the protected role and calendar checks. Require at least one changed-value test or documented immutable protection test for each applicable choice. Demonstrate changed behavior without claiming new legal coverage.
 
 The exact Bash gate is in the header. Use isolated temporary files and synthetic data. For a new test module require actual executed assertions. Record any missing verification, remaining risk and next command. Do not claim completion on an empty discovery run. Keep the gate unchanged. Follow the driver for status and evidence.
+
+Generate both API descriptions after registering the scoped flood review operations.
 
 ## Resume notes
 
