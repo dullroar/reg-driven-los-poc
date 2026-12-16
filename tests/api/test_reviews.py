@@ -125,3 +125,50 @@ def test_a_committee_decision_needs_a_review_under_way(api):
     assert refused.status_code == 409
     assert refused.json()["error"]["code"] == "workflow"
     assert api.post("/applications/nothing/review/decision", {"upheld": False}, APPR1).status_code == 404
+
+
+@pytest.mark.operation("reviews.record_committee_meeting")
+def test_actual_committee_meeting_replaces_scheduled_projection(api, db_path):
+    from tests.api.test_rdd_escrow_evidence import clock, document, fact
+    from tests.api.test_reports import sql
+
+    under_review(api, db_path)
+    assert api.post(f"{REVIEW}/committee", {"meeting_date": "2027-05-15"}, COMP).status_code == 200
+
+    def deadline():
+        return sql(
+            api,
+            "SELECT due_at,note FROM deadline WHERE application_id=? AND deadline_rule_id='DL-21' AND class='M'",
+            (APP,),
+            fetch=True,
+        )[0]
+
+    assert deadline()[0] == "2027-06-14"
+    assert "actual meeting evidence needs review" in deadline()[1]
+    clock(api, "2027-05-13T10:00:00-05:00")
+    doc = document(api, app=APP)
+    path = f"{REVIEW}/committee/meeting"
+    body = {"meeting_date": "2027-05-10", "document_id": doc}
+    assert api.post(path, body, OFFICER).status_code == 403
+    assert api.post(path, {**body, "document_id": "missing"}, COMP).status_code == 422
+    assert api.post(path, {**body, "meeting_date": "2027-05-14"}, COMP).status_code == 422
+    response = api.post(path, body, COMP)
+    assert response.status_code == 200, response.text
+    assert deadline()[0] == "2027-06-09"
+    assert "actual meeting evidence needs review" not in deadline()[1]
+    assert api.post(path, body, COMP).status_code == 403
+    assert fact(api, "document", doc, {"hash": "b" * 64}, change_reason="Correct the source digest").status_code == 200
+    # A changed document cannot keep supporting the actual date.
+    from los.clock import FixedClock
+    from los.runtime import close_runtime, open_runtime
+    from tests.test_rdd_retention_committee import at
+
+    rt = open_runtime(api.db, clock=FixedClock(at(2027, 5, 13)))
+    try:
+        from los.deadlines.engine import sync
+
+        sync(rt, APP)
+    finally:
+        close_runtime(rt)
+    assert deadline()[0] is None
+    assert "meeting evidence needs review" in deadline()[1]

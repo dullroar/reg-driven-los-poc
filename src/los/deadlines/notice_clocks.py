@@ -578,17 +578,56 @@ def committee_notice_due(rt: Runtime, application_id: str, rule: DeadlineRule, t
     return Computed(meeting - timedelta(days=count), "committee meeting notice")
 
 
+def actual_committee_meeting(rt: Runtime, application_id: str, scheduled: Event) -> date | None:
+    """Return the evidenced meeting day for the exact scheduled review."""
+    from los.services.facts import _escrow_document
+
+    matching = [
+        event
+        for event in events_of(rt, application_id, "committee_meeting_held")
+        if event.payload.get("schedule_event_id") == scheduled.event_id
+    ]
+    if len(matching) != 1:
+        return None
+    event = matching[0]
+    try:
+        doc = event.payload["document"]
+        day = date.fromisoformat(event.payload["meeting_date"])
+        if (
+            day.isoformat() != event.payload["meeting_date"]
+            or day > event_day(event)
+            or day < event_day(scheduled)
+            or not event.recorded_by
+            or event.evidence_document_ids != (doc["document_id"],)
+            or _escrow_document(rt, application_id, doc["document_id"], event.recorded_at) != doc
+            or _escrow_document(rt, application_id, doc["document_id"], rt.clock.now()) != doc
+        ):
+            return None
+    except (ValueError, TypeError, KeyError, FactError):
+        return None
+    return day
+
+
 @deadline("DL-21")
 @implements("DL-21")
 def committee_decision_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
     """30 CD after the meeting."""
-    meeting = _meeting_date(trigger)
-    if meeting is None:
+    scheduled = _meeting_date(trigger)
+    if scheduled is None:
         return None
+    actual = actual_committee_meeting(rt, application_id, trigger)
+    has_attestation = any(
+        event.payload.get("schedule_event_id") == trigger.event_id
+        for event in events_of(rt, application_id, "committee_meeting_held")
+    )
+    if has_attestation and actual is None:
+        return Computed(None, "Actual meeting evidence needs review")
+    meeting = actual or scheduled
     count = checked_trid_clock(rt, "DL-21", meeting, COMMITTEE_DECISION_DAYS)
     if count is None:
         return Computed(None, "Dated deadline clock needs review")
-    return Computed(add_days(meeting, count, CD, rt.calendars), "committee decision")
+    note = "committee decision" if actual else "Scheduled projection; actual meeting evidence needs review"
+    return Computed(add_days(meeting, count, CD, rt.calendars), note)
 
 
 @deadline("DL-31")

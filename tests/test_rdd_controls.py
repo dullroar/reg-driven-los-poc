@@ -3593,3 +3593,36 @@ def test_trid_receipt_recording_uses_checked_presumption(app_rt, monkeypatch):  
         app_rt.conn.execute("SELECT received_at FROM communication WHERE communication_id='mail-missing'").fetchone()[0]
         is None
     )
+
+
+def test_no_consummation_native_projection_discloses_determination_hold(rt):
+    from los.deadlines.engine import _arithmetic, load_rules
+    from los.workflow.events import Event
+
+    rule = next(row for row in load_rules(rt.reference_dir) if row.spec_id == "DL-16 not closed")
+    when = at(2027, 3, 3)
+    event = Event(1, "APP1", "will_not_consummate", when, when, "u1", {"final_action": "withdrawn"})
+    result = _arithmetic(rt, rule, event)
+    assert result.due_at == date(2027, 4, 2)
+    assert "creditor determination needs review" in result.note
+
+
+def test_nonconsummation_projection_from_normal_denial_keeps_review_hold(rt):
+    from los.deadlines.engine import deadlines_of
+    from los.runtime import discover
+    from los.workflow.events import events_of
+    from los.workflow.states import transition
+    from tests.deadlines.test_notice_clocks import determine
+
+    discover()
+    rt.conn.execute(
+        "INSERT INTO application (id, created_at, created_by) VALUES ('APP1', ?, 'u1')", (rt.clock.now().isoformat(),)
+    )
+    rt.store.set("application", "APP1", "status", "underwriting", source="system_derived", collected_by="u1")
+    determine(rt, "AR-05", "hpml", {"appraisal_required": True})
+    transition(rt, "APP1", "denied", by="u1", reason="Synthetic denial")
+    event = events_of(rt, "APP1", "will_not_consummate")[0]
+    assert event.payload["final_action"] == "denied"
+    row = next(d for d in deadlines_of(rt, "APP1") if d.deadline_rule_id == "DL-16 not closed")
+    assert row.due_at == date(2027, 3, 31)
+    assert "creditor determination needs review" in row.note

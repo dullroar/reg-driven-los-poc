@@ -33,7 +33,7 @@ from los.notices.send import send_notice
 from los.runtime import Runtime
 from los.services.disclosures import recipients_of
 from los.spec import implements
-from los.workflow.events import Event, last_event, record_event, register_event_type
+from los.workflow.events import Event, events_of, last_event, record_event, register_event_type
 from los.workflow.states import status_of, transition
 from los.workflow.tasks import close_task, open_task, tasks_of
 
@@ -163,6 +163,47 @@ def schedule_committee(
     )
 
 
+register_event_type("committee_meeting_held", "Documented actual committee meeting")
+
+
+def record_committee_meeting(
+    rt: Runtime, application_id: str, meeting_date: date, document_id: str, *, by: str
+) -> Event:
+    """Record an actual meeting, linked to the scheduled review and its source."""
+    from los.services.facts import _escrow_document
+
+    _require_status(rt, application_id, "under_review", "Recording the committee meeting")
+    with transaction(rt.conn):
+        schedule = last_event(rt, application_id, COMMITTEE_MEETING)
+        request = last_event(rt, application_id, REVIEW_REQUEST)
+        if schedule is None or request is None or schedule.event_id <= request.event_id:
+            raise WorkflowError("A scheduled committee for this review is required.")
+        scheduled_day = schedule.occurred_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+        request_day = request.occurred_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+        if not max(scheduled_day, request_day) <= meeting_date <= rt.clock.today():
+            raise FactError(
+                "The actual meeting date must follow the request and scheduling and cannot be in the future."
+            )
+        if any(
+            e.payload.get("schedule_event_id") == schedule.event_id
+            for e in events_of(rt, application_id, "committee_meeting_held")
+        ):
+            raise ControlError("The meeting evidence is already recorded.", spec_ids=("DL-21",))
+        document = _escrow_document(rt, application_id, document_id, rt.clock.now())
+        return record_event(
+            rt,
+            application_id,
+            "committee_meeting_held",
+            by=by,
+            evidence=[document_id],
+            payload={
+                "schedule_event_id": schedule.event_id,
+                "meeting_date": meeting_date.isoformat(),
+                "document": document,
+            },
+        )
+
+
 def record_committee_notice_sent(rt: Runtime, application_id: str, *, by: str) -> Event:
     """Record that the applicant was told when the committee meets (meets DL-20)."""
     return record_event(rt, application_id, "committee_notice_sent", by=by)
@@ -225,7 +266,15 @@ def committee_decision(
         meeting = last_event(rt, application_id, COMMITTEE_MEETING)
         request = last_event(rt, application_id, REVIEW_REQUEST)
         if meeting and request and meeting.event_id > request.event_id and meeting.occurred_at >= request.occurred_at:
-            meeting_date = date.fromisoformat(meeting.payload["meeting_date"])
+            from los.deadlines.notice_clocks import actual_committee_meeting
+
+            actual = actual_committee_meeting(rt, application_id, meeting)
+            if actual is None and any(
+                event.payload.get("schedule_event_id") == meeting.event_id
+                for event in events_of(rt, application_id, "committee_meeting_held")
+            ):
+                raise ControlError("The committee meeting evidence needs review.", spec_ids=("DL-21",))
+            meeting_date = actual or date.fromisoformat(meeting.payload["meeting_date"])
             decision_date = (sent_at or rt.clock.now()).astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
             if decision_date < meeting_date:
                 raise ControlError("A committee decision cannot be before the committee meeting.", spec_ids=("DL-21",))

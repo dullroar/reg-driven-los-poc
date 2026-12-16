@@ -601,7 +601,10 @@ def _arithmetic(rt: Runtime, rule: DeadlineRule, trigger: Event) -> Computed | N
             if calendar == REG_B
             else add_days(start, count, calendar, rt.calendars)
         )
-    return Computed(add_days(start, count, rule.calendar, rt.calendars))
+    due = add_days(start, count, rule.calendar, rt.calendars)
+    if rule.spec_id == "DL-16 not closed":
+        return Computed(due, "Native projection; creditor determination needs review")
+    return Computed(due)
 
 
 def compute(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
