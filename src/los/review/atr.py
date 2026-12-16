@@ -9,6 +9,27 @@ def mortgage_case(trid, hpml, request_ref, now, secret):
         return None
     trid_case, trid_evidence = trid
     source = trid_case["case"]
+
+    def scoped(evidence, fields, domain):
+        if any(item.get("request_ref") != request_ref or item.get("domain") != domain for item in evidence):
+            return False
+        for field in fields:
+            matches = [item for item in evidence if item.get("field") == field]
+            if len(matches) != 1 or not all(
+                isinstance(matches[0].get(name), str) and matches[0][name] for name in ("source_ref", "source_version")
+            ):
+                return False
+        return True
+
+    required = ["/review_date", "/consummation_date", "/closed_end"]
+    if source.get("consumer_purpose") is True:
+        required.append("/consumer_purpose")
+    if (
+        source.get("closed_end") is not True
+        or not all(field in source for field in ("review_date", "consummation_date"))
+        or not scoped(trid_evidence, required, "trid")
+    ):
+        return None
     case = {
         "case_id": request_ref,
         "review_date": source["review_date"],
@@ -47,6 +68,14 @@ def mortgage_case(trid, hpml, request_ref, now, secret):
     )
     if hpml is not None:
         hpml_case, hpml_evidence = hpml
+        required_hpml = [
+            "/" + field
+            for field in ("secured_by_principal_dwelling", "apr", "apor")
+            if field in hpml_case["case"]
+            and (field != "secured_by_principal_dwelling" or hpml_case["case"][field] is True)
+        ]
+        if not scoped(hpml_evidence, required_hpml, "hpml"):
+            hpml_case, hpml_evidence = {"case": {}}, []
         if hpml_case["case"].get("secured_by_principal_dwelling") is True:
             case["secured_by_dwelling"] = True
             proof = next(item for item in hpml_evidence if item["field"] == "/secured_by_principal_dwelling")
