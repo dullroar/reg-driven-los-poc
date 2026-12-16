@@ -3123,6 +3123,7 @@ def test_d25_consummated_2025_exposure_keeps_historical_review_on_later_evaluati
     assert later.details["origination_date_basis"] == "actual_consummation"
     assert later.details["setting_evidence"][0]["as_of"] == "2025-06-01"
 
+
 @pytest.mark.parametrize(
     ("native", "key"),
     [
