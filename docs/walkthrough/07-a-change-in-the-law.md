@@ -39,8 +39,43 @@ def _threshold(
     ctx: RuleContext, credit_request_id: str, first_lien: bool, rate_set_date: date, collateral_id: str, pricing_id: str
 ) -> tuple[Decimal, str]:
     """Return the spread threshold of 12 CFR 1026.35(a)(1) and a short name of the lien kind."""
+    binding = _binding(ctx)
+    if binding not in ("legacy", "matched"):
+        raise MissingFact("parameter", "hpml.rate_spread_thresholds", "verified_release")
+
+    def checked_spreads() -> dict[str, Decimal] | None:
+        if binding == "legacy":
+            return None
+        row = ctx.setting(
+            "hpml.rate_spread_thresholds",
+            unit="none",
+            selector="rate_set_date",
+            value_type="object",
+            as_of=rate_set_date,
+        )
+        if (
+            row is None
+            or not isinstance(row.value, dict)
+            or row.value.get("operator") != "ge"
+            or row.value.get("unit") != "percentage_point"
+        ):
+            raise MissingFact("parameter", "hpml.rate_spread_thresholds", "dated_row")
+        try:
+            spreads = {
+                name: Decimal(row.value[name])
+                for name in ("subordinate_lien", "first_lien_above_limit", "first_lien_at_or_below_limit")
+            }
+            if any(not value.is_finite() or value < 0 for value in spreads.values()):
+                raise ValueError
+        except (KeyError, TypeError, ValueError, ArithmeticError):
+            raise MissingFact("parameter", "hpml.rate_spread_thresholds", "invalid_row") from None
+        return spreads
+
     if not first_lien:
-        return ctx.param("hpml_spread_subordinate"), "subordinate lien"
+        spreads = checked_spreads()
+        return (
+            spreads["subordinate_lien"] if spreads is not None else ctx.param("hpml_spread_subordinate")
+        ), "subordinate lien"
     year = rate_set_date.year
     name = f"conforming_limit.{year}.baseline_1_unit"
     limit = ctx.param(name, as_of=rate_set_date)  # check_rule_reads: ignore (annual table)

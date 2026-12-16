@@ -19,7 +19,7 @@ def _table_rows(path: str, pattern: str) -> dict[str, list[str]]:
 
 
 def test_original_los_seeds_keep_native_identity_and_baseline_status():
-    with (ROOT / "plans/rdd-origination/reference/issues.csv").open(encoding="utf-8", newline="") as stream:
+    with (ROOT / "suite_data/inventory/issues.csv").open(encoding="utf-8", newline="") as stream:
         seeds = {row["seed_id"]: row for row in csv.DictReader(stream) if row["repository"] == "reg-driven-los-poc"}
     rows = _table_rows("docs/spec/rdd-suite.md", r"LOS-\d{3}")
     assert len(seeds) == 63
@@ -41,7 +41,10 @@ def test_original_los_seeds_keep_native_identity_and_baseline_status():
 
 
 def _step_path(number: str) -> Path:
-    steps = ROOT / "plans/rdd-origination/steps"
+    locations = [ROOT / "plans/rdd-origination/steps", ROOT / "plans/archive/rdd-origination/steps"]
+    present = [path for path in locations if path.is_dir()]
+    assert len(present) == 1
+    steps = present[0]
     matches = list(steps.glob(f"{number}.md" if "-" in number else f"{number}-*.md"))
     assert len(matches) == 1
     step_id = re.search(r"(?m)^id: (\S+)$", matches[0].read_text(encoding="utf-8"))

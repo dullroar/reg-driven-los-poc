@@ -102,10 +102,14 @@ Source: `src/los/workflow/gates/g05_g07.py`
                 "DL-R2",
             )
         )
-    from los.deadlines.flood_sibling_evidence import seller_assurance_timing_blocked
+    from los.deadlines.flood_sibling_evidence import flood_notice_timing_blocked
 
-    if seller_assurance_timing_blocked(rt, application_id, consummation_date):
-        blockers.append(Blocker("DL-27_NOT_MET", "Review the seller or lessor notice timing before closing.", "DL-27"))
+    if flood_notice_timing_blocked(rt, application_id, consummation_date):
+        blockers.append(Blocker("DL-27_NOT_MET", "Review the flood notice timing before closing.", "DL-27"))
+    from los.services.flood_notice_review import blocked as flood_notice_policy_blocked
+
+    if flood_notice_policy_blocked(rt, application_id, consummation_date):
+        blockers.append(Blocker("DL27_POLICY_REVIEW", "Review flood notice servicing and content evidence.", "DL-27"))
     for rule_id in CONDITION_RULES:
         if rule_id in ("DL-14", "DL-16") or (
             rule_id == "DL-24" and grouped_eir is not None and not all(grouped_eir.values())
