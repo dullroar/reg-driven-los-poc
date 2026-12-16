@@ -1,6 +1,7 @@
 """The optional additional case remains fictional and produces no legal safe harbor."""
 
 import shutil
+from pathlib import Path
 
 from los.cli import main
 from los.demo import run_portfolio
@@ -41,6 +42,29 @@ def test_mla_portfolio_isolated_fictional_source_and_primary_obligor(tmp_path):
         assert check["party_id"] == values["party"] and check["credit_report_id"] == values["report"]
         assert check["method"] == "fictional_bureau" and check["safe_harbor"] == "not_established"
         assert check["source"] == "fictional_bureau" and check["checked_at"] == "2027-03-03T08:30:00-06:00"
+        determination = call_operation(rt, "u-exam", "determinations.list", path={"application_id": values["app"]})
+        row = next(
+            x for x in determination.data["items"] if x["rule_id"] == "AR-21" and x["subject_id"] == values["request"]
+        )
+        assert row["outcome"] == "indeterminate"
+        details = call_operation(
+            rt, "u-exam", "determinations.get", path={"determination_id": str(row["determination_id"])}
+        )
+        assert details.data["details"]["status"] == "covered_simulation"
+        assert details.data["details"]["basis"] == "fictional_only"
+        assert details.data["details"]["safe_harbor"] == "not_established"
+
+
+def test_mla_portfolio_pre_adoption_replay(tmp_path):
+    folder = tmp_path / "scenario"
+    folder.mkdir()
+    source = "data/demo/portfolio/19-fictional-mla-screen.json"
+    scenario = Path(source)
+    (folder / scenario.name).write_text(scenario.read_text().replace("2027-03-03", "2027-03-02"))
+    db = tmp_path / "demo.sqlite3"
+    assert main(["load", "--db", str(db)]) == 0
+    values = run_portfolio(db, folder)["19-fictional-mla-screen"]
+    with open_session(db) as rt:
         determination = call_operation(rt, "u-exam", "determinations.list", path={"application_id": values["app"]})
         row = next(
             x for x in determination.data["items"] if x["rule_id"] == "AR-21" and x["subject_id"] == values["request"]

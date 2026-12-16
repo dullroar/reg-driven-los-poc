@@ -8,6 +8,7 @@ The checker never repairs an interrupted install.
 
 from __future__ import annotations
 
+import copy
 import csv
 import hashlib
 import io
@@ -23,7 +24,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
-from los.rdd_continuity import load_continuity_overlay, select_continuity_overlay
+from los.rdd_continuity import _load_continuity_catalog, select_continuity_overlay
 
 _CONTINUITY_BUNDLE = "656d8deccb9890f80864420ed8385ad3e949b64575066018edac330c0fe849c5"
 _CONTINUITY_REVISION = "af2ac41293de11b5ca9efdbb37f753f1e1826935"
@@ -97,6 +98,30 @@ def _json(data: bytes) -> object:
         return result
     except (UnicodeError, json.JSONDecodeError, TypeError) as exc:
         raise ValueError("invalid JSON") from exc
+
+
+# Private entries are never returned to callers. Each is addressed by the
+# digest of the exact bytes read, not by a path or filesystem metadata.
+_READ_CACHE: dict[str, tuple[object, object, dict]] = {}
+
+
+def _cached_document(raw: bytes, digest: str) -> tuple[object, object, dict]:
+    cached = _READ_CACHE.get(digest)
+    if cached is None:
+        document = _json(raw)
+        core_digest = _sha(_canonical(document["core"])) if isinstance(document, dict) and "core" in document else None
+        index: dict = {}
+        if isinstance(document, dict) and isinstance(document.get("core"), dict):
+            for entry in document["core"]["files"]:
+                index.setdefault(("file", entry.get("path")), []).append(entry)
+        if isinstance(document, dict) and isinstance(document.get("settings"), list):
+            for setting in document["settings"]:
+                index.setdefault(("setting", setting.get("key")), []).append(setting)
+        cached = (document, core_digest, index)
+        if len(_READ_CACHE) >= 32:
+            _READ_CACHE.clear()
+        _READ_CACHE[digest] = cached
+    return cached
 
 
 def _name(name: object) -> str:
@@ -818,7 +843,8 @@ def _read_los_setting(
         if root.is_symlink() or payload.is_symlink() or not payload.is_dir():
             return None
         _regular(lock_path)
-        lock = _json(lock_path.read_bytes())
+        lock_raw = lock_path.read_bytes()
+        lock, _, _ = _cached_document(lock_raw, _sha(lock_raw))
         if (
             not isinstance(lock, dict)
             or set(lock) != _LOCK_FIELDS
@@ -832,18 +858,20 @@ def _read_los_setting(
         manifest_path = payload / "manifest.json"
         _regular(manifest_path)
         raw_manifest = manifest_path.read_bytes()
-        manifest = _json(raw_manifest)
+        manifest_digest = _sha(raw_manifest)
+        if manifest_digest != lock["manifest_sha256"]:
+            return None
+        manifest, core_digest, manifest_index = _cached_document(raw_manifest, manifest_digest)
         core = manifest["core"]
         if (
-            _sha(raw_manifest) != lock["manifest_sha256"]
-            or _sha(_canonical(core)) != bound[0]
+            core_digest != bound[0]
             or manifest["bundle_id"] != bound[0]
             or any(core[k] != lock[k] for k in ("format_version", "foundation_revision", "contract_version"))
         ):
             return None
 
         def selected_file(name: str) -> object:
-            entries = [entry for entry in core["files"] if entry.get("path") == name]
+            entries = manifest_index.get(("file", name), [])
             if len(entries) != 1:
                 raise ValueError("missing or duplicate manifest entry")
             path = payload / name
@@ -851,16 +879,21 @@ def _read_los_setting(
                 raise ValueError("unsafe projection path")
             _regular(path)
             raw = path.read_bytes()
-            if len(raw) != entries[0]["bytes"] or _sha(raw) != entries[0]["sha256"]:
+            digest = _sha(raw)
+            if len(raw) != entries[0]["bytes"] or digest != entries[0]["sha256"]:
                 raise ValueError("projection digest mismatch")
-            return _json(raw)
+            return _cached_document(raw, digest)
 
-        projection = selected_file("projections/los.json")
-        config = selected_file("config/lending.json")
-        if projection["consumer"] != "los":
+        projection, _, projection_index = selected_file("projections/los.json")
+        config, _, config_index = selected_file("config/lending.json")
+        if (
+            projection["consumer"] != "los"
+            or not isinstance(projection["settings"], list)
+            or not isinstance(config["settings"], list)
+        ):
             return None
-        projected = [s for s in projection["settings"] if s.get("key") == key]
-        approved = [s for s in config["settings"] if s.get("key") == key]
+        projected = projection_index.get(("setting", key), [])
+        approved = config_index.get(("setting", key), [])
         local = key in _LOCAL_CONTINUITY
         source_only = key in _SOURCE_ONLY
         if len(projected) > 1 or len(approved) > 1:
@@ -889,7 +922,7 @@ def _read_los_setting(
             path = root / "docs/rdd-continuity-decisions.json"
             _regular(path)
             row = select_continuity_overlay(
-                load_continuity_overlay(root, expected_digest=_CONTINUITY_DIGEST), key, as_of
+                _load_continuity_catalog(root, expected_digest=_CONTINUITY_DIGEST), key, as_of
             )
             if row is None or row["value"] == "Unknown":
                 return None
@@ -1030,7 +1063,7 @@ def _read_los_setting(
             selector,
             unit,
             value_type,
-            _setting_value(value, value_type),
+            copy.deepcopy(_setting_value(value, value_type)),
             authority["reference"],
             row["start"],
             row["end"],

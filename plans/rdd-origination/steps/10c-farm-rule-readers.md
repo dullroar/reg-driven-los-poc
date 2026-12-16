@@ -1,6 +1,6 @@
 ---
 id: 10c-farm-rule-readers
-status: pending
+status: done
 depends_on: [08-farm-values]
 touches:
   - scripts/check_rdd_coverage.py
@@ -19,9 +19,9 @@ touches:
 lane: none
 gate: python3 scripts/check_rule_reads.py && python3 scripts/dev.py test tests/rules/test_rdd_farm_rule_readers.py tests/rules/test_farm_policy_rdd.py tests/rules/test_ar10.py tests/rules/test_ar11.py tests/rules/test_ar12.py tests/rules/test_ar14.py tests/rules/test_ar15.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: Terra, verified by Sol
+claimed_at: "2026-12-16T00:08:25Z"
+evidence: Verified ce78d0a8. Exact gate passed 239 tests. Lint and 4 IC-7/YBS tests passed. Paired BRR timing passed at Compliance 54bd4faa. Ralph full check passed. All prior test IDs retained and 17 added.
 ---
 
 # Bind remaining Farm Credit, eligibility, territory, YBS and lending-limit readers
@@ -88,3 +88,10 @@ lending-limit test retains a proved lower bound when the two receipts proofs
 are missing. The D07 synthetic rows can be selected for an active date.
 The policy adoption reader cannot establish a pre-adoption date for those
 rows. Keep the result under review when there is no applicable source.
+
+Candidate `6ca1096d` (`candidate/rdd-origination-10c-ic7`) adds the IC-7 D16
+local-release test on top of the reconciled farm readers and passes `dev.py lint`.
+Reconcile and merge `10c` onto `plan/rdd-origination` after the baseline repair
+batch in [10-controls](10-controls.md) passes `scripts/dev.py check`, carrying
+`6ca1096d`'s local-release test so `10d` (`edcd4a2c`) and `10e` (`8f7d5256`)
+merge cleanly in order.
