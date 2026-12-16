@@ -228,13 +228,14 @@ def blocked(rt, app, day):
         valid = False
         for event in reversed(events_of(rt, app, EVENT)):
             p = event.payload
+            if p.get("context") != context:
+                continue
             try:
                 user = rt.conn.execute("SELECT roles FROM app_user WHERE user_id=?", (event.recorded_by,)).fetchone()
                 import json
 
                 if (
-                    p.get("context") == context
-                    and p.get("content_approved") is True
+                    p.get("content_approved") is True
                     and p.get("comparison_complete") is True
                     and p.get("servicing") in {"self", "outside"}
                     and event.recorded_at <= rt.clock.now()
@@ -246,7 +247,8 @@ def blocked(rt, app, day):
                     valid = True
                     break
             except (FactError, KeyError, TypeError, ValueError):
-                continue
+                pass
+            break
         if not valid:
             return True
     return False

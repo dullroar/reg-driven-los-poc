@@ -279,3 +279,48 @@ def test_seller_assurance_keeps_its_route_with_separate_content_review(api):
         assert not policy_blocked(rt, APP, date(2027, 3, 13))
     finally:
         close_runtime(rt)
+
+
+def test_latest_notice_policy_review_cannot_fall_back_to_older_document(api):
+    from los.services.flood_notice_review import blocked as policy_blocked
+
+    clock(api, "2027-03-03T10:00:00-06:00")
+    deadline, _ = setup_notice(api)
+    older = document(api, app=APP)
+    latest = document(api, app=APP, digest="b" * 64)
+    path = f"/applications/{APP}/flood-notice-policy-reviews"
+    value = {
+        "deadline_id": deadline,
+        "document_id": older,
+        "servicing": "self",
+        "content_approved": True,
+        "comparison_complete": True,
+        "servicer": "Fictional lender servicing unit",
+        "content_review": "Reviewed the model and transaction",
+        "comparison_review": "Compared similar notices",
+    }
+    first = api.post(path, value, "u-comp")
+    second = api.post(path, {**value, "document_id": latest}, "u-comp")
+    assert first.status_code == second.status_code == 200
+    assert first.json()["event_id"] != second.json()["event_id"]
+    rt = open_runtime(api.db, clock=FixedClock(at(2027, 3, 3, 11)))
+    try:
+        assert not policy_blocked(rt, APP, date(2027, 3, 13))
+    finally:
+        close_runtime(rt)
+    corrected = fact(api, "document", latest, {"hash": "c" * 64}, change_reason="Correct the source digest")
+    assert corrected.status_code == 200, corrected.text
+    rt = open_runtime(api.db, clock=FixedClock(at(2027, 3, 3, 11)))
+    try:
+        from los.services.facts import _escrow_document
+        from los.workflow.events import events_of
+
+        first_event = next(
+            e
+            for e in events_of(rt, APP, "flood_notice_policy_review_recorded")
+            if e.event_id == first.json()["event_id"]
+        )
+        assert _escrow_document(rt, APP, older, first_event.recorded_at) == first_event.payload["document"]
+        assert policy_blocked(rt, APP, date(2027, 3, 13))
+    finally:
+        close_runtime(rt)
