@@ -1,6 +1,6 @@
 ---
 id: 14-map-mortgage
-status: pending
+status: done
 depends_on: [11-snapshot]
 touches:
   - src/los/review/mortgage.py
@@ -10,9 +10,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/review/test_mortgage.py
 requirements: [R2]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-16T13:11:07Z"
+evidence: gate passed 2026-12-16 at tree a3d671877031 (driver-verified)
 ---
 
 # Map HPML, ATR, TRID using native evidence
@@ -58,3 +58,7 @@ Apply Section 7.1 of [regulatory-decisions.md](../reference/regulatory-decisions
 - Target the installed Foundation 1.1 wire (`contract_version: "1.1"`); do NOT block waiting for the optional wire 1.3 county-limit supplement.
 - ATR payment, QM designation, balloon, and simultaneous-debt controls are verified at the LOS operational layer (`verify_rdd_d17_atr.py`, `tests/api/test_t12_atr.py`, `tests/rules/test_ar22.py`) and honestly omitted where unmodeled on wire 1.1.
 - Confirm the unchanged header gate (`tests/review/test_mortgage.py`) passes cleanly on the current tree, verify `docs/mapping/mortgage.csv` documents mapped fields and withheld boundaries, and mark `14-map-mortgage` `done`.
+
+## Closure evidence
+
+The unchanged mortgage gate passed 19 tests. The mapping CSV records the ATR operational evidence outside wire 1.1 and the optional county-limit supplement boundary.
