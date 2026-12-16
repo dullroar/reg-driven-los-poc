@@ -1,6 +1,6 @@
 ---
 id: 16-map-other
-status: pending
+status: done
 depends_on: [11-snapshot]
 touches:
   - src/los/review/other.py
@@ -13,9 +13,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/review/test_other.py
 requirements: [R2]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-16T13:11:26Z"
+evidence: gate passed 2026-12-16 at tree be91de4d74df (driver-verified)
 ---
 
 # Map HMDA, RESPA, MLA using native evidence
@@ -62,3 +62,7 @@ Apply Section 7.1 of [regulatory-decisions.md](../reference/regulatory-decisions
 - RESPA counseling/referral facts are verified in LOS origination tests and honestly omitted on the wire when absent; HMDA locked-row FIG-59 spread projection plus real locked-row isolation (confirming lock ≠ filing or unbooked action) and MLA 36%/add-on/dated-policy/fictional-status controls satisfy R2 on Foundation 1.1.
 - Do NOT block waiting for a live HMDA filing export or unmodeled wire fields.
 - Confirm the unchanged header gate (`tests/review/test_other.py`) passes cleanly on the current tree, verify `docs/mapping/other.csv` documents mapped fields and withheld boundaries, and mark `16-map-other` `done`.
+
+## Closure evidence
+
+The unchanged gate passed 12 tests. The supplementary HMDA and snapshot suites passed 26 tests. A synthetic FIG-59 projection and a separate real locked row prove projection and isolation. The tests also cover the MLA 36% boundary, add-ons and fictional status and the RESPA counseling and referral boundary.
