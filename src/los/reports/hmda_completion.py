@@ -1,7 +1,7 @@
 """Evidence of HMDA register recording and externally completed annual filing."""
 
 import json
-from datetime import date, datetime, timedelta
+from datetime import datetime
 
 from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
@@ -123,9 +123,11 @@ def record_submission(rt, year, body, *, by):
     if any(not isinstance(body.get(name), str) or not body[name].strip() for name in names):
         raise FactError("Agency, acknowledgment, certifier and supporting document are required.")
     values = (submitted.isoformat(), *(body[name].strip() for name in names))
-    due = date(int(year) + 1, 3, 1)
-    if due.weekday() >= 5:
-        due += timedelta(days=7 - due.weekday())
+    from los.deadlines.notice_clocks import annual_due_for_year
+
+    due = annual_due_for_year(int(year), rt=rt)
+    if due is None:
+        raise WorkflowError("The dated annual reporting clock needs review.")
     with transaction(rt.conn):
         old = rt.conn.execute("SELECT * FROM hmda_external_submission WHERE reporting_year=?", (int(year),)).fetchone()
         if old and tuple(old[name] for name in ("submitted_at", *names)) != values:

@@ -9,11 +9,12 @@ from __future__ import annotations
 
 from datetime import date
 
-from los.calendars import BD_G, BD_P, CD, add_days, presumed_receipt
+from los.calendars import BD_G, BD_P, CD, add_days
 from los.deadlines.engine import (
     TRID_CLOCK_REVIEW,
     Computed,
     DeadlineRule,
+    checked_presumed_receipt,
     checked_trid_clock,
     deadline,
     event_day,
@@ -41,7 +42,7 @@ register_event_type(POST_CONSUMMATION_INFO, "Information about a post-consummati
 register_event_type(CD_SENT, "Closing Disclosure delivered or mailed to the consumer")
 
 
-def receipt_day(rt: Runtime, event: Event, *, presumed_by_default: bool) -> date:
+def receipt_day(rt: Runtime, event: Event, *, presumed_by_default: bool) -> date | None:
     """The day the consumer received a disclosure: the actual day, else the presumed day, else the event day."""
     actual = parse_day(event.payload.get("received_at"))
     if actual is not None:
@@ -49,7 +50,7 @@ def receipt_day(rt: Runtime, event: Event, *, presumed_by_default: bool) -> date
     sent = event_day(event)
     basis = event.payload.get("receipt_basis")
     if basis == "presumed" or (basis is None and presumed_by_default):
-        return presumed_receipt(sent, rt.calendars)
+        return checked_presumed_receipt(rt, sent)
     return sent
 
 
@@ -80,7 +81,10 @@ def revised_estimate_receipt(rt: Runtime, application_id: str, rule: DeadlineRul
     ]
     if not later:
         return None
-    received = max(receipt_day(rt, event, presumed_by_default=True) for event in later)
+    dates = [receipt_day(rt, event, presumed_by_default=True) for event in later]
+    if any(day is None for day in dates):
+        return Computed(None, TRID_CLOCK_REVIEW)
+    received = max(dates)
     days = checked_trid_clock(rt, "DL-04 receipt", received, REVISED_ESTIMATE_WAIT)
     if days is None:
         return Computed(None, TRID_CLOCK_REVIEW)
@@ -92,6 +96,8 @@ def revised_estimate_receipt(rt: Runtime, application_id: str, rule: DeadlineRul
 def corrected_disclosure_wait(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
     """A qualifying corrected Closing Disclosure uses its own receipt clock."""
     received = receipt_day(rt, trigger, presumed_by_default=False)
+    if received is None:
+        return Computed(None, TRID_CLOCK_REVIEW)
     days = checked_trid_clock(rt, "DL-06", received, CORRECTED_CD_WAIT)
     if days is None:
         return Computed(None, TRID_CLOCK_REVIEW)
@@ -112,6 +118,8 @@ def post_consummation_correction(
     if consummation is None:
         return None
     learned = receipt_day(rt, trigger, presumed_by_default=False)
+    if learned is None:
+        return Computed(None, TRID_CLOCK_REVIEW)
     closed = event_day(consummation)
     settlement = parse_day(trigger.payload.get("settlement_event_on"))
     if learned < closed or (

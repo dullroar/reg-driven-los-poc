@@ -210,7 +210,10 @@ def _year_end(rt: Runtime, day: date) -> int:
         ):
             review += 1
             continue
-        due = annual_due_for_year(year)
+        due = annual_due_for_year(year, rt=rt)
+        if due is None:
+            review += 1
+            continue
         rt.conn.execute(
             "INSERT OR IGNORE INTO hmda_year_event VALUES (?, ?, 'reporting_year_ended', ?, ?, ?, ?)",
             (

@@ -361,6 +361,67 @@ _TRID_CLOCKS = {
         "receipt of sufficient information about qualifying event",
         "Event must occur during 30 days after consummation and change amount actually paid.",
     ),
+    "DL-11": (
+        "deadline.dl_11.row_8",
+        "days",
+        "request for reasons",
+        "Applicant must request within 60 days of notification; oral and written confirmation duties differ.",
+    ),
+    "DL-15": (
+        "deadline.dl_15.row_16",
+        "business days",
+        "application receipt or later determination of HPML subject to appraisal rules",
+        "The later-determination legal trigger is distinct from the native EV-03 fallback.",
+    ),
+    "DL-16 waiting": (
+        "deadline.dl_16_waiting.row_18",
+        "business days",
+        "before consummation",
+        "Determine applicable legal definition of business day independently of native BD-G label.",
+    ),
+    "DL-19": (
+        "deadline.dl_19.row_21",
+        "days",
+        "applicant receives lender notice",
+        "Source text describes notice of applicant request deadline; actual receipt evidence matters.",
+    ),
+    "DL-20": (
+        "deadline.dl_20.row_22",
+        "days",
+        "before committee meeting",
+        "Native trigger is scheduling, but due date is relative to the meeting; "
+        "do not substitute days after scheduling.",
+    ),
+    "DL-21": (
+        "deadline.dl_21.row_23",
+        "days",
+        "after the meeting",
+        "Native scheduling trigger must not replace the actual meeting date; written notice must be prompt.",
+    ),
+    "DL-09": (
+        "deadline.dl_09.row_4",
+        "days",
+        "receipt of incomplete application",
+        "Only matters applicant can complete; notice of action or incompleteness is an alternative.",
+    ),
+    "DL-16 not closed": (
+        "deadline.dl_16_not_closed.row_19",
+        "days",
+        "creditor determination no consummation",
+        "Confirm native event is the actual determination event.",
+    ),
+    "DL-22": (
+        "deadline.dl_22.row_24",
+        "days",
+        "request for independent collateral evaluation",
+        "Three approved independent evaluators; other appraisal standards apply.",
+    ),
+    "DL-23": (
+        "deadline.dl_23.row_25",
+        "days",
+        "receipt of approved evaluator names",
+        "Written contract for services; completion within reasonable time.",
+    ),
 }
 
 
@@ -406,6 +467,98 @@ def checked_trid_clock(rt: Runtime, native_id: str, day: date, legacy: int) -> i
     return (legacy if historical else int(match.group(1))) if match else None
 
 
+_QUALITATIVE_CLOCKS = {
+    "deadline.dl_09a.row_5": (
+        "DL-09a",
+        "reasonable period",
+        "notice specifies missing information",
+        "The regulation does not set one numeric period; a fixed number requires separate policy.",
+    ),
+    "deadline.dl_09a.row_6": (
+        "DL-09a",
+        "reasonable period",
+        "notice specifies missing information",
+        "This is the alternate native trigger for the same duty; avoid double-counting.",
+    ),
+    "deadline.dl_16.row_17": (
+        "DL-16",
+        "3 business days or 30 days",
+        "before consummation or after determination no consummation",
+        "Subject to appraisal rule and exceptions; a Regulation B waiver does not itself waive this duty.",
+    ),
+    "deadline.dl_18.row_20": (
+        "DL-18",
+        "prompt",
+        "decision on application",
+        "Source does not supply a fixed number; lender target is separate from legal promptness.",
+    ),
+}
+
+
+def checked_qualitative_clock(rt: Runtime, key: str, day: date) -> bool:
+    """Check a nonnumeric duty without inventing a legal numeric period."""
+    from los.rdd_continuity import load_continuity_overlay
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import _CONTINUITY_DIGEST, _TRUSTED_CONTINUITY_ROOT, read_los_setting
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() == "legacy":
+        return True
+    if source.binding_status() != "matched":
+        return False
+    row = read_los_setting(rt.conn, key, day, unit="none", selector="event_date", value_type="object")
+    if row is None:
+        try:
+            decisions = load_continuity_overlay(_TRUSTED_CONTINUITY_ROOT, expected_digest=_CONTINUITY_DIGEST)
+            first = min(date.fromisoformat(item["effective_start"]) for item in decisions if item["key"] == key)
+            if day < first:
+                row = read_los_setting(rt.conn, key, first, unit="none", selector="event_date", value_type="object")
+        except (OSError, ValueError, KeyError):
+            return False
+    if row is None or row.bundle_id != source.matched_release() or not isinstance(row.value, dict):
+        return False
+    native, clock, event, condition = _QUALITATIVE_CLOCKS[key]
+    return all(
+        row.value.get(name) == expected
+        for name, expected in (
+            ("native_id", native),
+            ("clock", clock),
+            ("legal_event", event),
+            ("condition", condition),
+        )
+    )
+
+
+def checked_presumed_receipt(rt: Runtime, sent: date) -> date | None:
+    """Select the TRID non-personal delivery presumption at the delivery date."""
+    from los.rdd_continuity import load_continuity_overlay
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import _CONTINUITY_DIGEST, _TRUSTED_CONTINUITY_ROOT, read_los_setting
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() == "legacy":
+        return add_days(sent, 3, BD_P, rt.calendars)
+    if source.binding_status() != "matched":
+        return None
+    key = "trid.presumed_receipt.after_mailing"
+    row = read_los_setting(rt.conn, key, sent, unit="business_day", selector="event_date", value_type="integer")
+    historical = False
+    if row is None:
+        try:
+            decisions = load_continuity_overlay(_TRUSTED_CONTINUITY_ROOT, expected_digest=_CONTINUITY_DIGEST)
+            first = min(date.fromisoformat(item["effective_start"]) for item in decisions if item["key"] == key)
+            if sent < first:
+                row = read_los_setting(
+                    rt.conn, key, first, unit="business_day", selector="event_date", value_type="integer"
+                )
+                historical = True
+        except (OSError, ValueError, KeyError):
+            return None
+    if row is None or row.bundle_id != source.matched_release() or type(row.value) is not int or row.value <= 0:
+        return None
+    return add_days(sent, 3 if historical else row.value, BD_P, rt.calendars)
+
+
 def _arithmetic(rt: Runtime, rule: DeadlineRule, trigger: Event) -> Computed | None:
     if rule.method == "condition":
         return Computed(None, rule.title)
@@ -415,6 +568,10 @@ def _arithmetic(rt: Runtime, rule: DeadlineRule, trigger: Event) -> Computed | N
         count = _trid_loan_estimate_count(rt, start)
         if count is None:
             return None
+    if rule.spec_id in {"DL-09", "DL-16 not closed", "DL-22", "DL-23"}:
+        count = checked_trid_clock(rt, rule.spec_id, start, count)
+        if count is None:
+            return Computed(None, "Dated deadline clock needs review")
     if rule.spec_id in {"DL-05", "DL-07a"}:
         source_day = start
         if rule.spec_id == "DL-07a" and trigger.event_type == "tolerance_cure_occurrence":

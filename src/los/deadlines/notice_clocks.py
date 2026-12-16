@@ -24,6 +24,8 @@ from los.deadlines.engine import (
     REG_B,
     Computed,
     DeadlineRule,
+    checked_qualitative_clock,
+    checked_trid_clock,
     copy_receipt_day,
     dated_reg_b_calendar,
     deadline,
@@ -33,7 +35,7 @@ from los.deadlines.engine import (
 )
 from los.deadlines.fca_notice_evidence import latest_actual_receipt, valid_actual_receipt
 from los.deadlines.valuation_evidence import eligible_valuation_applicants
-from los.errors import FactError
+from los.errors import ControlError, FactError
 from los.runtime import Runtime
 from los.spec import implements
 from los.workflow.events import Event, events_of, on_event, register_event_type
@@ -236,6 +238,9 @@ def incompleteness_cure_due(rt: Runtime, application_id: str, rule: DeadlineRule
     proved, response_day = incomplete_notice_proved(rt, application_id, trigger)
     if not proved:
         return None
+    key = "deadline.dl_09a.row_5" if trigger.event_type == "notice_of_incompleteness_sent" else "deadline.dl_09a.row_6"
+    if not checked_qualitative_clock(rt, key, event_day(trigger)):
+        return Computed(None, "Dated deadline clock needs review")
     if response_day is not None:
         return Computed(response_day)
     from los.notices.render import incomplete_cure_days
@@ -266,7 +271,10 @@ def statement_of_reasons_due(rt: Runtime, application_id: str, rule: DeadlineRul
         notified = event_day(sends[-1]) if sends else _receipt_day(notices[-1])
     if not notified <= requested <= add_days(notified, REQUEST_WINDOW_DAYS, CD, rt.calendars):
         return None
-    return Computed(add_days(requested, REASONS_DAYS, CD, rt.calendars), "statement of reasons due")
+    count = checked_trid_clock(rt, "DL-11", requested, REASONS_DAYS)
+    if count is None:
+        return Computed(None, "Dated deadline clock needs review")
+    return Computed(add_days(requested, count, CD, rt.calendars), "statement of reasons due")
 
 
 @deadline("DL-14")
@@ -364,7 +372,11 @@ def hpml_disclosure_due(rt: Runtime, application_id: str, rule: DeadlineRule, tr
     ).fetchone()
     if known is None:
         return None
-    return Computed(add_days(event_day(trigger), APPRAISAL_COPY_WAIT, BD_G, rt.calendars))
+    day = event_day(trigger)
+    count = checked_trid_clock(rt, "DL-15", day, APPRAISAL_COPY_WAIT)
+    if count is None:
+        return Computed(None, "Dated deadline clock needs review")
+    return Computed(add_days(day, count, BD_G, rt.calendars))
 
 
 def hpml_later_trigger(rt: Runtime, application_id: str, trigger: Event) -> Event | None:
@@ -440,6 +452,8 @@ def hpml_later_trigger(rt: Runtime, application_id: str, trigger: Event) -> Even
 @implements("DL-16")
 def hpml_copy_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
     """Track the appraisal receipt timing duty before consummation."""
+    if not checked_qualitative_clock(rt, "deadline.dl_16.row_17", event_day(trigger)):
+        return Computed(None, "Dated deadline clock needs review")
     return Computed(None, "HPML appraisal copy receipt timing before consummation")
 
 
@@ -450,7 +464,10 @@ def hpml_copy_waiting(rt: Runtime, application_id: str, rule: DeadlineRule, trig
     received = copy_receipt_day(rt, trigger)
     if received is None:
         return None
-    due = add_days(received, APPRAISAL_COPY_WAIT, BD_G, rt.calendars)
+    count = checked_trid_clock(rt, "DL-16 waiting", received, APPRAISAL_COPY_WAIT)
+    if count is None:
+        return Computed(None, "Dated deadline clock needs review")
+    due = add_days(received, count, BD_G, rt.calendars)
     return Computed(due, "DL-16 waiting")
 
 
@@ -462,6 +479,8 @@ def decision_notice_due(rt: Runtime, application_id: str, rule: DeadlineRule, tr
     from los.suite_data import read_los_setting
 
     start = event_day(trigger)
+    if not checked_qualitative_clock(rt, "deadline.dl_18.row_20", start):
+        return Computed(None, "Dated deadline clock needs review")
     source = DatabaseSource(rt.conn, rt.catalog, rt.params)
     if source.binding_status() == "legacy":
         found = rt.params.get("prompt_decision_notice_days", start)
@@ -501,7 +520,11 @@ def _receipt_day(event: Event) -> date:
 
 
 def review_window_end(rt: Runtime, event: Event) -> date:
-    return add_days(_receipt_day(event), REVIEW_REQUEST_DAYS, CD, rt.calendars)
+    day = _receipt_day(event)
+    count = checked_trid_clock(rt, "DL-19", day, REVIEW_REQUEST_DAYS)
+    if count is None:
+        raise ControlError("The dated review request clock needs review.", spec_ids=("DL-19",))
+    return add_days(day, count, CD, rt.calendars)
 
 
 @deadline("DL-19")
@@ -517,7 +540,11 @@ def review_request_due(rt: Runtime, application_id: str, rule: DeadlineRule, tri
     first = latest_actual_receipt(rt, application_id, party_id=row["recipient_party_id"]) if row else None
     if first is None or first.payload.get("communication_id") != trigger.payload.get("communication_id"):
         return None
-    return Computed(review_window_end(rt, trigger), "request for review window")
+    try:
+        due = review_window_end(rt, trigger)
+    except ControlError:
+        return Computed(None, "Dated review request clock needs review")
+    return Computed(due, "request for review window")
 
 
 def latest_review_receipt(rt: Runtime, application_id: str) -> Event | None:
@@ -545,7 +572,10 @@ def committee_notice_due(rt: Runtime, application_id: str, rule: DeadlineRule, t
     meeting = _meeting_date(trigger)
     if meeting is None:
         return None
-    return Computed(meeting - timedelta(days=COMMITTEE_NOTICE_DAYS), "committee meeting notice")
+    count = checked_trid_clock(rt, "DL-20", meeting, COMMITTEE_NOTICE_DAYS)
+    if count is None:
+        return Computed(None, "Dated deadline clock needs review")
+    return Computed(meeting - timedelta(days=count), "committee meeting notice")
 
 
 @deadline("DL-21")
@@ -555,7 +585,10 @@ def committee_decision_due(rt: Runtime, application_id: str, rule: DeadlineRule,
     meeting = _meeting_date(trigger)
     if meeting is None:
         return None
-    return Computed(add_days(meeting, COMMITTEE_DECISION_DAYS, CD, rt.calendars), "committee decision")
+    count = checked_trid_clock(rt, "DL-21", meeting, COMMITTEE_DECISION_DAYS)
+    if count is None:
+        return Computed(None, "Dated deadline clock needs review")
+    return Computed(add_days(meeting, count, CD, rt.calendars), "committee decision")
 
 
 @deadline("DL-31")
@@ -609,13 +642,69 @@ def register_row_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigg
 @deadline("DL-32")
 @implements("DL-32")
 def annual_register_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
-    """March 1, or the next Monday when March 1 falls on a weekend."""
-    return Computed(annual_due_for_year(event_day(trigger).year), "annual register submission")
+    """Use the annual reporting row at the reporting year end."""
+    due = annual_due_for_year(event_day(trigger).year, rt=rt)
+    return Computed(due, "annual register submission" if due else "Dated annual reporting clock needs review")
 
 
-def annual_due_for_year(year: int) -> date:
-    """Apply the existing annual deadline weekend rule to a reporting year."""
-    due = date(year + 1, 3, 1)
+def annual_due_for_year(year: int, *, rt: Runtime | None = None) -> date | None:
+    """Select the annual deadline without changing the separate register clock."""
+    month, day = 3, 1
+    if rt is not None:
+        from los.rdd_continuity import load_continuity_overlay
+        from los.rules.sources import DatabaseSource
+        from los.suite_data import _CONTINUITY_DIGEST, _TRUSTED_CONTINUITY_ROOT, read_los_setting
+
+        source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+        if source.binding_status() != "legacy":
+            if source.binding_status() != "matched":
+                return None
+            row = read_los_setting(
+                rt.conn,
+                "hmda.annual_reporting",
+                date(year, 12, 31),
+                unit="none",
+                selector="event_date",
+                value_type="object",
+            )
+            historical = False
+            if row is None:
+                try:
+                    decisions = load_continuity_overlay(_TRUSTED_CONTINUITY_ROOT, expected_digest=_CONTINUITY_DIGEST)
+                    first = min(
+                        date.fromisoformat(item["effective_start"])
+                        for item in decisions
+                        if item["key"] == "hmda.annual_reporting"
+                    )
+                    if date(year, 12, 31) < first:
+                        row = read_los_setting(
+                            rt.conn,
+                            "hmda.annual_reporting",
+                            first,
+                            unit="none",
+                            selector="event_date",
+                            value_type="object",
+                        )
+                        historical = True
+                except (OSError, ValueError, KeyError):
+                    return None
+            if row is None or row.bundle_id != source.matched_release() or not isinstance(row.value, dict):
+                return None
+            value = row.value
+            if (
+                value.get("scope") != "annual_register"
+                or value.get("year") != "following_reporting_year"
+                or value.get("weekend") != "next_monday"
+                or not isinstance(value.get("month_day"), str)
+                or not re.fullmatch(r"[0-9]{2}-[0-9]{2}", value["month_day"])
+            ):
+                return None
+            if not historical:
+                month, day = map(int, value["month_day"].split("-"))
+    try:
+        due = date(year + 1, month, day)
+    except ValueError:
+        return None
     if due.weekday() >= 5:
         due += timedelta(days=7 - due.weekday())
     return due

@@ -1646,6 +1646,11 @@ def test_d18_score_send_individual_route_policy_holds(rt, monkeypatch, notice, k
         ("DL-06", "deadline.dl_06.row_7", 3, "business days"),
         ("DL-07a", "deadline.dl_07a.row_8", 60, "calendar days"),
         ("DL-07b", "deadline.dl_07b.row_9", 30, "days"),
+        ("DL-11", "deadline.dl_11.row_8", 30, "days"),
+        ("DL-15", "deadline.dl_15.row_16", 3, "business days"),
+        ("DL-16 waiting", "deadline.dl_16_waiting.row_18", 3, "business days"),
+        ("DL-20", "deadline.dl_20.row_22", 15, "days"),
+        ("DL-21", "deadline.dl_21.row_23", 30, "days"),
     ],
 )
 def test_trid_each_checked_clock_mutation_and_missing(rt, monkeypatch, native, key, count, units):
@@ -3117,3 +3122,409 @@ def test_d25_consummated_2025_exposure_keeps_historical_review_on_later_evaluati
     assert later.details["applicability"] == "review_required"
     assert later.details["origination_date_basis"] == "actual_consummation"
     assert later.details["setting_evidence"][0]["as_of"] == "2025-06-01"
+
+@pytest.mark.parametrize(
+    ("native", "key"),
+    [
+        ("DL-09", "deadline.dl_09.row_4"),
+        ("DL-16 not closed", "deadline.dl_16_not_closed.row_19"),
+        ("DL-22", "deadline.dl_22.row_24"),
+        ("DL-23", "deadline.dl_23.row_25"),
+    ],
+)
+def test_native_calendar_deadlines_use_dated_clock(rt, monkeypatch, native, key):
+    from los.deadlines.engine import _arithmetic, load_rules
+    from los.workflow.events import Event
+
+    rule = next(row for row in load_rules(rt.reference_dir) if row.spec_id == native)
+    when = at(2027, 3, 3)
+    trigger = Event(1, "APP1", rule.trigger, when, when, "u1")
+    assert _arithmetic(rt, rule, trigger).due_at == date(2027, 4, 2)
+    original = suite_data.read_los_setting
+
+    def changed(conn, name, day, **kwargs):
+        row = original(conn, name, day, **kwargs)
+        return replace(row, value={**row.value, "clock": "31 days"}) if name == key and row else row
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    assert _arithmetic(rt, rule, trigger).due_at == date(2027, 4, 3)
+
+    def missing(conn, name, day, **kwargs):
+        return None if name == key else original(conn, name, day, **kwargs)
+
+    monkeypatch.setattr(suite_data, "read_los_setting", missing)
+    result = _arithmetic(rt, rule, trigger)
+    assert result.due_at is None and "review" in result.note
+
+
+@pytest.mark.parametrize(
+    ("native", "key", "initial", "changed_date"),
+    [
+        ("DL-20", "deadline.dl_20.row_22", date(2027, 3, 5), date(2027, 3, 4)),
+        ("DL-21", "deadline.dl_21.row_23", date(2027, 4, 19), date(2027, 4, 20)),
+    ],
+)
+def test_committee_clocks_use_meeting_date_and_checked_row(rt, monkeypatch, native, key, initial, changed_date):
+    from los.deadlines.engine import load_rules
+    from los.deadlines.notice_clocks import committee_decision_due, committee_notice_due
+    from los.workflow.events import Event
+
+    rule = next(row for row in load_rules(rt.reference_dir) if row.spec_id == native)
+    when = at(2027, 3, 3)
+    trigger = Event(1, "APP1", rule.trigger, when, when, "u1", {"meeting_date": "2027-03-20"})
+    read = committee_notice_due if native == "DL-20" else committee_decision_due
+    assert read(rt, "APP1", rule, trigger).due_at == initial
+    original = suite_data.read_los_setting
+
+    def changed(conn, name, day, **kwargs):
+        row = original(conn, name, day, **kwargs)
+        count = 16 if native == "DL-20" else 31
+        return replace(row, value={**row.value, "clock": f"{count} days"}) if name == key and row else row
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    assert read(rt, "APP1", rule, trigger).due_at == changed_date
+    monkeypatch.setattr(suite_data, "read_los_setting", lambda conn, name, day, **kw: None)
+    result = read(rt, "APP1", rule, trigger)
+    assert result.due_at is None and "review" in result.note
+
+
+def test_hpml_closing_copy_wait_uses_checked_clock(grt, monkeypatch):  # noqa: F811
+    from datetime import UTC, datetime
+
+    from los.workflow.events import events_of, record_event
+    from los.workflow.gates.valuation_copy import valuation_copy_assessment
+    from tests.workflow import test_hpml_closing_evidence as cases
+
+    cases._row(grt, "party", "P2")
+    cases._fact(grt, "party", "P2", "party_kind", "individual")
+    cases._row(grt, "application_party", "AP2", application_id=cases.APP, party_id="P2")
+    cases._fact(grt, "application_party", "AP2", "role", "co_applicant")
+    cases._valuation(grt, "CHECKED-COPY-V", "APPRAISER1")
+    version = next(e for e in events_of(grt, cases.APP, "EV-08") if e.payload.get("valuation_id") == "CHECKED-COPY-V")
+    record_event(
+        grt,
+        cases.APP,
+        "appraisal_copy_delivered",
+        by="setup",
+        occurred_at=datetime(2027, 2, 20, tzinfo=UTC),
+        payload={
+            "valuation_id": "CHECKED-COPY-V",
+            "version_event_id": version.event_id,
+            "recipient_party_id": "P2",
+            "method": "in_person",
+        },
+    )
+    closing = date(2027, 3, 1)
+    assert valuation_copy_assessment(grt, cases.APP, closing, hpml=True)[0]
+    original = suite_data.read_los_setting
+
+    def changed(conn, name, day, **kwargs):
+        row = original(conn, name, day, **kwargs)
+        if name == "deadline.dl_16_waiting.row_18" and row:
+            return replace(row, value={**row.value, "clock": "10 business days"})
+        return row
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    assert not valuation_copy_assessment(grt, cases.APP, closing, hpml=True)[0]
+
+    def missing(conn, name, day, **kwargs):
+        return None if name == "deadline.dl_16_waiting.row_18" else original(conn, name, day, **kwargs)
+
+    monkeypatch.setattr(suite_data, "read_los_setting", missing)
+    valid, reason, _ = valuation_copy_assessment(grt, cases.APP, closing, hpml=True)
+    assert not valid and "review" in reason
+
+
+def test_hmda_annual_due_uses_reporting_year_end_and_checked_row(rt, monkeypatch):
+    from los.deadlines.notice_clocks import annual_due_for_year
+
+    assert annual_due_for_year(2027, rt=rt) == date(2028, 3, 1)
+    original = suite_data.read_los_setting
+
+    def changed(conn, name, day, **kwargs):
+        row = original(conn, name, day, **kwargs)
+        if name == "hmda.annual_reporting" and row:
+            assert day == date(2027, 12, 31)
+            return replace(row, value={**row.value, "month_day": "03-02"})
+        return row
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    assert annual_due_for_year(2027, rt=rt) == date(2028, 3, 2)
+
+    def missing(conn, name, day, **kwargs):
+        return None if name == "hmda.annual_reporting" else original(conn, name, day, **kwargs)
+
+    monkeypatch.setattr(suite_data, "read_los_setting", missing)
+    assert annual_due_for_year(2027, rt=rt) is None
+
+
+def test_review_request_window_uses_receipt_date_and_checked_row(rt, monkeypatch):
+    from los.deadlines.notice_clocks import review_window_end
+    from los.errors import ControlError
+    from los.workflow.events import Event
+
+    when = at(2027, 3, 1)
+    event = Event(1, "APP1", "EV-11", when, when, "u1", {"received_at": "2027-03-03"})
+    assert review_window_end(rt, event) == date(2027, 4, 2)
+    original = suite_data.read_los_setting
+
+    def changed(conn, name, day, **kwargs):
+        row = original(conn, name, day, **kwargs)
+        if name == "deadline.dl_19.row_21" and row:
+            assert day == date(2027, 3, 3)
+            return replace(row, value={**row.value, "clock": "31 days"})
+        return row
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    assert review_window_end(rt, event) == date(2027, 4, 3)
+    monkeypatch.setattr(suite_data, "read_los_setting", lambda *args, **kwargs: None)
+    with pytest.raises(ControlError, match="clock needs review"):
+        review_window_end(rt, event)
+
+
+def test_trid_receipt_presumption_is_dated_and_actual_receipt_wins(rt, monkeypatch):
+    from los.deadlines.trid import receipt_day
+    from los.workflow.events import Event
+
+    when = at(2027, 3, 3)
+    event = Event(1, "APP1", "revised_le_received", when, when, "u1", {"receipt_basis": "presumed"})
+    assert receipt_day(rt, event, presumed_by_default=True) == date(2027, 3, 6)
+    original = suite_data.read_los_setting
+
+    def changed(conn, name, day, **kwargs):
+        row = original(conn, name, day, **kwargs)
+        return replace(row, value=4) if name == "trid.presumed_receipt.after_mailing" and row else row
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    assert receipt_day(rt, event, presumed_by_default=True) == date(2027, 3, 8)
+    actual = replace(event, payload={"receipt_basis": "presumed", "received_at": "2027-03-04"})
+    assert receipt_day(rt, actual, presumed_by_default=True) == date(2027, 3, 4)
+    monkeypatch.setattr(suite_data, "read_los_setting", lambda *args, **kwargs: None)
+    assert receipt_day(rt, event, presumed_by_default=True) is None
+    assert receipt_day(rt, actual, presumed_by_default=True) == date(2027, 3, 4)
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "deadline.dl_09a.row_5",
+        "deadline.dl_09a.row_6",
+        "deadline.dl_16.row_17",
+        "deadline.dl_18.row_20",
+    ],
+)
+def test_qualitative_deadline_source_must_match_duty(rt, monkeypatch, key):
+    from los.deadlines.engine import checked_qualitative_clock
+
+    day = date(2027, 3, 3)
+    assert checked_qualitative_clock(rt, key, day)
+    original = suite_data.read_los_setting
+
+    def changed(conn, name, when, **kwargs):
+        row = original(conn, name, when, **kwargs)
+        return replace(row, value={**row.value, "legal_event": "unsupported event"}) if name == key and row else row
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    assert not checked_qualitative_clock(rt, key, day)
+    monkeypatch.setattr(suite_data, "read_los_setting", lambda *args, **kwargs: None)
+    assert not checked_qualitative_clock(rt, key, day)
+
+
+@pytest.mark.parametrize(
+    ("native", "key", "units", "initial", "changed_date"),
+    [
+        ("DL-11", "deadline.dl_11.row_8", "days", date(2027, 4, 2), date(2027, 4, 3)),
+        ("DL-15", "deadline.dl_15.row_16", "business days", date(2027, 3, 8), date(2027, 3, 9)),
+        ("DL-16 waiting", "deadline.dl_16_waiting.row_18", "business days", date(2027, 3, 8), date(2027, 3, 9)),
+    ],
+)
+def test_notice_deadline_consumers_use_checked_row(rt, monkeypatch, native, key, units, initial, changed_date):
+    from los.deadlines import notice_clocks
+    from los.deadlines.engine import load_rules
+    from los.workflow.events import Event
+
+    rule = next(row for row in load_rules(rt.reference_dir) if row.spec_id == native)
+    when = at(2027, 3, 3)
+    trigger = Event(2, "APP1", rule.trigger, when, when, "u1")
+    if native == "DL-11":
+        prior = at(2027, 3, 1)
+        notice = Event(1, "APP1", notice_clocks.NOTICE_DELIVERED, prior, prior, "u1")
+        monkeypatch.setattr(notice_clocks, "events_of", lambda *args: [notice])
+        function = notice_clocks.statement_of_reasons_due
+    elif native == "DL-15":
+        rt.conn.execute(
+            "INSERT INTO determination (rule_id, rule_version, subject_entity, subject_id, outcome, details, "
+            "evaluated_at) VALUES ('AR-05', '1', 'application', 'APP1', 'hpml', '{}', ?)",
+            (when.isoformat(),),
+        )
+        function = notice_clocks.hpml_disclosure_due
+    else:
+        monkeypatch.setattr(notice_clocks, "copy_receipt_day", lambda *args: date(2027, 3, 3))
+        function = notice_clocks.hpml_copy_waiting
+    assert function(rt, "APP1", rule, trigger).due_at == initial
+    original = suite_data.read_los_setting
+
+    def changed(conn, name, day, **kwargs):
+        row = original(conn, name, day, **kwargs)
+        count = 31 if native == "DL-11" else 4
+        return replace(row, value={**row.value, "clock": f"{count} {units}"}) if name == key and row else row
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    assert function(rt, "APP1", rule, trigger).due_at == changed_date
+    monkeypatch.setattr(suite_data, "read_los_setting", lambda *args, **kwargs: None)
+    result = function(rt, "APP1", rule, trigger)
+    assert result.due_at is None and "review" in result.note
+
+
+@pytest.mark.parametrize(
+    ("native", "key", "trigger_type"),
+    [
+        ("DL-09a", "deadline.dl_09a.row_5", "notice_of_incompleteness_sent"),
+        ("DL-09a", "deadline.dl_09a.row_6", "notice_sent:N-02"),
+        ("DL-16", "deadline.dl_16.row_17", "EV-08"),
+        ("DL-18", "deadline.dl_18.row_20", "EV-10"),
+    ],
+)
+def test_qualitative_duty_consumers_hold_unavailable_source(rt, monkeypatch, native, key, trigger_type):
+    from los.deadlines import notice_clocks
+    from los.deadlines.engine import load_rules
+    from los.workflow.events import Event
+
+    rule = next(row for row in load_rules(rt.reference_dir) if row.spec_id == native and row.trigger == trigger_type)
+    when = at(2027, 3, 3)
+    event = Event(1, "APP1", trigger_type, when, when, "u1")
+    if native == "DL-09a":
+        monkeypatch.setattr(notice_clocks, "incomplete_notice_proved", lambda *args: (True, date(2027, 4, 2)))
+        function = notice_clocks.incompleteness_cure_due
+    elif native == "DL-16":
+        function = notice_clocks.hpml_copy_due
+    else:
+        function = notice_clocks.decision_notice_due
+    result = function(rt, "APP1", rule, event)
+    assert result is not None and "review" not in result.note
+    original = suite_data.read_los_setting
+
+    def changed(conn, name, day, **kwargs):
+        row = original(conn, name, day, **kwargs)
+        return replace(row, value={**row.value, "legal_event": "wrong event"}) if name == key and row else row
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    result = function(rt, "APP1", rule, event)
+    assert result.due_at is None and "review" in result.note
+    monkeypatch.setattr(suite_data, "read_los_setting", lambda *args, **kwargs: None)
+    result = function(rt, "APP1", rule, event)
+    assert result.due_at is None and "review" in result.note
+
+
+from tests.notices.test_n01_n03 import app_rt as n01_rt  # noqa: E402, F401
+from tests.services.test_review import denied as review_denied  # noqa: E402, F401
+
+
+def test_n01_review_window_uses_checked_row(n01_rt, monkeypatch):  # noqa: F811
+    from los.errors import ControlError
+    from los.notices.render import notice_of_action_data
+    from tests.notices.test_n01_n03 import APP, DECISION
+
+    assert notice_of_action_data(n01_rt, APP, DECISION)["review_request_days"] == 30
+    original = suite_data.read_los_setting
+
+    def changed(conn, name, day, **kwargs):
+        row = original(conn, name, day, **kwargs)
+        return replace(row, value={**row.value, "clock": "31 days"}) if name == "deadline.dl_19.row_21" and row else row
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    assert notice_of_action_data(n01_rt, APP, DECISION)["review_request_days"] == 31
+
+    def missing(conn, name, day, **kwargs):
+        return None if name == "deadline.dl_19.row_21" else original(conn, name, day, **kwargs)
+
+    monkeypatch.setattr(suite_data, "read_los_setting", missing)
+    with pytest.raises(ControlError, match="clock needs review"):
+        notice_of_action_data(n01_rt, APP, DECISION)
+
+
+def test_committee_scheduling_checks_dated_notice_clock(review_denied, monkeypatch):  # noqa: F811
+    from los.errors import ControlError
+    from los.services.review import schedule_committee
+    from tests.services.test_review import APP, USER, to_review
+
+    to_review(review_denied)
+    original = suite_data.read_los_setting
+
+    def changed(conn, name, day, **kwargs):
+        row = original(conn, name, day, **kwargs)
+        return replace(row, value={**row.value, "clock": "16 days"}) if name == "deadline.dl_20.row_22" and row else row
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    with pytest.raises(ControlError, match="less than 16 days"):
+        schedule_committee(review_denied, APP, date(2027, 3, 16), by=USER)
+
+    def missing(conn, name, day, **kwargs):
+        return None if name == "deadline.dl_20.row_22" else original(conn, name, day, **kwargs)
+
+    monkeypatch.setattr(suite_data, "read_los_setting", missing)
+    with pytest.raises(ControlError, match="clock needs review"):
+        schedule_committee(review_denied, APP, date(2027, 3, 17), by=USER)
+    monkeypatch.setattr(suite_data, "read_los_setting", original)
+    assert schedule_committee(review_denied, APP, date(2027, 3, 16), by=USER)
+
+
+def test_external_hmda_submission_uses_checked_annual_clock(rt, monkeypatch):
+    from los.errors import WorkflowError
+    from los.reports.hmda_completion import record_submission
+
+    rt.clock.set(at(2029, 3, 5))
+    body = {
+        "submitted_at": at(2027, 3, 2).isoformat(),
+        "issuing_agency": "Fictional regulator",
+        "acknowledgment": "DEMO-ACK",
+        "certifier": "Demo certifier",
+        "supporting_document": "Demo document",
+    }
+    assert record_submission(rt, "2026", body, by="u1")["status"] == "missed"
+    original = suite_data.read_los_setting
+
+    def changed(conn, name, day, **kwargs):
+        row = original(conn, name, day, **kwargs)
+        return (
+            replace(row, value={**row.value, "month_day": "03-02"}) if name == "hmda.annual_reporting" and row else row
+        )
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    body["submitted_at"] = at(2028, 3, 2).isoformat()
+    assert record_submission(rt, "2027", body, by="u1")["status"] == "met"
+    monkeypatch.setattr(suite_data, "read_los_setting", lambda *args, **kwargs: None)
+    body["submitted_at"] = at(2029, 3, 2).isoformat()
+    with pytest.raises(WorkflowError, match="annual reporting clock needs review"):
+        record_submission(rt, "2028", body, by="u1")
+    assert rt.conn.execute("SELECT 1 FROM hmda_external_submission WHERE reporting_year=2028").fetchone() is None
+
+
+def test_hmda_daily_job_uses_checked_annual_clock(rt, monkeypatch):
+    from los.services.daily import _year_end
+    from tests.services.test_d13_setting import _events, _setup
+
+    _setup(rt)
+    rt.conn.execute("SAVEPOINT annual_probe")
+    assert _year_end(rt, date(2028, 1, 3)) == 0
+    assert _events(rt)[0]["due_date"] == "2028-03-01"
+    rt.conn.execute("ROLLBACK TO annual_probe")
+    original = suite_data.read_los_setting
+
+    def changed(conn, name, day, **kwargs):
+        row = original(conn, name, day, **kwargs)
+        return (
+            replace(row, value={**row.value, "month_day": "03-02"}) if name == "hmda.annual_reporting" and row else row
+        )
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    assert _year_end(rt, date(2028, 1, 3)) == 0
+    assert _events(rt)[0]["due_date"] == "2028-03-02"
+    rt.conn.execute("ROLLBACK TO annual_probe")
+
+    def missing(conn, name, day, **kwargs):
+        return None if name == "hmda.annual_reporting" else original(conn, name, day, **kwargs)
+
+    monkeypatch.setattr(suite_data, "read_los_setting", missing)
+    assert _year_end(rt, date(2028, 1, 3)) == 1
+    assert not _events(rt)

@@ -18,7 +18,6 @@ from datetime import date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from los.calendars import presumed_receipt
 from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
 from los.deadlines.engine import applies, load_rules
@@ -636,7 +635,11 @@ def record_receipt(
             raise FactError("An in-person TRID disclosure requires actual receipt.", spec_ids=("CAL-2",))
         zone = ZoneInfo(INSTITUTION_ZONE)
         sent_day = datetime.fromisoformat(comm["sent_at"]).astimezone(zone).date()
-        expected = presumed_receipt(sent_day, rt.calendars)
+        from los.deadlines.engine import checked_presumed_receipt
+
+        expected = checked_presumed_receipt(rt, sent_day)
+        if expected is None:
+            raise ControlError("The dated TRID receipt clock needs review.", spec_ids=("CAL-2",))
         if received_at.astimezone(zone).date() != expected:
             raise FactError(f"The presumed receipt date is {expected}.", spec_ids=("CAL-2",))
     row = _notice(rt, notice_id)

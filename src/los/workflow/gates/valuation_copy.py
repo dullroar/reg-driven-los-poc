@@ -3,7 +3,7 @@
 from datetime import date
 
 from los.calendars import BD_G, WAITING, add_days, reg_b_business_days
-from los.deadlines.engine import REG_B, copy_receipt_day, dated_reg_b_calendar, event_day
+from los.deadlines.engine import REG_B, checked_trid_clock, copy_receipt_day, dated_reg_b_calendar, event_day
 from los.deadlines.valuation_evidence import _copy_recipients, eligible_valuation_applicants
 from los.runtime import Runtime
 from los.workflow.events import events_of
@@ -41,13 +41,16 @@ def valuation_copy_assessment(
         )
 
     def wait_until(day):
+        count = checked_trid_clock(rt, "DL-16 waiting", day, 3) if hpml else 3
+        if count is None:
+            return None
         calendar = BD_G if hpml else dated_reg_b_calendar(rt, day, notice=False, application_id=application_id)
         if calendar is None:
             return None
         return (
-            reg_b_business_days(day, 3, WAITING, rt.calendars)
+            reg_b_business_days(day, count, WAITING, rt.calendars)
             if calendar == REG_B
-            else add_days(day, 3, calendar, rt.calendars)
+            else add_days(day, count, calendar, rt.calendars)
         )
 
     def timely(day):

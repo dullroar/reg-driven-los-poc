@@ -14,7 +14,6 @@ from los.calc.tolerance_revision import (
     credit_revision_baseline,
     revised_baseline,
 )
-from los.calendars import presumed_receipt
 from los.clock import INSTITUTION_ZONE
 from los.errors import FactError
 from los.services.trid_completion import TOLERANCE_EVIDENCE, TOLERANCE_REVISION
@@ -302,7 +301,11 @@ def preview(rt, app, request, *, at=None, require_final=False):
             if kind == "LE" and row["received_at"]:
                 received = datetime.fromisoformat(row["received_at"]).astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
             elif kind == "LE" and row["method"] != "in_person":
-                received = presumed_receipt(delivered, rt.calendars)
+                from los.deadlines.engine import checked_presumed_receipt
+
+                received = checked_presumed_receipt(rt, delivered)
+                if received is None:
+                    return None
             else:
                 received = delivered
             revised_charges = snapshot.get("tolerance_charges")

@@ -143,7 +143,12 @@ def schedule_committee(
     found = rt.params.get("committee_meeting_notice_days", today)
     if found is None:
         raise ControlError("The parameter 'committee_meeting_notice_days' is not set.", spec_ids=("DL-20",))
-    notice_days = int(found[0])
+    from los.deadlines.engine import checked_trid_clock
+
+    legal_days = checked_trid_clock(rt, "DL-20", meeting_date, int(found[0]))
+    if legal_days is None:
+        raise ControlError("The dated committee notice clock needs review.", spec_ids=("DL-20",))
+    notice_days = max(int(found[0]), legal_days)
     if meeting_date < today + timedelta(days=notice_days):
         raise ControlError(
             f"The meeting on {meeting_date.isoformat()} leaves less than {notice_days} days of notice.",

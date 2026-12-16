@@ -298,12 +298,18 @@ def notice_of_action_data(
         reasons = _ranked_reasons(rt, _fact(rt, "credit_decision", decision_id, "adverse_reasons"))
         if not reasons:
             raise FactError("An adverse decision needs at least one principal reason (N-01).", spec_ids=("N-R1",))
+    from los.deadlines.engine import checked_trid_clock
+
+    legacy_days = int(_param(rt, "review_request_days"))
+    review_days = checked_trid_clock(rt, "DL-19", rt.clock.today(), legacy_days)
+    if review_days is None:
+        raise ControlError("The dated review request clock needs review.", spec_ids=("DL-19",))
     return {
         "action_statement": _ACTION_STATEMENTS[decision],
         "creditor_name": _creditor_name(rt),
         "creditor_address": _param(rt, "institution_address"),
         "ecoa_agency_name_address": _param(rt, "ecoa_agency_name_address"),
-        "review_request_days": _param(rt, "review_request_days"),
+        "review_request_days": review_days,
         "reasons": reasons,
         "consumer_report": (
             _consumer_report_content(rt, application_id, decision_id, recipient, recipients)
