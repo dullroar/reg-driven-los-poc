@@ -101,7 +101,12 @@ def reader_tree(root: Path, matrix: list[str]) -> None:
     write(
         root,
         "README.md",
-        "# P\n\nNot legal advice. MIT license.\n\n## Quick start\n\nuv sync, los init-db, los load, los serve\n"
+        "# P\n\nNot legal advice. MIT license. See [GETTING_STARTED.md](GETTING_STARTED.md).\n",
+    )
+    write(
+        root,
+        "GETTING_STARTED.md",
+        "# Getting started\n\n## Quick start\n\nuv sync, los init-db, los load, los serve\n"
         "\nNo screens: los serve-api\n",
     )
     write(
@@ -126,12 +131,14 @@ def test_reader_valid_tree_passes(docs_check, tmp_path):
 def test_reader_finds_each_fault(docs_check, tmp_path):
     matrix = ["| ID | Title |", "| AR-01 | Primary purpose |"]
     reader_tree(tmp_path, matrix)
-    write(tmp_path, "README.md", "# P\n\n## Start\n\nuv sync\n")
+    write(tmp_path, "README.md", "# P\n\nNo license or setup link.\n")
+    write(tmp_path, "GETTING_STARTED.md", "# Start\n\n## Start\n\nuv sync\n")
     write(tmp_path, "docs/architecture.md", "# A\n\nSee `plans/los-poc/architecture.md`.\n")
     write(tmp_path, "docs/new-guide.md", "# N\n")
     (tmp_path / "docs" / "extending.md").unlink()
     text = "\n".join(docs_check.check_reader(tmp_path, [*matrix, "| AR-02 | Dwelling flags |"]))
     for expected in (
+        "link to `GETTING_STARTED.md`",
         "no section `## Quick start`",
         "does not name `los serve`",
         "with no screens (`los serve-api`)",

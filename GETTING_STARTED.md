@@ -78,3 +78,33 @@ The review is explicitly requested. If the reviewer is not configured or cannot 
 To change a shared setting, make the approved change in Foundation, export a new verified bundle, and install that same bundle in both products. A local unmatched change is not a published release. Follow the Foundation and importer instructions; never rewrite historical determinations or booked snapshots. `python3 scripts/import_rdd.py --check` verifies the installed local release. `python3 scripts/project_rdd.py --check` checks the LOS projection.
 
 For a disconnected review, check the paths, executability, matching bundle and current snapshot; then run the review again. The recorded diagnostics and [demo assumptions](docs/rdd-demo-assumptions.md) distinguish missing source evidence from a failed process. Do not paste loan data into logs. Remove the two reviewer variables to run without the paired reviewer.
+
+## Map of the repository
+
+| Path | What it holds |
+| --- | --- |
+| [docs/](./docs/README.md) | Documents for humans. The specification is in [docs/spec/](./docs/spec/regulation-driven-loan-origination-requirements.md). |
+| [docs/job-aids/](./docs/job-aids/README.md) | One job aid for each job role and one for the other roles, with images and browser walks. |
+| [docs/data-dictionary.md](./docs/data-dictionary.md) | Each table of the database: its columns, types, keys and meaning. |
+| [docs/openapi.json](./docs/openapi.json) | The OpenAPI description of the API. The running product shows it at `/api/docs`. |
+| `src/los/` | The product, in layers. `operations/` is the one way in. `api/` and `web/` are clients of it. |
+| `tests/` | The tests. Each test that proves a specification ID names it. |
+| `data/reference/` | The catalog, the parameters, the calendars and the rule tables, as CSV. |
+| `data/seed/` | The demonstration scenarios, as CSV. |
+| `data/demo/` | The demonstration applications, as lists of operation calls. |
+| `launch/` | The launchers that start the demonstration with Docker. |
+| `examples/` | A client that uses the API only. |
+| [test-cases/](./test-cases/README.md) | The system test: the test plan, the test cases, synthetic loan files and the result of each test run. |
+| `scripts/` | Scripts for agents and CI. |
+| `tools/` | Tools for the operator and the plan driver. |
+| [AGENTS.md](./AGENTS.md) | Rules for agents. `CLAUDE.md` points to it. |
+| `memory/` | Facts for agents. One file for each fact. |
+| The folder `plans` | Work plans that agents run. |
+
+## Technical reading list
+
+1. [docs/walkthrough/README.md](./docs/walkthrough/README.md): seven pages, from a regulation to working code.
+2. [docs/architecture.md](./docs/architecture.md): the layers, the fact pattern and the request path of one act.
+3. [docs/extending.md](./docs/extending.md): what to replace to build a real system, and recipes to extend this one.
+4. [docs/traceability.md](./docs/traceability.md): each specification ID with its code and its tests.
+5. [docs/api.md](./docs/api.md): how values travel and what the errors mean.

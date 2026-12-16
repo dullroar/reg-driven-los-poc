@@ -10,10 +10,12 @@ Commands:
   walkthrough   The pages of `docs/walkthrough/`. Each page of the fixed list exists, has a title, has an
                 exercise section and three or more excerpts. Each path in backticks exists. Each excerpt is real:
                 a line `Source: \\`path\\`` followed by a code block whose lines are in that file, in one piece.
-  reader        `README.md`, `docs/README.md`, `docs/architecture.md`, `docs/extending.md`,
+  reader        `README.md`, `GETTING_STARTED.md`, `docs/README.md`, `docs/architecture.md`, `docs/extending.md`,
                 `docs/demo-script.md`, `docs/batch-waves.md`, `docs/traceability.md`, `docs/api.md`. Each exists.
-                Each path in backticks exists. The quick start names the four commands. The README says how to
-                run the product with no screens (`los serve-api`). The index lists every document.
+                Each path in backticks exists. `GETTING_STARTED.md` holds the quick start (`uv sync`, `los init-db`,
+                `los load`, `los serve`) and headless API command (`los serve-api`), while `README.md` links to
+                `GETTING_STARTED.md`, states that the project is not legal advice, and names the license.
+                The index lists every document.
                 The architecture has a diagram. The traceability table is equal to `scripts/trace.py matrix`.
                 (The table of operations in `docs/api.md` has its own check: `check_api_parity.py --docs`.)
 
@@ -38,8 +40,8 @@ PAGES = (
     "07-a-change-in-the-law"
 ).split()
 READER = (
-    "README.md docs/README.md docs/architecture.md docs/extending.md docs/demo-script.md docs/batch-waves.md "
-    "docs/traceability.md docs/api.md"
+    "README.md GETTING_STARTED.md docs/README.md docs/architecture.md docs/extending.md docs/demo-script.md "
+    "docs/batch-waves.md docs/traceability.md docs/api.md"
 ).split()
 QUICK_START = ("uv sync", "los init-db", "los load", "los serve")
 HEADLESS = "los serve-api"  # the command that serves the API with no screens
@@ -146,17 +148,23 @@ def check_reader(root: Path, matrix: list[str] | None = None) -> list[str]:
         problems += paths_problems(root, name, texts[name])
     readme = texts.get("README.md", "")
     if readme:
-        if not re.search(r"^## Quick start", readme, re.M):
-            problems.append("README.md: no section `## Quick start`")
-        problems += [
-            f"README.md: the quick start does not name `{command}`" for command in QUICK_START if command not in readme
-        ]
-        if HEADLESS not in readme:
-            problems.append(f"README.md: it must say how to run the product with no screens (`{HEADLESS}`)")
+        if "GETTING_STARTED.md" not in readme:
+            problems.append("README.md: it must link to `GETTING_STARTED.md` for technical setup")
         if "not legal advice" not in readme.lower():
             problems.append("README.md: it must say that the project is not legal advice")
         if "MIT" not in readme:
             problems.append("README.md: it must name the license (MIT)")
+    guide = texts.get("GETTING_STARTED.md", "")
+    if guide:
+        if not re.search(r"^## Quick start", guide, re.M):
+            problems.append("GETTING_STARTED.md: no section `## Quick start`")
+        problems += [
+            f"GETTING_STARTED.md: the quick start does not name `{command}`"
+            for command in QUICK_START
+            if command not in guide
+        ]
+        if HEADLESS not in guide:
+            problems.append(f"GETTING_STARTED.md: it must say how to run the product with no screens (`{HEADLESS}`)")
     index = texts.get("docs/README.md", "")
     if index:
         for entry in sorted((root / "docs").iterdir()):

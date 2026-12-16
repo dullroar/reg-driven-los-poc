@@ -37,8 +37,8 @@ def validate(root=ROOT):
             (n for n in names if re.fullmatch(r"ppt/slides/slide\d+\.xml", n)),
             key=lambda n: int(re.search(r"\d+", n).group()),
         )
-        if len(slides) != 12:
-            errors.append(f"deck has {len(slides)} slides, expected 12")
+        if len(slides) != 15:
+            errors.append(f"deck has {len(slides)} slides, expected 15")
         paragraphs = []
         for name in slides:
             xml = ET.fromstring(deck.read(name))
@@ -57,7 +57,7 @@ def validate(root=ROOT):
         for row in rows:
             target = f"{row['heading']} — {row['name']}"
             found = [(name, links) for name, text, links in paragraphs if target in text]
-            expected_slide = f"ppt/slides/slide{7 + rows.index(row) // 3}.xml"
+            expected_slide = f"ppt/slides/slide{13 + rows.index(row) // 6}.xml"
             if len(found) != 1 or found[0][0] != expected_slide or row["authority_url"] not in found[0][1]:
                 errors.append(f"deck: missing, duplicate, misplaced or unlinked {row['key']}")
         for label, target in (
