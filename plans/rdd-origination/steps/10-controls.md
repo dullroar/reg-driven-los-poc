@@ -19,9 +19,11 @@ touches:
   - src/los/reports/**
   - src/los/workflow/**
   - src/los/operations/**
+  - src/los/api/openapi.py
   - src/los/web/forms.py
   - src/los/web/routes/applications.py
   - src/los/web/templates/applications/credit_reports.html
+  - src/los/web/templates/home/index.html
   - src/los/rdd_continuity.py
   - src/los/suite_data.py
   - src/los/rules/base.py
@@ -68,6 +70,8 @@ Strict coverage accounts for all configurable sites, rejecting dead settings and
 The exact Bash gate is in the header. Use isolated temporary files and synthetic data. For a new test module require actual executed assertions. Record any missing verification, remaining risk and next command. Do not claim completion on an empty discovery run. Keep the gate unchanged. Follow the driver for status and evidence.
 
 Generate both API descriptions after registering the scoped flood review operations.
+Declare the credit report simulator query and render the decision notice controls
+with readable worklist labels.
 
 ## Resume notes
 
