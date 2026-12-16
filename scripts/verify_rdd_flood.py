@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT / "test-cases"))
 
 from cases import hp01  # noqa: E402
 from flows import child, record, set_clock  # noqa: E402
-from harness import Api, Case, CaseResult  # noqa: E402
+from harness import Api, Case, CaseResult, CheckFailed  # noqa: E402
 from verify_rdd_join import (  # noqa: E402
     _http,
     _initialize,
@@ -47,7 +47,15 @@ def _book(api, close_day, *, contents_amount=None):
         if stage == "before_estimate":
             app, request = ids["app"], ids["request"]
             selected.update(application=app, request=request)
-            if contents_amount is not None:
+            if contents_amount is None:
+                record(
+                    case,
+                    "credit_request",
+                    request,
+                    {"flood_contents_collateral": json.dumps({"pledged": False})},
+                    source="document",
+                )
+            else:
                 record(
                     case,
                     "credit_request",
@@ -91,7 +99,6 @@ def _book(api, close_day, *, contents_amount=None):
                 {
                     "contents_coverage": contents_amount,
                     "flood_contents_building_id": ids["flood_structure"],
-                    "building_allocations": json.dumps({ids["flood_structure"]: "250000.00"}),
                 }
                 if contents_amount is not None
                 else {}
@@ -110,6 +117,7 @@ def _book(api, close_day, *, contents_amount=None):
                     "expiry_date": "2028-03-01",
                     "mortgagee_clause": "Demonstration Farm Credit ACA",
                     "building_coverage": "250000.00",
+                    "building_allocations": json.dumps({ids["flood_structure"]: "250000.00"}),
                     **contents_policy,
                 },
                 source="document",
@@ -147,7 +155,10 @@ def _book(api, close_day, *, contents_amount=None):
         elif stage == "before_closing":
             set_clock(case, close_day)
 
-    hp01(Case(Api(str(api.client.base_url)), result), checkpoint=checkpoint, configure_persona=configure)
+    try:
+        hp01(Case(Api(str(api.client.base_url)), result), checkpoint=checkpoint, configure_persona=configure)
+    except CheckFailed as error:
+        raise ValueError(f"flood booking failed: {result.checks[-1].detail}") from error
     if not result.passed or not selected:
         raise ValueError("the designated flood booking did not pass")
     return selected["application"], selected["request"]

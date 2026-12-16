@@ -217,7 +217,7 @@ def _validate_output(kind, output):
             raise ValueError("test witness did not pass without skips")
     elif kind == "d07":
         lines = output.splitlines()
-        if len(lines) != 3 or [line.split()[0] for line in lines] != ["complete", "review", "missing"]:
+        if len(lines) != 3 or [line.partition(" ")[0] for line in lines] != ["complete", "review", "missing"]:
             raise ValueError("unexpected D07 result")
     elif kind == "d19":
         if output.splitlines() != [

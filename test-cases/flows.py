@@ -633,6 +633,27 @@ def clear_closing_gate(c: Case, app, ids, notice_body) -> list[str]:
                         )
             elif code == "DL-25_NOT_MET":
                 c.ok(c.api.post(f"/applications/{app}/notices/N-05/send", notice_body, OFFICER), "send N-05")
+            elif code == "DL-28_NOT_MET":
+                options = c.ok(c.api.get(f"/applications/{app}/deadlines", OFFICER), "read current insurance duties")
+                choices = [item for item in options["insurance_options"] if item["credit_request_id"] == ids["request"]]
+                c.need(
+                    bool(choices),
+                    "current flood insurance evidence supports a condition",
+                    c.api.get(f"/applications/{app}/closing", OFFICER).body,
+                )
+                for duty in choices:
+                    c.ok(
+                        c.api.post(
+                            f"/applications/{app}/conditions",
+                            {
+                                "condition": "flood_insurance_in_force",
+                                "deadline_id": duty["deadline_id"],
+                                "note": "Synthetic current building coverage recorded",
+                            },
+                            OFFICER,
+                        ),
+                        "record current flood insurance condition",
+                    )
             elif code == "DL-26_NOT_MET":
                 choices = c.ok(
                     c.api.get(f"/applications/{app}/flood-determination-completion-options", OFFICER),

@@ -8,8 +8,8 @@ https://ww3.fca.gov/readingrm/infomemo/Lists/InformationMemorandums/Attachments/
 These are synthetic operational replays, not historical loans or evidence that
 the frozen 2026 reviewer release was installed on those past dates. A missing
 loan event and unrecorded material changes are never inferred away.
-The demonstration lender's lending_limit_base_as_of is 2027-02-28, so the
-2026 bookings do not establish historically valid underwriting.
+The demonstration lender has no verified historical role and underwriting evidence
+for these dates. The historical cases remain held; the 2027 booking is separate.
 """
 
 from __future__ import annotations
@@ -37,7 +37,11 @@ def synthetic_native_boundary():
 import json
 from compliance_mcp.hvcre.rules import evaluate_hvcre
 cases = [
+    {"loan_date": "2024-12-31"},
     {"loan_date": "2025-01-01"},
+    {"loan_date": "2025-12-31"},
+    {"loan_date": "2026-01-01"},
+    {"loan_date": "2026-01-02"},
     {"loan_date": "2025-01-01", "material_change_after_closing": False},
     {"loan_date": "2025-01-01", "material_change_after_closing": True, "material_change_date": "2026-01-01"},
 ]
@@ -51,9 +55,31 @@ print(json.dumps([[r["outcome"] for r in evaluate_hvcre(case)["rule_results"][:2
         timeout=15,
     )
     values = json.loads(result.stdout)
-    if values != [["applies", "unable_to_determine"], ["applies", "does_not_apply"], ["applies", "applies"]]:
+    if values != [
+        ["unable_to_determine", "unable_to_determine"],
+        ["applies", "unable_to_determine"],
+        ["applies", "unable_to_determine"],
+        ["applies", "applies"],
+        ["applies", "applies"],
+        ["applies", "does_not_apply"],
+        ["applies", "applies"],
+    ]:
         raise ValueError("the synthetic native 2025 boundary changed")
-    return dict(zip(("change_unknown", "no_material_change", "change_on_2026_01_01"), values, strict=True))
+    return dict(
+        zip(
+            (
+                "2024-12-31",
+                "2025-01-01",
+                "2025-12-31",
+                "2026-01-01",
+                "2026-01-02",
+                "no_material_change",
+                "change_on_2026_01_01",
+            ),
+            values,
+            strict=True,
+        )
+    )
 
 
 def observe():
@@ -62,7 +88,7 @@ def observe():
     rows = []
     with tempfile.TemporaryDirectory(prefix="los-hvcre-dates-") as folder:
         root = Path(folder)
-        for day in ("2024-12-31", "2025-01-01", "2025-12-31", "2026-01-01", "2026-01-02"):
+        for day in ("2024-12-31", "2025-01-01", "2025-12-31", "2026-01-01", "2026-01-02", "2027-03-01"):
             db = root / f"{day}.sqlite3"
             _initialize(db, root / f"seed-{day}")
             with _http(db) as api:
@@ -82,9 +108,28 @@ def observe():
 
                 try:
                     hp02(Case(Api(str(api.client.base_url)), result), checkpoint=assign, fixture_day=day)
-                except CheckFailed:
-                    if day >= "2026-01-01" or not selected or result.checks[-1].text != "gate G-03 (decision) passes":
-                        raise
+                except CheckFailed as error:
+                    if not selected:
+                        detail = result.checks[-1].detail
+                        if (
+                            day >= "2026-01-01"
+                            or result.checks[-1].text != "take the application (HTTP 200)"
+                            or detail
+                            != ("HTTP 403: {'error': {'code': 'role', "
+                                "'message': 'The dated role catalog needs review.'}}")
+                        ):
+                            raise ValueError(f"historical setup failed: {detail}") from error
+                        rows.append(
+                            {
+                                "date": day,
+                                "los": "held_before_application",
+                                "blockers": ["dated_role_catalog_review"],
+                                "native": "not_run_no_loan_event",
+                            }
+                        )
+                        continue
+                    if day >= "2027-03-01" or not selected or result.checks[-1].text != "gate G-03 (decision) passes":
+                        raise ValueError(f"{day} booking failed: {result.checks[-1].detail}") from error
                     app = selected["application"]
                     gate = api.get(f"/applications/{app}/gates/G-03", "u-officer").json()
                     blockers = sorted(item["code"] for item in gate["blockers"])
@@ -105,7 +150,7 @@ def observe():
                         }
                     )
                     continue
-                if day < "2026-01-01" or not result.passed:
+                if day < "2027-03-01" or not result.passed:
                     raise ValueError("the historical booking result changed")
                 app, request = selected["application"], selected["request"]
                 set_clock(Case(Api(str(api.client.base_url)), result), "2027-03-01")
