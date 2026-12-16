@@ -1,2 +1,4 @@
 method,operation,roles
 POST,flood.record_notice_timing_review,compliance
+POST,flood.record_notice_policy_review,compliance
+POST,flood.record_policy_dispute_review,compliance

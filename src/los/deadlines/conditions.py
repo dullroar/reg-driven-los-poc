@@ -221,11 +221,23 @@ def flood_notice_lead_days(rt: Runtime, day: date) -> int | None:
         selector="recorded_date",
         value_type="integer",
     )
+    native = read_los_setting(
+        rt.conn,
+        "policy.native.flood_notice_lead_days",
+        day,
+        unit="day",
+        selector="consummation_date",
+        value_type="integer",
+    )
     policy = read_los_policy_adoption(
         rt.conn, "lender.d11.shorter_review", day, unit="none", selector="event_date", value_type="text"
     )
     if (
         selected is None
+        or native is None
+        or native.bundle_id != source.matched_release()
+        or type(native.value) is not int
+        or native.value < 0
         or selected.bundle_id != source.matched_release()
         or type(selected.value) is not int
         or selected.value < 0
@@ -237,7 +249,7 @@ def flood_notice_lead_days(rt: Runtime, day: date) -> int | None:
         )
     ):
         return None
-    return selected.value
+    return max(selected.value, native.value)
 
 
 @implements("073")

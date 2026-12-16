@@ -34,11 +34,23 @@ def _selected(rt, day):
         selector="recorded_date",
         value_type="integer",
     )
+    native = read_los_setting(
+        rt.conn,
+        "policy.native.flood_notice_lead_days",
+        day,
+        unit="day",
+        selector="consummation_date",
+        value_type="integer",
+    )
     if (
         policy.status != "active"
         or policy.selected is None
         or policy.selected.value != "document review for shorter period"
         or benchmark is None
+        or native is None
+        or native.bundle_id != source.matched_release()
+        or type(native.value) is not int
+        or native.value <= 0
         or type(benchmark.value) is not int
         or benchmark.value <= 0
         or policy.bundle_id != source.matched_release()
@@ -48,7 +60,8 @@ def _selected(rt, day):
     fields = ("bundle_id", "key", "row_id", "source", "as_of", "start", "end", "value")
     return {
         "policy": {k: getattr(policy.selected, k) for k in fields},
-        "benchmark": {k: getattr(benchmark, k) for k in fields},
+        "benchmark": {**{k: getattr(benchmark, k) for k in fields}, "value": max(benchmark.value, native.value)},
+        "native_benchmark": {k: getattr(native, k) for k in fields},
     }
 
 

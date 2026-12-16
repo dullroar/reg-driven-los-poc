@@ -2641,3 +2641,128 @@ def test_atr_asset_threshold_changed_and_missing_reach_qm(rt, monkeypatch):
     mode = "missing"
     assert atr._qm(ctx, qm, {"loan": {}})[0] == "unresolved"
     assert not reached
+
+
+def test_d12_single_building_needs_explicit_allocation_after_adoption(grt, monkeypatch):  # noqa: F811
+    from los.workflow.gates.g05_g07 import _flood_coverage_blockers
+    from tests.workflow.test_gates_g05_g07 import COLLATERAL, LINK, REQUEST, _determine, _fact, _row
+    from tests.workflow.test_s09_flood_coverage import _building, _policy
+
+    building = _building("B1")
+    _row(grt, "structure", "B1", collateral_id=COLLATERAL)
+    _determine(grt, "AR-16", LINK, "designated_loan", required_coverage="50000.00", buildings=[building])
+    _policy(grt, "D12-POLICY", "50000.00")
+
+    def check(day):
+        return _flood_coverage_blockers(grt, REQUEST, day, "G-05", building_only=True)
+
+    assert not check(date(2027, 3, 2))
+    assert "allocation" in check(date(2027, 3, 3))[0].text
+    _fact(grt, "insurance_policy", "D12-POLICY", "building_allocations", {"B1": "50000.00"})
+    assert not check(date(2027, 3, 3))
+    from los.rules.sources import DatabaseSource
+
+    original = DatabaseSource.policy_adoption
+
+    def unavailable(source, key, *args, **kwargs):
+        if key == "lender.d12.building_contents_allocations":
+            from los.suite_data import PolicyAdoption
+
+            return PolicyAdoption("review")
+        return original(source, key, *args, **kwargs)
+
+    monkeypatch.setattr(DatabaseSource, "policy_adoption", unavailable)
+    assert "policy" in check(date(2027, 3, 3))[0].text
+
+
+def test_d11_native_notice_benchmark_changes_or_missing_hold(rt, monkeypatch):
+    from los.deadlines.conditions import flood_notice_lead_days
+
+    day = date(2027, 3, 3)
+    assert flood_notice_lead_days(rt, day) == 10
+    from los.services.flood_timing_review import _selected
+
+    selection = _selected(rt, day)
+    assert selection["benchmark"]["key"] == "reference.fzd.native_notice_lead_days"
+    assert selection["native_benchmark"]["key"] == "policy.native.flood_notice_lead_days"
+    assert selection["benchmark"]["value"] == selection["native_benchmark"]["value"] == 10
+    _mutate(monkeypatch, "policy.native.flood_notice_lead_days", lambda row: replace(row, value=12))
+    assert flood_notice_lead_days(rt, day) == 12
+    _mutate(monkeypatch, "policy.native.flood_notice_lead_days", lambda row: None)
+    assert flood_notice_lead_days(rt, day) is None
+
+
+def test_d12_mandatory_acceptance_and_disputed_review_hold(grt):  # noqa: F811
+    from los.workflow.gates.g05_g07 import _flood_coverage_blockers
+    from tests.workflow.test_gates_g05_g07 import COLLATERAL, LINK, REQUEST, _determine, _fact, _row
+    from tests.workflow.test_s09_flood_coverage import _building, _policy
+
+    _row(grt, "structure", "B1", collateral_id=COLLATERAL)
+    _determine(grt, "AR-16", LINK, "designated_loan", required_coverage="50000.00", buildings=[_building("B1")])
+    _policy(grt, "D12-PRIVATE", "50000.00", {"B1": "50000.00"})
+    _fact(grt, "insurance_policy", "D12-PRIVATE", "policy_kind", "private")
+    names = (
+        "policy_kind",
+        "private_policy_basis",
+        "building_coverage",
+        "building_allocations",
+        "effective_date",
+        "expiry_date",
+        "coverage_type",
+        "contents_coverage",
+        "flood_contents_building_id",
+        "carrier",
+        "policy_number",
+    )
+
+    def assess(basis):
+        _fact(grt, "insurance_policy", "D12-PRIVATE", "private_policy_basis", basis)
+        versions = {
+            name: fact.fact_id if (fact := grt.store.get("insurance_policy", "D12-PRIVATE", name)) else None
+            for name in names
+        }
+        _fact(
+            grt,
+            "insurance_policy",
+            "D12-PRIVATE",
+            "flood_private_acceptance",
+            {
+                "policy_id": "D12-PRIVATE",
+                "basis": basis,
+                "reference": "assessment-1",
+                "reviewed_by": "staff",
+                "accepted": True,
+                "fact_versions": versions,
+            },
+        )
+        return _flood_coverage_blockers(grt, REQUEST, date(2027, 3, 3), "G-05", building_only=True)
+
+    assert not assess("mandatory_acceptance_reviewed")
+    assert "qualified dispute review" in assess("mutual_aid")[0].text
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "lender.d11.outside_servicer_notice",
+        "lender.d11.model_content_review",
+        "lender.d11.other_notice_comparison",
+    ],
+)
+def test_d11_notice_review_policy_missing_and_changed_hold(rt, monkeypatch, key):
+    from los.services import flood_notice_review
+
+    day = date(2027, 3, 3)
+    original = flood_notice_review.read_los_policy_adoption
+    assert flood_notice_review._policies(rt, day) == "active"
+
+    def mutated(conn, name, *args, **kwargs):
+        row = original(conn, name, *args, **kwargs)
+        if name == key and row.selected is not None:
+            return replace(row, selected=replace(row.selected, value="changed"))
+        return row
+
+    monkeypatch.setattr(flood_notice_review, "read_los_policy_adoption", mutated)
+    assert flood_notice_review._policies(rt, day) is None
+    monkeypatch.setattr(flood_notice_review, "read_los_policy_adoption", lambda *args, **kwargs: None)
+    assert flood_notice_review._policies(rt, day) is None

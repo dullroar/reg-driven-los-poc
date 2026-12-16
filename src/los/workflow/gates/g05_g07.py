@@ -566,6 +566,35 @@ def _flood_coverage_blockers(
         {"building_id": key, "status": value["status"], "nfip_limit_key": value["nfip_limit_key"]}
         for key, value in buildings.items()
     ]
+    explicit_allocation = False
+    if ctx.binding_status() != "legacy":
+        adoption = ctx.policy_adoption(
+            "lender.d12.building_contents_allocations", unit="none", selector="event_date", value_type="text"
+        )
+        if ctx.binding_status() != "matched" or adoption.bundle_id != ctx.matched_release():
+            return blocked("the dated allocation policy needs review.")
+        if adoption.status == "active":
+            if (
+                adoption.selected is None
+                or adoption.selected.value != "separate documented building and pledged contents"
+            ):
+                return blocked("the dated allocation policy needs review.")
+            explicit_allocation = True
+        elif adoption.status != "before_adoption":
+            return blocked("the dated allocation policy needs review.")
+    if explicit_allocation:
+        for key, expected in (
+            ("lender.d12.disputed_policy_review", "qualified reviewer for disputed private or mutual aid policy"),
+            ("lender.d12.mandatory_acceptance", "preserve mandatory acceptance rights"),
+        ):
+            review_policy = ctx.policy_adoption(key, unit="none", selector="event_date", value_type="text")
+            if (
+                review_policy.status != "active"
+                or review_policy.bundle_id != ctx.matched_release()
+                or review_policy.selected is None
+                or review_policy.selected.value != expected
+            ):
+                return blocked("the dated private policy review requirements need review.")
     contents = None
     if not building_only:
         try:
@@ -630,10 +659,18 @@ def _flood_coverage_blockers(
                 or assessment.get("fact_versions") != versions
             ):
                 return blocked("the private flood policy needs a current documented staff acceptance review.")
+            if explicit_allocation and basis in {"discretionary_acceptance", "mutual_aid"}:
+                from los.services.flood_policy_review import valid as valid_dispute_review
+
+                app = rt.conn.execute("SELECT application_id FROM credit_request WHERE id=?", (request_id,)).fetchone()
+                if app is None or not valid_dispute_review(rt, app[0], request_id, policy):
+                    return blocked("the private or mutual-aid policy needs qualified dispute review.")
         limit = _flood_money(fact_value(rt, "insurance_policy", policy, "building_coverage"))
         if limit is None:
             return blocked("an active flood policy has no valid building coverage amount.")
         if allocation is None:
+            if explicit_allocation:
+                return blocked("the building allocation is not documented.")
             if len(eligible) != 1 or sum(collateral in item["collaterals"] for item in buildings.values()) != 1:
                 return blocked("the policy does not identify coverage for each building.")
             allocations = {eligible[0]: limit}
@@ -1391,6 +1428,10 @@ def consummation_gate(rt: Runtime, application_id: str, **context: Any) -> GateR
 
     if flood_notice_timing_blocked(rt, application_id, consummation_date):
         blockers.append(Blocker("DL-27_NOT_MET", "Review the flood notice timing before closing.", "DL-27"))
+    from los.services.flood_notice_review import blocked as flood_notice_policy_blocked
+
+    if flood_notice_policy_blocked(rt, application_id, consummation_date):
+        blockers.append(Blocker("DL27_POLICY_REVIEW", "Review flood notice servicing and content evidence.", "DL-27"))
     for rule_id in CONDITION_RULES:
         if rule_id in ("DL-14", "DL-16") or (
             rule_id == "DL-24" and grouped_eir is not None and not all(grouped_eir.values())
