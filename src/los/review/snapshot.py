@@ -15,8 +15,7 @@ from zoneinfo import ZoneInfo
 from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
 from los.operations.registry import NotFound
-from los.review.contract import DOMAINS, input_digest
-from los.suite_data import verify_release
+from los.review.contract import DOMAINS, _bounds, _request, _wire, input_digest
 from los.types import UNKNOWN
 from los.workflow.states import status_of
 
@@ -67,6 +66,95 @@ def _vmi_receipt(receipt, request_ref, now, zone, secret):
     return supplement, proof
 
 
+def _reject_private_fields(value):
+    """Refuse sensitive source fields even when a mapper supplies proof for them."""
+    forbidden = {
+        "tax_id",
+        "ssn",
+        "date_of_birth",
+        "birth_date",
+        "dob",
+        "applicant_name",
+        "borrower_name",
+        "legal_name",
+        "address",
+        "email",
+        "phone",
+        "credit_report",
+        "document_body",
+        "raw_record",
+        "raw_mla_record",
+        "monitoring_answers",
+        "free_notes",
+    }
+    if isinstance(value, dict):
+        if any(isinstance(key, str) and key.lower() in forbidden for key in value):
+            raise SnapshotUnavailable("snapshot validation unavailable")
+        for child in value.values():
+            _reject_private_fields(child)
+    elif isinstance(value, list):
+        for child in value:
+            _reject_private_fields(child)
+
+
+def _native_property_keys(value, schema, root):
+    """Reject fields outside the released native shape without requiring optional facts."""
+    if "$ref" in schema:
+        ref = schema["$ref"]
+        if not isinstance(ref, str) or not ref.startswith("#/$defs/"):
+            raise SnapshotUnavailable("snapshot validation unavailable")
+        target = root
+        for part in ref[2:].split("/"):
+            target = target[part.replace("~1", "/").replace("~0", "~")]
+        _native_property_keys(value, target, root)
+        return
+    declared = schema.get("type")
+    if declared is not None:
+        allowed = declared if isinstance(declared, list) else [declared]
+        matches = {
+            "object": isinstance(value, dict),
+            "array": isinstance(value, list),
+            "string": isinstance(value, str),
+            "boolean": isinstance(value, bool),
+            "number": isinstance(value, (int, Decimal)) and not isinstance(value, bool),
+            "integer": isinstance(value, int) and not isinstance(value, bool),
+            "null": value is None,
+        }
+        if not any(matches.get(kind, False) for kind in allowed):
+            raise SnapshotUnavailable("snapshot validation unavailable")
+    if isinstance(value, dict):
+        properties = schema.get("properties", {})
+        if schema.get("additionalProperties") is False and set(value) - set(properties):
+            raise SnapshotUnavailable("snapshot validation unavailable")
+        for key in value.keys() & properties.keys():
+            _native_property_keys(value[key], properties[key], root)
+    elif isinstance(value, list) and isinstance(schema.get("items"), dict):
+        for item in value:
+            _native_property_keys(item, schema["items"], root)
+
+
+def _validate_native_shapes(request, lock):
+    """Use authenticated native schemas to reject unexpected case properties."""
+    root = Path(__file__).resolve().parents[3] / "suite_data"
+    manifest_bytes = (root / "manifest.json").read_bytes()
+    if hashlib.sha256(manifest_bytes).hexdigest() != lock["manifest_sha256"]:
+        raise SnapshotUnavailable("snapshot validation unavailable")
+    manifest = json.loads(manifest_bytes)
+    files = {entry["path"]: entry for entry in manifest["core"]["files"]}
+    if [entry.get("domain") for entry in request["cases"]] != list(DOMAINS):
+        raise SnapshotUnavailable("snapshot validation unavailable")
+    for entry in request["cases"]:
+        if entry["state"] != "ready":
+            continue
+        path = f"contracts/native/{entry['domain']}.json"
+        expected = files[path]
+        raw = (root / path).read_bytes()
+        if len(raw) != expected["bytes"] or hashlib.sha256(raw).hexdigest() != expected["sha256"]:
+            raise SnapshotUnavailable("snapshot validation unavailable")
+        schema = json.loads(raw)
+        _native_property_keys(entry["case"], schema, schema)
+
+
 def _stage(status: str) -> str:
     if status in {"booked", "funded"}:
         return "booked"
@@ -95,11 +183,18 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
         row = rt.conn.execute("SELECT application_id FROM credit_request WHERE id=?", (request_id,)).fetchone()
         if row is None or row["application_id"] != application_id:
             raise NotFound("application or credit request not found")
-        lock = verify_release(Path(__file__).resolve().parents[3])
+        try:
+            lock, documents, _ = _wire()
+        except (ValueError, KeyError, TypeError, OSError):
+            raise SnapshotUnavailable("release binding unavailable") from None
         bound = rt.conn.execute(
             "SELECT r.lock_json FROM rdd_binding b JOIN rdd_release r ON r.bundle_id=b.bundle_id WHERE b.singleton=1"
         ).fetchone()
-        if bound is None or json.loads(bound["lock_json"]) != lock:
+        try:
+            binding_matches = bound is not None and json.loads(bound["lock_json"]) == lock
+        except (ValueError, TypeError):
+            binding_matches = False
+        if not binding_matches:
             raise SnapshotUnavailable("release binding unavailable")
         request_ref = _ref(secret, "request", request_id)
         cases = [{"domain": d, "state": "not_run", "reason": "not_built"} for d in DOMAINS]
@@ -163,6 +258,8 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
                     case[field] = fact.value
                     proof(field, fact, effective, unit="USD", meaning=field)
                 cases[DOMAINS.index("brr")] = {"domain": "brr", "state": "ready", "case": case}
+        if cases[DOMAINS.index("brr")]["state"] != "ready":
+            cases[DOMAINS.index("brr")] = {"domain": "brr", "state": "missing", "reason": "not_recorded"}
         from los.review.ybs import experience_case
         from los.review.ybs_owners import owner_case
 
@@ -333,5 +430,23 @@ def snapshot(rt, application_id: str, request_id: str, role: str, *, as_of: date
             "cases": cases,
             "evidence": evidence,
         }
-        request["input_digest"] = input_digest(request)
+        try:
+            request["input_digest"] = input_digest(request)
+            _bounds(request)
+            _reject_private_fields(request)
+            _validate_native_shapes(request, lock)
+            suffix = "-" + request["version"] if request["version"] != "1.0" else ""
+            _request(
+                request,
+                lock,
+                documents[f"contracts/request{suffix}.schema.json"],
+                documents.get("contracts/ybs-evidence-1.1.schema.json"),
+                documents.get("contracts/native/ybs.json"),
+                documents.get("contracts/vmi-evidence-1.2.schema.json"),
+                documents.get("contracts/hpml-limit-evidence-1.3.schema.json"),
+            )
+        except SnapshotUnavailable:
+            raise
+        except (ValueError, KeyError, TypeError, ArithmeticError, OSError):
+            raise SnapshotUnavailable("snapshot validation unavailable") from None
         return request
