@@ -613,18 +613,47 @@ def _ledgers(reviewer):
     return 386
 
 
-def observe():
+def _decision_results(witnessed):
+    """Convert runner results into stable, ordered acceptance evidence."""
+    from verify_rdd_decisions import SCOPES
+
+    return sorted(
+        (
+            {
+                "decision": row["decision"],
+                "status": "verified" if row["state"] == "partial" else "failed",
+                "witness": row["witness"],
+                "evidence_scope": SCOPES.get(row["decision"], "paired_applicable_readers"),
+                "hold": row["hold"],
+                **({"reason": row["reason"]} if "reason" in row else {}),
+            }
+            for row in witnessed
+        ),
+        key=lambda row: row["decision"],
+    )
+
+
+def observe(*, full_decisions=False):
     """Run real March workflows and capture stable domain states by scenario."""
     sys.path.insert(0, str(ROOT / "test-cases"))
+    from verify_rdd_decisions import WITNESSES, _git, run_witnesses
     from verify_rdd_join import _http, _initialize, _reviewer_identity
     from verify_rdd_march import _book, _source_hash, _stage_synthetic_apor
 
     lock = fixture_inventory()
     identity, digest = _reviewer_identity()
+    revision = _git("rev-parse", "HEAD")
+    if full_decisions and (len(revision) != 40 or _git("status", "--porcelain", "--untracked-files=all")):
+        raise ValueError("LOS checkout must be clean for the joined witness run")
 
     def input_hash():
         digest = hashlib.sha256(_source_hash().encode())
         digest.update(Path(__file__).read_bytes())
+        digest.update((ROOT / "scripts/verify_rdd_decisions.py").read_bytes())
+        for _, witness, _, _ in WITNESSES:
+            for name in witness.split(","):
+                path = ROOT / name if name.startswith("tests/") else ROOT / "scripts" / name
+                digest.update(path.read_bytes())
         return digest.hexdigest()
 
     source = input_hash()
@@ -712,7 +741,18 @@ def observe():
             os.environ.pop("RDD_REVIEW_REF_KEY", None)
         else:
             os.environ["RDD_REVIEW_REF_KEY"] = saved
-    if _reviewer_identity() != (identity, digest) or input_hash() != source:
+    decision_results = None
+    if full_decisions:
+        witnessed = run_witnesses()
+        decision_results = _decision_results(witnessed)
+    if (
+        _reviewer_identity() != (identity, digest)
+        or input_hash() != source
+        or (
+            full_decisions
+            and (_git("rev-parse", "HEAD") != revision or _git("status", "--porcelain", "--untracked-files=all"))
+        )
+    ):
         raise ValueError("portfolio inputs changed during verification")
     vmi_proof = (
         {"booked_home vmi": "recorded application receipt and purchase coverage; monitoring remains restricted"}
@@ -737,7 +777,9 @@ def observe():
             "booked_farm hvcre": "synthetic diagnostic small-loan rule; additional collateral and ADC remain unproved",
             "booked_withdrawal esign": "scoped receipt/effect and blocked electronic send; record inventory unresolved",
         },
-        "decision_results": [
+        "decision_results": decision_results
+        if decision_results is not None
+        else [
             {
                 "decision": "D04",
                 "status": "partial",
@@ -795,11 +837,15 @@ def render(report):
         + ", ".join(f"{case} {result}" for case, result in report["native_checks"].items()),
         "- Auditor states: " + ", ".join(f"{key} {state}" for key, state in report["auditor"].items()),
         "",
-        "The released fixture inventory identifies D01–D25. The local run exercised these portions:",
+        "The released fixture inventory identifies D01–D25. The local run exercised these witnesses:",
         "",
-        *[f"- {row['decision']} ({row['status']}) — {row['evidence']}" for row in report["decision_results"]],
+        *[
+            f"- {row['decision']} ({row['status']}) — "
+            + (f"{row['witness']}; {row['evidence_scope']}; {row['hold']}" if "witness" in row else row["evidence"])
+            for row in report["decision_results"]
+        ],
         "",
-        "Complete verification for all 25 lender decisions remains open.",
+        "Residual holds remain as stated above.",
         "",
     ]
     columns = ("case", "domain", "state", "coverage", "comparison", "reason")

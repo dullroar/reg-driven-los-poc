@@ -277,37 +277,15 @@ def _run_witness(script, timeout):
     return process.returncode, stdout
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--los-revision", required=True, help="exact clean LOS commit to verify")
-    parser.add_argument("--timeout", type=int, default=240, help="per-witness timeout in seconds (1-600)")
-    parser.add_argument(
-        "--only",
-        action="append",
-        choices=[row[0] for row in WITNESSES],
-        help="run only these decision IDs; may be repeated",
-    )
-    args = parser.parse_args()
-    if not 1 <= args.timeout <= 600:
-        parser.error("timeout must be between 1 and 600 seconds")
-    if (
-        len(args.los_revision) != 40
-        or _git("rev-parse", "HEAD") != args.los_revision
-        or _git("status", "--porcelain", "--untracked-files=all")
-    ):
-        raise ValueError("LOS checkout must be clean and match the exact requested revision")
-    if not os.environ.get("RDD_REVIEW_REVISION") or not os.environ.get("RDD_REVIEW_PYTHON"):
-        raise ValueError("set RDD_REVIEW_ROOT, RDD_REVIEW_REVISION and RDD_REVIEW_PYTHON to the clean paired reviewer")
-    reviewer, lock = _reviewer_identity()
-    if json.loads((ROOT / "suite.lock.json").read_bytes()).get("contract_version") != "1.1":
-        raise ValueError("this replay requires the primary 1.1 contract")
+def run_witnesses(*, timeout=240, only=None):
+    """Run the fixed witness inventory and retain the CLI result contract."""
     results = []
     for decision, script, kind, hold in WITNESSES:
-        if args.only and decision not in args.only:
+        if only and decision not in only:
             continue
         print(f"{decision}: running {script}", file=sys.stderr, flush=True)
         try:
-            returncode, stdout = _run_witness(script, args.timeout)
+            returncode, stdout = _run_witness(script, timeout)
             if returncode:
                 results.append(
                     {
@@ -334,7 +312,7 @@ def main():
             results.append(
                 {"decision": decision, "witness": script, "state": "failed", "reason": "witness_timeout", "hold": hold}
             )
-        except (ValueError, TypeError, json.JSONDecodeError):
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
             results.append(
                 {
                     "decision": decision,
@@ -344,6 +322,34 @@ def main():
                     "hold": hold,
                 }
             )
+    return results
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--los-revision", required=True, help="exact clean LOS commit to verify")
+    parser.add_argument("--timeout", type=int, default=240, help="per-witness timeout in seconds (1-600)")
+    parser.add_argument(
+        "--only",
+        action="append",
+        choices=[row[0] for row in WITNESSES],
+        help="run only these decision IDs; may be repeated",
+    )
+    args = parser.parse_args()
+    if not 1 <= args.timeout <= 600:
+        parser.error("timeout must be between 1 and 600 seconds")
+    if (
+        len(args.los_revision) != 40
+        or _git("rev-parse", "HEAD") != args.los_revision
+        or _git("status", "--porcelain", "--untracked-files=all")
+    ):
+        raise ValueError("LOS checkout must be clean and match the exact requested revision")
+    if not os.environ.get("RDD_REVIEW_REVISION") or not os.environ.get("RDD_REVIEW_PYTHON"):
+        raise ValueError("set RDD_REVIEW_ROOT, RDD_REVIEW_REVISION and RDD_REVIEW_PYTHON to the clean paired reviewer")
+    reviewer, lock = _reviewer_identity()
+    if json.loads((ROOT / "suite.lock.json").read_bytes()).get("contract_version") != "1.1":
+        raise ValueError("this replay requires the primary 1.1 contract")
+    results = run_witnesses(timeout=args.timeout, only=args.only)
     if (
         _git("rev-parse", "HEAD") != args.los_revision
         or _git("status", "--porcelain", "--untracked-files=all")

@@ -389,7 +389,7 @@ def main():
         else:
             from verify_rdd_portfolio import observe, render, require_full_acceptance
 
-            report = observe()
+            report = observe(full_decisions=args.scope is None)
             slug = "cycle-11-portfolio" if args.scope == "portfolio" else "cycle-11"
             if args.scope is None:
                 require_full_acceptance(report)
