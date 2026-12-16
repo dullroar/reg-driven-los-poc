@@ -50,7 +50,7 @@ def test_mismatched_deck_link_fails(tmp_path):
     root = fixture(tmp_path)
     mutate_zip(
         root / "docs/executive-briefing.pptx",
-        "ppt/slides/_rels/slide7.xml.rels",
+        "ppt/slides/_rels/slide13.xml.rels",
         b"https://www.ecfr.gov/current/title-12/part-613",
         b"https://example.org/wrong",
     )
@@ -59,5 +59,5 @@ def test_mismatched_deck_link_fails(tmp_path):
 
 def test_hidden_directory_slide_fails(tmp_path):
     root = fixture(tmp_path)
-    mutate_zip(root / "docs/executive-briefing.pptx", "ppt/slides/slide7.xml", b"<p:sld ", b'<p:sld show="0" ')
+    mutate_zip(root / "docs/executive-briefing.pptx", "ppt/slides/slide13.xml", b"<p:sld ", b'<p:sld show="0" ')
     assert any("hidden slide" in e for e in checker.validate(root))

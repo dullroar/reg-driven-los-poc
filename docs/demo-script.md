@@ -108,7 +108,17 @@ Job aid: [Credit Analyst](./job-aids/Job%20Aid-Credit%20Analyst.md).
 
 **Point at** each entry: the time, the user, the role and the action. Go back to the monitoring information. The Examiner sees the names of the parties and no value (MI-2).
 
-## Stop 9: the same through the API (1 minute)
+## Stop 9: paired independent second-line review (2 minutes)
+
+**Start as** Ezra Elmwood (Examiner) or Olivia Oakridge (Loan Officer). **Open** A-2027-0014, then **Compliance file**. On the credit request row, click **Open independent review**.
+
+**Point at**
+
+- How the LOS connects to the separate [Compliance reviewer](https://github.com/dullroar/compliance_poc) using the same shared [RDD Foundation](https://github.com/dullroar/rdd-foundation) release of pinned authorities and lender policy decisions.
+- **Two tailored views from one evidence snapshot:** Loan Officers see plain-language next actions; Examiners see rule findings, citations, cross-domain comparisons, and domain review states across all 18 regulatory domains plus the cross-domain policy audit.
+- **Fail-safe when disconnected:** If the paired reviewer is not configured locally (see [GETTING_STARTED.md](../GETTING_STARTED.md#paired-independent-review)), the LOS remains usable and displays *"The independent review is unavailable. The record still needs review."*—never faking a green pass or substituting sample output.
+
+## Stop 10: the same through the API (1 minute)
 
 The screens use the same operations as the API. Open <http://127.0.0.1:8000/api/docs> to read each operation.
 

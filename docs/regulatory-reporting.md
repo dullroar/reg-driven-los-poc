@@ -10,6 +10,8 @@ The words "to verify" show that the specification does not say. A compliance off
 
 Open the page **Compliance**. Its address is `/reports`, and its title is "Reports". The first table has 15 regime rows. A later table has two institutional rows. A program reads all 17 rows with the operation `reports.catalog`. The rows come from `data/reference/regulatory_reports.csv`.
 
+> **Result vocabulary alignment:** The LOS screens use four summary marks (`In compliance`, `Attention`, `Out of compliance`, `Does not apply`). See the [RDD Playbook Result Vocabulary](https://github.com/dullroar/rdd-playbook/blob/main/playbook/templates/result-vocabulary.md#cross-suite-label-mapping-current-demonstrations) for how those marks map side-by-side to the canonical nine-state RDD vocabulary and to [compliance_poc](https://github.com/dullroar/compliance_poc) report statuses.
+
 ## Filed reports
 
 Two report families use origination data. Neither page sends a filing.

@@ -6,16 +6,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def test_readme_names_all_released_domains_and_authorities():
-    text = (ROOT / "README.md").read_text()
+def test_executive_overview_names_all_released_domains_and_authorities():
+    readme = (ROOT / "README.md").read_text()
+    assert "https://github.com/dullroar/rdd-foundation" in readme
+    assert "https://github.com/dullroar/rdd-playbook" in readme
+    assert "https://github.com/dullroar/compliance_poc" in readme
+    text = (ROOT / "docs/executive-overview.md").read_text()
     directory = json.loads((ROOT / "suite_data/contracts/directory.json").read_text())
     for row in directory["domains"]:
-        assert f"### {row['heading']}\n" in text
         assert f"{row['heading']} — {row['name']}" in text
         assert row["authority_url"] in text
-    assert "### AUD\n" in text
+    assert "AUD — Cross-Regime Audit" in text
     assert directory["auditor"]["policy_url"] in text
-    assert "### TILA / Reg Z\n" in text
+    assert "TILA / Reg Z" in text
 
 
 def test_setup_and_executive_entry_points():
