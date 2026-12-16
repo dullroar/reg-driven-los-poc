@@ -1,6 +1,6 @@
 ---
 id: 18-operation
-status: pending
+status: done
 depends_on: [17-client]
 touches:
   - src/los/operations/compliance_review.py
@@ -14,9 +14,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/api/test_compliance_review.py tests/api/test_operation_roles.py && python3 scripts/check_api_parity.py --docs --require compliance_review.get
 requirements: [R3]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-16T13:40:00Z"
+evidence: gate passed 2026-12-16 at tree ffa105f942a0 (driver-verified)
 ---
 
 # Expose the restricted read through operations and HTTP
@@ -42,3 +42,7 @@ None yet.
 ### Resolution directives · 2026-12-16
 
 The `compliance_review.get` operation, role/file checks, `Cache-Control: no-store`, sanitized failure handling, and API docs parity are implemented and pass the unchanged header gate on `5f68b89f`. After `17-client` is `done`, re-verify the unchanged gate and all required negative/role/no-mutation assertions, then mark `18-operation` `done`.
+
+## Closure evidence
+
+The worker reran the unchanged operation gate and API parity. A separate 27-test run at candidate 57234a54 also verified refusals before the reviewer call, correct routing for the assigned officer and examiner, no-store on successful reads, and identical serialized database contents. The integrated gate exercises the existing API and role tests.
