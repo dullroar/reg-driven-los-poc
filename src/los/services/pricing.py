@@ -827,7 +827,7 @@ class EirAssessment:
 
 def assess_current_eir(rt: Runtime, credit_request_id: str) -> EirAssessment:
     """Read a coherent rate and its components without changing pricing facts."""
-    from los.services.closing_groups import group_cost_shares
+    from los.services.closing_groups import d22_policy, group_cost_shares
 
     group = group_cost_shares(rt, credit_request_id)
     if group.status == "review":
@@ -873,6 +873,62 @@ def assess_current_eir(rt: Runtime, credit_request_id: str) -> EirAssessment:
     if terms_id is None:
         return result("not_available", None, "Pricing terms are not recorded.")
     terms = rt.store.current("pricing_terms", terms_id)
+    try:
+        dates = [date.fromisoformat(terms["eir"].collected_at[:10])] if "eir" in terms else [rt.clock.today()]
+        for _, facts in stock_rows:
+            if "amount" in facts:
+                dates.append(date.fromisoformat(facts["amount"].collected_at[:10]))
+        for fee_id in _rows(rt, "fee", credit_request_id):
+            fee_facts = rt.store.current("fee", fee_id)
+            if (
+                fee_facts.get("origination_charge_for_eir") is not None
+                and fee_facts["origination_charge_for_eir"].value is True
+            ):
+                dates.extend(
+                    date.fromisoformat(fee_facts[key].collected_at[:10])
+                    for key in ("amount", "origination_charge_for_eir")
+                    if key in fee_facts
+                )
+        if group.group_id:
+            row = rt.conn.execute(
+                "SELECT recorded_at FROM eir_closing_group WHERE group_id=?", (group.group_id,)
+            ).fetchone()
+            dates.append(date.fromisoformat(row[0][:10]))
+        decision_day = max(dates)
+    except (ValueError, TypeError, AttributeError, KeyError):
+        return result("review", None, "D22: The effective interest rate decision date needs review.")
+    policy = d22_policy(rt, decision_day)
+    if policy == "review":
+        return result("review", None, "D22: The dated D22 cost policy needs review.")
+    if policy == "active":
+        if any(
+            not item.amount.is_finite() or item.amount < 0 or item.amount.as_tuple().exponent < -2
+            for item in (*local_stock, *local_origination)
+        ):
+            return result("review", None, "D22: Direct loan costs must reconcile to exact cents.")
+        for fee_id in _rows(rt, "fee", credit_request_id):
+            facts = rt.store.current("fee", fee_id)
+            if (
+                facts.get("origination_charge_for_eir") is not None
+                and facts["origination_charge_for_eir"].value is True
+                and "amount" not in facts
+            ):
+                return result("review", None, "D22: The direct loan cost amount needs review.")
+        stock_related = bool(local_stock or shared_stock)
+        if group.group_id:
+            row = rt.conn.execute(
+                "SELECT snapshot FROM eir_closing_group WHERE group_id=?", (group.group_id,)
+            ).fetchone()
+            try:
+                stock_related = stock_related or any(cost["kind"] == "stock" for cost in json.loads(row[0])["costs"])
+            except (TypeError, KeyError, ValueError):
+                return result("review", None, "D22: The closing group stock scope needs review.")
+        if stock_related:
+            return result(
+                "review",
+                None,
+                "D22: Prior stock holdings need documented review; a new purchase does not establish them.",
+            )
     if group.status not in ("not_grouped", "resolved"):
         return result("review", None, "The shared closing costs need review.")
     if _outcome(rt, "AR-09", credit_request_id) != "required":

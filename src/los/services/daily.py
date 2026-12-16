@@ -189,19 +189,24 @@ def _year_end(rt: Runtime, day: date) -> int:
             (row["institution_id"], year),
         ).fetchone():
             continue
-        selected = read_los_policy_adoption(
-            rt.conn,
-            "lender.d13.institution_year_job",
-            date(year, 12, 31),
-            unit="none",
-            selector="event_date",
-            value_type="text",
-        )
-        if selected.status != "before_adoption" and not (
-            selected.status == "active"
-            and selected.selected is not None
-            and selected.selected.value
-            == "first daily run after year end once per institution-year, effective year end"
+        policies = {
+            "lender.d13.institution_year_job": (
+                "first daily run after year end once per institution-year, effective year end"
+            ),
+            "lender.d13.reporter_scope": (
+                "fictional closed-end supported year and entity; no voluntary low-volume reporting"
+            ),
+        }
+        selected = [
+            read_los_policy_adoption(
+                rt.conn, key, date(year, 12, 31), unit="none", selector="event_date", value_type="text"
+            )
+            for key in policies
+        ]
+        if any(
+            state.status != "before_adoption"
+            and not (state.status == "active" and state.selected is not None and state.selected.value == expected)
+            for state, expected in zip(selected, policies.values(), strict=True)
         ):
             review += 1
             continue

@@ -3,7 +3,7 @@
 from datetime import date
 
 from los.calendars import BD_G, WAITING, add_days, reg_b_business_days
-from los.deadlines.engine import copy_receipt_day, event_day
+from los.deadlines.engine import REG_B, copy_receipt_day, dated_reg_b_calendar, event_day
 from los.deadlines.valuation_evidence import _copy_recipients, eligible_valuation_applicants
 from los.runtime import Runtime
 from los.workflow.events import events_of
@@ -41,10 +41,18 @@ def valuation_copy_assessment(
         )
 
     def wait_until(day):
-        return add_days(day, 3, BD_G, rt.calendars) if hpml else reg_b_business_days(day, 3, WAITING, rt.calendars)
+        calendar = BD_G if hpml else dated_reg_b_calendar(rt, day, notice=False, application_id=application_id)
+        if calendar is None:
+            return None
+        return (
+            reg_b_business_days(day, 3, WAITING, rt.calendars)
+            if calendar == REG_B
+            else add_days(day, 3, calendar, rt.calendars)
+        )
 
     def timely(day):
-        return wait_until(day) <= closing
+        wait = wait_until(day)
+        return wait is not None and wait <= closing
 
     pending = []
 
@@ -63,7 +71,10 @@ def valuation_copy_assessment(
                 received = receipt(copy)
                 if received is None or event_day(copy) > closing:
                     continue
-                dates.append(wait_until(received))
+                waiting = wait_until(received)
+                if waiting is None:
+                    return False, "The dated valuation copy calendar needs review.", None
+                dates.append(waiting)
                 if timely(received):
                     satisfied = True
                     break

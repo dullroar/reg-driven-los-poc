@@ -3,23 +3,33 @@
   "groups": [
     {
       "focused_test": "tests/deadlines/test_rdd_rights.py",
-      "occurrences": 23,
+      "occurrences": 61,
       "path": "src/los/deadlines/conditions.py",
       "reason": "Rate-review notice conditions changed; review the legal and policy reader separation.",
-      "sha256": "056281d8e3c685095d33115513be286c8ef3cdbf6effaa0f30442bcad3e63b1a",
+      "sha256": "d21aa1a412dd676a16114dd924dac18d4538715bac322166308f08be470dd4d4",
       "source_step": "07-rights (baseline f3dd7bef)",
       "status": "held",
-      "tuples": 19
+      "tuples": 49
     },
     {
       "focused_test": "tests/deadlines/test_rdd_rights.py",
-      "occurrences": 23,
+      "occurrences": 230,
       "path": "src/los/deadlines/engine.py",
       "reason": "Pricing and notice clock conditions changed; review each dated reader and hold.",
-      "sha256": "79db92d01d851a253d7d3ff938a3b018ddb4999389b6dd4b4f56cdbf16de4c6c",
-      "source_step": "06-pricing, 07-rights (baseline db5acb08)",
+      "sha256": "f3f6b48f2009948e125163bb7fd98b23f731f02bfb18ca8665099cbca8cfa89c",
+      "source_step": "06-pricing, 07-rights (baseline db5acb08); 10-controls",
       "status": "held",
-      "tuples": 18
+      "tuples": 143
+    },
+    {
+      "focused_test": "tests/test_rdd_controls.py",
+      "occurrences": 30,
+      "path": "src/los/deadlines/escrow_statement.py",
+      "reason": "Escrow statement timing reads the checked trigger-date rule.",
+      "sha256": "348025f5549b5c523c8a56da8e6605546ac014488c5217d188b9ccafd069a6df",
+      "source_step": "10-controls",
+      "status": "held",
+      "tuples": 26
     },
     {
       "focused_test": "tests/api/test_rdd_flood_order.py",
@@ -33,33 +43,43 @@
     },
     {
       "focused_test": "tests/api/test_rdd_flood_order.py",
-      "occurrences": 30,
+      "occurrences": 85,
       "path": "src/los/deadlines/flood_sibling_evidence.py",
       "reason": "Baseline reader changes await independent source and behavior review.",
-      "sha256": "fb38fabb2901823a237246b6ab003eb0be2214f377c4587fbceea908ec95dcb0",
-      "source_step": "baseline source commit 240d482c",
+      "sha256": "f466c9dd5e7f90d361bf79eaf74b617ad3152a1f25813adee093c6a48ad78edd",
+      "source_step": "baseline source commit 240d482c; 09d-protected-replay",
       "status": "held",
-      "tuples": 26
+      "tuples": 60
     },
     {
       "focused_test": "tests/api/test_rdd_year_end.py",
-      "occurrences": 85,
+      "occurrences": 200,
       "path": "src/los/deadlines/notice_clocks.py",
       "reason": "Pricing and HMDA final-action timing changed; review their source and dated scope.",
-      "sha256": "165569a97376ce9603cfc808223be1b108837c358a64fa53b504118de4687f76",
-      "source_step": "06-pricing, 07b-year-end (baseline 4308b73c)",
+      "sha256": "90ed7a9290a6f35f37d1e2606138a68ad1aea53bc078e7b9dccfb0a452b432b9",
+      "source_step": "06-pricing, 07b-year-end (baseline 4308b73c); 10-controls",
       "status": "held",
-      "tuples": 46
+      "tuples": 107
     },
     {
       "focused_test": "tests/deadlines/test_rdd_rights.py",
-      "occurrences": 431,
+      "occurrences": 442,
       "path": "src/los/deadlines/rdd_rights.py",
       "reason": "D02 policy selection uses authenticated versioned projection; the remaining local rights readers stay held for independent review.",
-      "sha256": "38bfbe954cc7c8a50d9e98d003fdc83ff394df79160f0a874b71e8fe839cdd51",
+      "sha256": "2a067fbe48a17df3c00e0a73f1cef305db0961f47e1d1f9717f32a5152867d91",
       "source_step": "07-rights (baseline 49ede238)",
       "status": "held",
-      "tuples": 244
+      "tuples": 251
+    },
+    {
+      "focused_test": "tests/test_rdd_controls.py",
+      "occurrences": 20,
+      "path": "src/los/deadlines/trid.py",
+      "reason": "TRID changed-estimate and corrected-disclosure clocks use checked dated source and preserve distinct event, receipt and missing-evidence boundaries.",
+      "sha256": "9a12efe56aa7be571192b645c56bc857e83748f50489c121be4bdb895603d526",
+      "source_step": "10-controls",
+      "status": "held",
+      "tuples": 8
     },
     {
       "focused_test": "tests/rules/test_ar05.py",
@@ -67,7 +87,7 @@
       "path": "src/los/rules/ar05_hpml.py",
       "reason": "HPML pricing and principal evidence changed; review each local reader during the settings migration. Provisional determination wording updated for the screen standard.",
       "sha256": "ed8dadcb8f37726159fad1469961ffeb80dde1295932f33dfcccc4d0fa454747",
-      "source_step": "06-pricing, 06a-baseline, 07a-hpml-close (baseline f2648eed)",
+      "source_step": "06-pricing, 06a-baseline, 07a-hpml-close (baseline f2648eed); 09a-mortgage-policy",
       "status": "held",
       "tuples": 146
     },
@@ -77,7 +97,7 @@
       "path": "src/los/rules/ar06_reg_b_notice_regime.py",
       "reason": "Baseline reader changes await independent source and behavior review. 10e changed dated policy readers; independent review remains pending.",
       "sha256": "280b194d7381ff4e986e5753a3962edc0e987e95ad92f0a7f6c8a014334b5f0b",
-      "source_step": "baseline source commit 2efce3b4, 10e-consumer-rule-readers",
+      "source_step": "baseline source commit 2efce3b4, 10e-consumer-rule-readers; 09b-notice-policy",
       "status": "held",
       "tuples": 98
     },
@@ -87,7 +107,7 @@
       "path": "src/los/rules/ar07_reg_b_appraisal_and_monitoring.py",
       "reason": "Baseline reader changes await independent source and behavior review. 10e changed dated policy readers; independent review remains pending.",
       "sha256": "8945c7a6721443a373e4da9b012cad0e49c5fc879828f3abbae9a29b2237442c",
-      "source_step": "baseline source commit 4a03565a, 10e-consumer-rule-readers",
+      "source_step": "baseline source commit 4a03565a, 10e-consumer-rule-readers; 09b-notice-policy",
       "status": "held",
       "tuples": 99
     },
@@ -97,7 +117,7 @@
       "path": "src/los/rules/ar08_hmda.py",
       "reason": "Baseline reader changes await independent source and behavior review. 10e changed dated policy readers; independent review remains pending.",
       "sha256": "e4da306c42b5321d95083473ab819c1791d35c1f9e91061c9760feb5be0998f5",
-      "source_step": "baseline source commit 0978ea0a, 10e-consumer-rule-readers",
+      "source_step": "baseline source commit 0978ea0a, 10e-consumer-rule-readers; 09b-notice-policy",
       "status": "held",
       "tuples": 55
     },
@@ -107,7 +127,7 @@
       "path": "src/los/rules/ar10_eligibility_class.py",
       "reason": "Baseline reader changes await independent source and behavior review.",
       "sha256": "b5af3027de5e5d9b0ac120d5b32a5d82ec294d4ada3006671365b82e36b25a23",
-      "source_step": "baseline source commit faf684c8",
+      "source_step": "baseline source commit faf684c8; 08a-farm-policy",
       "status": "held",
       "tuples": 61
     },
@@ -117,7 +137,7 @@
       "path": "src/los/rules/ar11_scope_of_financing.py",
       "reason": "Dated farm readers and protective review holds require independent mapping review.",
       "sha256": "ce50c86585f868a5575bb9c206d4bd7fecdf5ca47912e1deed0353f8189de924",
-      "source_step": "10c-farm-rule-readers",
+      "source_step": "10c-farm-rule-readers; 08a-farm-policy",
       "status": "held",
       "tuples": 102
     },
@@ -127,7 +147,7 @@
       "path": "src/los/rules/ar12_territory.py",
       "reason": "Dated farm readers and protective review holds require independent mapping review.",
       "sha256": "17d10cd42c9e67d96492851f552cb3666348e33da8a9dd7b102369d248cffd53",
-      "source_step": "10c-farm-rule-readers",
+      "source_step": "10c-farm-rule-readers; 08a-farm-policy",
       "status": "held",
       "tuples": 117
     },
@@ -137,7 +157,7 @@
       "path": "src/los/rules/ar13_collateral_evaluation_type.py",
       "reason": "Baseline reader changes await independent source and behavior review. 10d changed dated policy readers; independent review remains pending.",
       "sha256": "c7bec82678a6545bbefff48aad0cf1e6227b1a21956d490fed35373435fa9869",
-      "source_step": "baseline source commit ec5790c2, 10d-collateral-rule-readers",
+      "source_step": "baseline source commit ec5790c2, 10d-collateral-rule-readers; 08b-collateral-policy",
       "status": "held",
       "tuples": 73
     },
@@ -147,7 +167,7 @@
       "path": "src/los/rules/ar14_ybs.py",
       "reason": "Dated farm readers and protective review holds require independent mapping review.",
       "sha256": "0beba29702a2f348c6f755f966cc018de98ebe5fda0c08c0ef1f0040554b5b83",
-      "source_step": "10c-farm-rule-readers",
+      "source_step": "10c-farm-rule-readers; 09d-protected-replay",
       "status": "held",
       "tuples": 177
     },
@@ -157,7 +177,7 @@
       "path": "src/los/rules/ar15_lending_limit.py",
       "reason": "Dated farm readers and protective review holds require independent mapping review.",
       "sha256": "161ce7414f87f04767c26bb0023ca4d0929fe506d53f7f48c0b90a2fb94b9602",
-      "source_step": "10c-farm-rule-readers; IC-7 standalone integration",
+      "source_step": "10c-farm-rule-readers; IC-7 standalone integration; 08a-farm-policy",
       "status": "held",
       "tuples": 139
     },
@@ -167,7 +187,7 @@
       "path": "src/los/rules/ar16_flood.py",
       "reason": "Baseline reader changes await independent source and behavior review. 10d changed dated policy readers; independent review remains pending.",
       "sha256": "7115f888fd3553bd568750362857a0262c7c0f63009981d0144ab80ae8b4a269",
-      "source_step": "baseline source commit 3518c5d1, 10d-collateral-rule-readers",
+      "source_step": "baseline source commit 3518c5d1, 10d-collateral-rule-readers; 08b-collateral-policy",
       "status": "held",
       "tuples": 159
     },
@@ -177,19 +197,19 @@
       "path": "src/los/rules/ar18_risk_based_pricing.py",
       "reason": "Baseline reader changes await independent source and behavior review. 10e changed dated policy readers; independent review remains pending.",
       "sha256": "ac9e82165b40c612b699682b901ecd6bbef47e82e64f9d43cab1b2e0758e20f9",
-      "source_step": "baseline source commit 2efce3b4, 10e-consumer-rule-readers",
+      "source_step": "baseline source commit 2efce3b4, 10e-consumer-rule-readers; 09b-notice-policy",
       "status": "held",
       "tuples": 58
     },
     {
       "focused_test": "tests/rules/test_ar19.py",
-      "occurrences": 202,
+      "occurrences": 252,
       "path": "src/los/rules/ar19_hvcre.py",
       "reason": "Baseline reader changes await independent source and behavior review.",
-      "sha256": "8a0bcef887b56fd9a9afc07c5b19007917b8c88082063dd0588a17220b89ccae",
-      "source_step": "baseline source commit 701ba0c9",
+      "sha256": "6a8ebf24a02a6504689fb6d3730f21b5b6f17a9c2e17fbebcaef4369ec83e801",
+      "source_step": "baseline source commit 701ba0c9; 09d-protected-replay",
       "status": "held",
-      "tuples": 116
+      "tuples": 135
     },
     {
       "focused_test": "tests/rules/test_ar20.py",
@@ -197,7 +217,7 @@
       "path": "src/los/rules/ar20_respa_coverage.py",
       "reason": "Baseline reader changes await independent source and behavior review.",
       "sha256": "532c09f5702106432db92d321c642423dabc252daf46db33f2879ef95b362b06",
-      "source_step": "baseline source commit 5141cbcf",
+      "source_step": "baseline source commit 5141cbcf; 09c-product-policy",
       "status": "held",
       "tuples": 43
     },
@@ -207,7 +227,7 @@
       "path": "src/los/rules/ar21_mla_coverage.py",
       "reason": "Baseline reader changes await independent source and behavior review. 10e changed dated policy readers; independent review remains pending.",
       "sha256": "9180d0be0249743af6d2760a6870f9d57968009475f9ef0c0b640eb1ee1f3fca",
-      "source_step": "baseline source commit ce96e2c0, 10e-consumer-rule-readers",
+      "source_step": "baseline source commit ce96e2c0, 10e-consumer-rule-readers; 09c-product-policy",
       "status": "held",
       "tuples": 90
     },
@@ -217,7 +237,7 @@
       "path": "src/los/rules/ar22_ability_to_repay.py",
       "reason": "Baseline reader changes await independent source and behavior review. 10e changed dated policy readers; independent review remains pending.",
       "sha256": "972e12e32be9e2ad65a431479e749a57804379d89c2cc42c8a1f76f94bb73070",
-      "source_step": "baseline source commit 7fad839f, 10e-consumer-rule-readers",
+      "source_step": "baseline source commit 7fad839f, 10e-consumer-rule-readers; 09a-mortgage-policy",
       "status": "held",
       "tuples": 132
     }

@@ -241,9 +241,59 @@ def _years(rt: Runtime, rule: Rule, as_of: date) -> int:
     return int(found[0])
 
 
+def _independent_anchor_proof(conn, ctx: RuleContext, rule: Rule) -> bool:
+    """Prove the narrow expired-snapshot case without treating it as an active table."""
+    from los.suite_data import verified_expired_retention_anchor_snapshot
+
+    if not verified_expired_retention_anchor_snapshot(conn, ctx.as_of):
+        return False
+    required = {
+        "lender.d21.class_retention": "select schedule by record class and actual trigger",
+        "lender.d21.holds_and_loan_life": "preserve legal holds and loan-life triggers",
+        "lender.d21.longest_legal_floor": "preserve longest applicable minimum",
+        "lender.d21.missing_trigger_review": "Escalate a missing trigger or unsupported period and retain the record.",
+    }
+    for key, expected in required.items():
+        selected = ctx.setting(key, unit="none", selector="event_date", value_type="text")
+        if selected is None or selected.value != expected or selected.bundle_id != ctx.matched_release():
+            return False
+    return rule.period_value == "retention_policy_years_after_payoff"
+
+
 def _class_date(rt: Runtime, rule: Rule, application_id: str) -> tuple[bool, date | None]:
     """Return `(applies, date)` for one class. `date` is `None` when the record must stay."""
     unit = rule.unit
+    governed = {
+        "credit_review_file": ("final_disposition", "years", "committee_decision_made"),
+        "appraisal_exemption": ("payoff", "life_of_loan_plus_years", "loan_ownership_ended"),
+        "origination_snapshot": ("payoff", "life_of_loan_plus_years", "loan_ownership_ended"),
+    }
+    independent_anchor = False
+    if rule.record_type in governed:
+        ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), rt.clock.today())
+        if ctx.binding_status() != "legacy":
+            selected = ctx.setting(
+                "policy.native.retention_class_anchors", unit="none", selector="recorded_date", value_type="table"
+            )
+            expected_anchor, expected_unit, event_name = governed[rule.record_type]
+            if ctx.binding_status() != "matched" or rule.runs_from != expected_anchor or rule.unit != expected_unit:
+                return True, None
+            if selected is None:
+                independent_anchor = _independent_anchor_proof(rt.conn, ctx, rule)
+                if not independent_anchor:
+                    return True, None
+            else:
+                try:
+                    matches = [item for item in selected.value if item["record_type"] == rule.record_type]
+                    if (
+                        len(matches) != 1
+                        or matches[0]["native_runs_from"] != rule.runs_from
+                        or matches[0]["period_parameter"] != rule.period_value
+                        or matches[0]["runtime_anchor"] != event_name
+                    ):
+                        return True, None
+                except (AttributeError, TypeError, KeyError):
+                    return True, None
     if rule.record_type == "credit_review_file" and (rule.runs_from != "final_disposition" or unit != "years"):
         ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), rt.clock.today())
         if ctx.binding_status() != "legacy":
@@ -261,6 +311,26 @@ def _class_date(rt: Runtime, rule: Rule, application_id: str) -> tuple[bool, dat
         ended = event_day(latest) if latest is not None else None
         if ended is None:
             return True, None
+        if independent_anchor:
+            dated = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), ended)
+            years = dated.setting(
+                "policy.native.retention_policy_years_after_payoff",
+                unit="year",
+                selector="effective_date",
+                value_type="integer",
+            )
+            try:
+                native_years = _years(rt, rule, ended)
+            except (FactError, TypeError, ValueError, OverflowError):
+                return True, None
+            if (
+                years is None
+                or type(years.value) is not int
+                or not 0 < years.value <= date.max.year - ended.year
+                or years.value != native_years
+            ):
+                return True, None
+        # A future recorded end is a forecast, not evidence of an already ended loan.
         return True, ended if unit == "while_owned" else add_months(ended, 12 * _years(rt, rule, ended))
     if unit == "until_disposition":
         return False, None  # Handled as a hold.

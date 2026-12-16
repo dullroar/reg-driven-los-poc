@@ -88,6 +88,55 @@ for that synthetic scenario. Its evidence remains separate from a
 release-backed reader that would cover the native parameter's entire
 window. [CFPB Regulation Z, 12 CFR 1026.35(a)(1)](https://www.consumerfinance.gov/rules-policy/regulations/1026/35/).
 
+### Integration checkpoint · 2026-12-15
+
+The branch records actual governance, notice, valuation, HMDA, ATR, stock,
+and closing control checks. The authorized HPML fixture correction at
+`5f99ec79` preserves the original OI-02 exemption and adds the current
+matched case. The unchanged conditions module passed 41 tests. The HMDA
+role and correction cases passed 110 tests at `e7e13720`. The subsequent
+operation declaration at `460e6962` kept the same response and passed
+47 focused role and correction cases and the API parity check.
+
+At `137787ff`, the mapping retained 617 evidence identities. It mapped
+353 rows, verified 20 boundaries, and held 244. All 24 reader groups
+verified. Refresh exact hashes after further deadline edits. Strict
+coverage reports the held settings and continues to fail.
+
+The operator approved copying the focused tests referenced by the
+verified receipts into the isolated projection fixture. Commit `9b7e044a`
+keeps the original assertions and production verification. The exact
+`57f77159` candidate passed 544 offline tests covering controls,
+calendars, retention, roles, both corrected fixtures, and the existing
+closing and disclosure workflows. The independent D11 receipt and role
+replay at `99d50595` passed 34 API tests, including revalidation after a
+document correction or missing benchmark. The checked HMDA register
+change passed 16 completion, LAR, and register-lineage API cases. Its
+clock is still separate from annual filing.
+
+The valuation prompt clock preserves authenticated unpublished local
+approvals and records their parameter version. The joined snapshot must
+propagate that divergence. The existing D15 worksheet and independent
+scope review establish the agricultural measures. The current part-time
+path still holds for separately recorded stressed cash flow and a second
+approval by a user with delegated credit authority.
+
+The reconciled `ba623def` source passed 781 offline tests covering the
+controls and reader receipts, protected deadline and booking paths, HMDA,
+pricing, roles, notices, and both approved fixture corrections. The
+first-lien pricing replay passed after restoring the verified limit check
+before spread selection. Context, the projection, parameters, rule reads,
+and API parity also passed. Ralph's unchanged gate exited 1 on strict
+coverage and used no attempt.
+
+The coverage ledger retains all 617 identities, with 361 mapped,
+20 verified boundaries and 236 held. All 24 local reader groups verify.
+Outstanding evidence includes queued electronic suppression,
+outside-servicer notice evidence, the independent part-time approval,
+and complete ownership or portfolio evidence for the applicable cases.
+The exact held rows and their reasons remain in
+[the coverage ledger](../../../docs/rdd-mapping.csv).
+
 ### Resolution directives · 2026-12-15
 
 Apply [07p-continuity-overlay](07p-continuity-overlay.md) and Section 5 of [regulatory-decisions.md](../reference/regulatory-decisions.md):

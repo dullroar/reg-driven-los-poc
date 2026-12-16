@@ -94,6 +94,64 @@ def hvcre(ctx: RuleContext, credit_request_id: str) -> Result:
     definition = ctx.setting(
         "hvcre.definition.conditions", unit="none", selector="event_date", value_type="object", as_of=selection_date
     )
+    # This is informational only: a checked later implementation record does
+    # not decide the status of an earlier exposure or a material change.
+    implementation_day = date(2026, 1, 1)
+    if (
+        transaction is not None
+        and date(2025, 1, 1) <= transaction < implementation_day
+        and definition is not None
+        and not adoption
+        and not guidance
+        and ctx.binding_status() == "matched"
+        and definition.bundle_id == ctx.matched_release()
+    ):
+        future_guidance = ctx.setting(
+            "hvcre.fca.implementation_guidance",
+            unit="none",
+            selector="origination_date",
+            value_type="object",
+            as_of=implementation_day,
+        )
+        future_adoption = ctx.setting(
+            "lender.d25.guidance_adoption_date",
+            unit="none",
+            selector="origination_date",
+            value_type="text",
+            as_of=implementation_day,
+        )
+        if (
+            isinstance(definition.value, dict)
+            and definition.value.get("origination_exclusion_before") == "2025-01-01"
+            and future_guidance is not None
+            and future_adoption is not None
+            and future_guidance.bundle_id == future_adoption.bundle_id == ctx.matched_release()
+            and isinstance(future_guidance.value, dict)
+            and future_guidance.value.get("implementation_date") == "2026-01-01"
+            and future_adoption.value == "2026-01-01"
+        ):
+            return Result(
+                INDETERMINATE,
+                details={
+                    "rule_effective_date": "2025-01-01",
+                    "fca_implementation_date": "2026-01-01",
+                    "applicability": "review_required",
+                    "origination_date_basis": date_basis,
+                    "setting_evidence": [
+                        {
+                            "key": row.key,
+                            "row_id": row.row_id,
+                            "bundle_id": row.bundle_id,
+                            "as_of": row.as_of,
+                            "source": row.source,
+                        }
+                        for row in (definition, future_guidance, future_adoption)
+                    ],
+                },
+                rationale="The verified rule and later implementation dates do not establish this exposure's status.",
+                cites=CITES,
+                missing_facts=("setting:hvcre:verified_dated_guidance_and_definition",),
+            )
     if (
         not adoption
         or not guidance
@@ -290,7 +348,11 @@ def _hvcre_assessment(ctx: RuleContext, credit_request_id: str, *, definition=No
 
     if definition:
         selected_weight = ctx.setting(
-            "hvcre.exposure.risk_weight", unit="percent", selector="event_date", value_type="decimal"
+            "hvcre.exposure.risk_weight",
+            unit="percent",
+            selector="event_date",
+            value_type="decimal",
+            as_of=transaction_date,
         )
         if not selected_weight or selected_weight.bundle_id != ctx.matched_release():
             raise MissingFact("setting", "hvcre.exposure.risk_weight", "verified_dated_row")

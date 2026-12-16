@@ -6,7 +6,11 @@
 {% set base = "/applications/" ~ application_id %}
 <h1>Credit reports: {{ ("party:" ~ party.party_id) | name }}</h1>
 <p><a href="{{ base }}">Back to the application {{ ("application:" ~ application_id) | name }}</a></p>
-<p class="help">The bureau is a simulator: the last three digits of the tax ID are the score if from {{ score_min }} to {{ score_max }}, else a computed number.</p>
+{% if simulator_range %}
+<p class="help">The bureau is a simulator: the last three digits of the tax ID are the score if from {{ simulator_range.low }} to {{ simulator_range.high }}, else a computed number.</p>
+{% else %}
+<p class="help">The simulator score range is unavailable and needs review.</p>
+{% endif %}
 
 {% if is_final %}
 <p class="help">This application has a final status. No act can change it.</p>

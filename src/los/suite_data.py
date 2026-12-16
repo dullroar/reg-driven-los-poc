@@ -29,6 +29,12 @@ from los.rdd_continuity import _load_continuity_catalog, select_continuity_overl
 _CONTINUITY_BUNDLE = "656d8deccb9890f80864420ed8385ad3e949b64575066018edac330c0fe849c5"
 _CONTINUITY_REVISION = "af2ac41293de11b5ca9efdbb37f753f1e1826935"
 _CONTINUITY_DIGEST = "db78e14ab3f3080bdafda2966de126c34d1d20c9848595aad8bde68f61fb3909"
+_TRUSTED_CONTINUITY_ROOT = Path(__file__).resolve().parents[2]
+_SCOPED_CONTINUITY_CONTRACTS = {
+    "policy.native.role_catalog": "e1dfb4600cb0f7ae4987576319a1f3bf3e2cb20eac4d76bdc443361b6db28101",
+    "policy.native.office_closures": "b084fdfe42fbfdaa142a35bb3bd49abb8d73744011929d3c658371f1e8ef5764",
+}
+_SCOPED_CONTINUITY_FIELDS = ("key", "selector", "unit", "type", "scope", "kind", "rows")
 _SOURCE_ONLY = frozenset(
     {
         "atr.qm.annual_amounts",
@@ -43,6 +49,7 @@ _SOURCE_ONLY = frozenset(
         "fcra.credit_score.maximum_key_factors",
         "vmi.dwelling.maximum_units",
         "respa.temporary_and_vacant.coverage",
+        "reference.fzd.native_notice_lead_days",
         "mla.consumer_credit.installments",
         "mla.mapr.maximum",
         "mla.covered_borrower.safe_harbor_timing",
@@ -822,7 +829,8 @@ def _read_los_setting(
     value_type: str,
     root: Path | None = None,
     policy_schedule: bool = False,
-) -> SelectedSetting | PolicyAdoption | None:
+    _retention_expired_proof: bool = False,
+) -> SelectedSetting | PolicyAdoption | bool | None:
     """Read a matched, admitted LOS row. Fail closed if any binding or evidence is unavailable.
 
     Hash the bound manifest and the exact two selected projection files on every read. Do not cache
@@ -917,12 +925,24 @@ def _read_los_setting(
             return None
 
         def continuity() -> SelectedSetting | None:
-            if policy_schedule or lock["foundation_revision"] != _CONTINUITY_REVISION or bound[0] != _CONTINUITY_BUNDLE:
+            if policy_schedule or lock["foundation_revision"] != _CONTINUITY_REVISION:
                 return None
-            path = root / "docs/rdd-continuity-decisions.json"
+            overlay_root = root
+            if bound[0] != _CONTINUITY_BUNDLE:
+                expected = _SCOPED_CONTINUITY_CONTRACTS.get(key)
+                if (
+                    expected is None
+                    or local
+                    or source_only
+                    or _sha(_canonical({name: item[name] for name in _SCOPED_CONTINUITY_FIELDS})) != expected
+                    or _sha(_canonical({name: authority[name] for name in _SCOPED_CONTINUITY_FIELDS})) != expected
+                ):
+                    return None
+                overlay_root = _TRUSTED_CONTINUITY_ROOT
+            path = overlay_root / "docs/rdd-continuity-decisions.json"
             _regular(path)
             row = select_continuity_overlay(
-                _load_continuity_catalog(root, expected_digest=_CONTINUITY_DIGEST), key, as_of
+                _load_continuity_catalog(overlay_root, expected_digest=_CONTINUITY_DIGEST), key, as_of
             )
             if row is None or row["value"] == "Unknown":
                 return None
@@ -1040,6 +1060,50 @@ def _read_los_setting(
             windows.sort(key=lambda window: window[0])
             if any(a[1] is None or b[0] < a[1] for a, b in zip(windows, windows[1:], strict=False)):
                 return None
+            if _retention_expired_proof:
+                expected = [
+                    {
+                        "record_type": "credit_review_file",
+                        "native_runs_from": "final_disposition",
+                        "period_parameter": "retention_policy_years_after_payoff",
+                        "runtime_anchor": "committee_decision_made",
+                    },
+                    {
+                        "record_type": "appraisal_exemption",
+                        "native_runs_from": "payoff",
+                        "period_parameter": "retention_policy_years_after_payoff",
+                        "runtime_anchor": "loan_ownership_ended",
+                    },
+                    {
+                        "record_type": "origination_snapshot",
+                        "native_runs_from": "payoff",
+                        "period_parameter": "retention_policy_years_after_payoff",
+                        "runtime_anchor": "loan_ownership_ended",
+                    },
+                ]
+                if (
+                    key != "policy.native.retention_class_anchors"
+                    or policy_schedule
+                    or source_only
+                    or local
+                    or (lock["bundle_id"] == _CONTINUITY_BUNDLE and lock["foundation_revision"] == _CONTINUITY_REVISION)
+                    or len(item["rows"]) != 1
+                    or len(windows) != 1
+                    or windows[0][1] is None
+                    or windows[0][1] <= windows[0][0]
+                    or windows[0][1] > as_of
+                    or item["rows"][0].get("id") != "native-retention-classes-snapshot"
+                    or item["rows"][0].get("start") != "2026-12-13"
+                    or item["rows"][0].get("end") != "2026-12-14"
+                    or item["rows"][0].get("status") != "known"
+                    or item["rows"][0].get("value") != expected
+                ):
+                    return None
+                current = conn.execute(
+                    "SELECT r.bundle_id, r.lock_json FROM rdd_binding b JOIN rdd_release r ON r.bundle_id=b.bundle_id "
+                    "WHERE b.singleton=1"
+                ).fetchone()
+                return True if current is not None and tuple(current) == tuple(bound) else None
             return continuity()
         rows = [
             r
@@ -1180,3 +1244,19 @@ def install_release(root: Path, bundle: Path, expected_revision: str, expected_l
         shutil.rmtree(work)
         raise
     shutil.rmtree(work)
+
+
+def verified_expired_retention_anchor_snapshot(conn: sqlite3.Connection, as_of: date) -> bool:
+    """Prove only the exact expired known snapshot under a non-overlay binding."""
+    return (
+        _read_los_setting(
+            conn,
+            "policy.native.retention_class_anchors",
+            as_of,
+            unit="none",
+            selector="recorded_date",
+            value_type="table",
+            _retention_expired_proof=True,
+        )
+        is True
+    )

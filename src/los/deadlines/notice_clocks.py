@@ -13,13 +13,24 @@ from __future__ import annotations
 import calendar
 import hashlib
 import json
+import re
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from los.calendars import BD_G, CD, WAITING, add_days, reg_b_business_days
 from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
-from los.deadlines.engine import Computed, DeadlineRule, copy_receipt_day, deadline, event_day, load_rules, parse_day
+from los.deadlines.engine import (
+    REG_B,
+    Computed,
+    DeadlineRule,
+    copy_receipt_day,
+    dated_reg_b_calendar,
+    deadline,
+    event_day,
+    load_rules,
+    parse_day,
+)
 from los.deadlines.fca_notice_evidence import latest_actual_receipt, valid_actual_receipt
 from los.deadlines.valuation_evidence import eligible_valuation_applicants
 from los.errors import FactError
@@ -38,6 +49,7 @@ APPRAISAL_COPY_WAIT = 3
 COMMITTEE_NOTICE_DAYS = 15
 COMMITTEE_DECISION_DAYS = 30
 REGISTER_DAYS = 30
+REGISTER_CLOCK_REVIEW = "HMDA register dated clock needs review"
 WARNING_LEAD_PARAMETER = "deadline_warning_lead_days"
 WARNING_NOTE = "internal warning, not the legal deadline"
 NOTICE_CAP_RULES = ("DL-08", "DL-08 regime b", "DL-12")
@@ -119,7 +131,27 @@ def combined_counteroffer_notice(rt: Runtime, application_id: str, trigger: Even
     """Find a bound written counteroffer notice with its adverse-action content."""
     from los.deadlines.fca_notice_evidence import decision_notice_recipients, written_notice_sends
     from los.notices.render import _ACTION_STATEMENTS, render
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_policy_adoption
 
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() != "legacy":
+        if source.binding_status() != "matched":
+            return None
+        row = read_los_policy_adoption(
+            rt.conn,
+            "lender.d03.combined_notice",
+            event_day(trigger),
+            unit="none",
+            selector="event_date",
+            value_type="text",
+        )
+        if row.bundle_id != source.matched_release() or row.status not in ("before_adoption", "active"):
+            return None
+        if row.status == "active" and (
+            row.selected is None or row.selected.value != "counteroffer reasons and review rights at decision"
+        ):
+            return None
     decision_id, ids = trigger.payload.get("decision_id"), trigger.payload.get("communication_ids")
     if (
         not isinstance(decision_id, str)
@@ -206,10 +238,13 @@ def incompleteness_cure_due(rt: Runtime, application_id: str, rule: DeadlineRule
         return None
     if response_day is not None:
         return Computed(response_day)
-    found = rt.params.get("incomplete_cure_days", event_day(trigger))
-    if found is None:
+    from los.notices.render import incomplete_cure_days
+
+    try:
+        days = incomplete_cure_days(rt, event_day(trigger))
+    except (FactError, TypeError, ValueError):
         return None
-    return Computed(add_days(event_day(trigger), int(found[0]), CD, rt.calendars))
+    return Computed(add_days(event_day(trigger), days, CD, rt.calendars))
 
 
 @deadline("DL-11")
@@ -238,10 +273,42 @@ def statement_of_reasons_due(rt: Runtime, application_id: str, rule: DeadlineRul
 @implements("DL-14")
 def appraisal_copy_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
     """Apply the institutional prompt-copy target effective on completion."""
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_setting, select_approved_local_parameter
+
     completed = event_day(trigger)
-    found = rt.params.get("valuation_copy_prompt_days", completed)
-    days = int(found[0]) if found is not None else 0
-    return Computed(add_days(completed, days, CD, rt.calendars), "institution prompt-copy target, not a legal deadline")
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    binding = source.binding_status()
+    note = "institution prompt-copy target, not a legal deadline"
+    try:
+        if binding == "legacy":
+            found = rt.params.get("valuation_copy_prompt_days", completed)
+            days = int(found[0]) if found is not None else 0
+        elif binding == "matched":
+            selected = read_los_setting(
+                rt.conn,
+                "policy.native.valuation_copy_prompt_days",
+                completed,
+                unit="day",
+                selector="effective_date",
+                value_type="integer",
+            )
+            if selected is None or trigger.occurred_at.utcoffset() is None or trigger.recorded_at.utcoffset() is None:
+                return Computed(None, "institution prompt-copy target needs review")
+            observed = min(trigger.occurred_at, trigger.recorded_at, rt.clock.now())
+            local = select_approved_local_parameter(
+                rt.conn, name="valuation_copy_prompt_days", as_of=completed, baseline=selected, observed_at=observed
+            )
+            if local.status == "review" or type(local.value) is not int or local.value < 0:
+                return Computed(None, "institution prompt-copy target needs review")
+            days = local.value
+            if local.status == "local_unpublished":
+                note += f"; locally approved unpublished parameter version {local.version}"
+        else:
+            return Computed(None, "institution prompt-copy target needs review")
+        return Computed(add_days(completed, days, CD, rt.calendars), note)
+    except (KeyError, TypeError, ValueError, FactError, OverflowError):
+        return Computed(None, "institution prompt-copy target needs review")
 
 
 @deadline("DL-14 waiting")
@@ -251,7 +318,14 @@ def appraisal_copy_waiting(rt: Runtime, application_id: str, rule: DeadlineRule,
     received = copy_receipt_day(rt, trigger, hpml=False)
     if received is None:
         return None
-    due = reg_b_business_days(received, APPRAISAL_COPY_WAIT, WAITING, rt.calendars)
+    calendar = dated_reg_b_calendar(rt, received, notice=False, application_id=application_id)
+    if calendar is None:
+        return None
+    due = (
+        reg_b_business_days(received, APPRAISAL_COPY_WAIT, WAITING, rt.calendars)
+        if calendar == REG_B
+        else add_days(received, APPRAISAL_COPY_WAIT, calendar, rt.calendars)
+    )
     return Computed(due, "DL-14 waiting")
 
 
@@ -382,11 +456,34 @@ def hpml_copy_waiting(rt: Runtime, application_id: str, rule: DeadlineRule, trig
 
 @deadline("DL-18")
 @implements("DL-18")
-def decision_notice_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
-    """Prompt notice: the parameter in days, and never later than the DL-08 or DL-12 date (the earlier)."""
+def decision_notice_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    """Keep the existing FCA notice clock separate from the institutional D01 targets."""
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_setting
+
     start = event_day(trigger)
-    found = rt.params.get("prompt_decision_notice_days", start)
-    count = int(found[0]) if found is not None else 30
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() == "legacy":
+        found = rt.params.get("prompt_decision_notice_days", start)
+        count = int(found[0]) if found is not None else 30
+    else:
+        row = read_los_setting(
+            rt.conn,
+            "policy.native.prompt_decision_notice_days",
+            start,
+            unit="day",
+            selector="event_date",
+            value_type="integer",
+        )
+        if (
+            source.binding_status() != "matched"
+            or row is None
+            or row.bundle_id != source.matched_release()
+            or type(row.value) is not int
+            or row.value < 0
+        ):
+            return None
+        count = row.value
     due = add_days(start, count, CD, rt.calendars)
     marks = ",".join("?" for _ in NOTICE_CAP_RULES)
     rows = rt.conn.execute(
@@ -465,12 +562,48 @@ def committee_decision_due(rt: Runtime, application_id: str, rule: DeadlineRule,
 @implements("DL-31")
 def register_row_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
     """30 CD after the end of the calendar quarter of the final action."""
+    from los.rdd_continuity import load_continuity_overlay
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import _CONTINUITY_DIGEST, _TRUSTED_CONTINUITY_ROOT, read_los_setting
+
     action = parse_day(trigger.payload.get("final_action_on"))
     if action is None:
         return None
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    count = REGISTER_DAYS
+    if source.binding_status() != "legacy":
+        if source.binding_status() != "matched":
+            return Computed(None, REGISTER_CLOCK_REVIEW)
+        key = "deadline.dl_31.row_26"
+        row = read_los_setting(rt.conn, key, action, unit="none", selector="event_date", value_type="object")
+        historical = False
+        if row is None:
+            try:
+                decisions = load_continuity_overlay(_TRUSTED_CONTINUITY_ROOT, expected_digest=_CONTINUITY_DIGEST)
+                first = min(date.fromisoformat(item["effective_start"]) for item in decisions if item["key"] == key)
+                if action < first:
+                    row = read_los_setting(rt.conn, key, first, unit="none", selector="event_date", value_type="object")
+                    historical = True
+            except (OSError, ValueError, KeyError):
+                return Computed(None, REGISTER_CLOCK_REVIEW)
+        if row is None or row.bundle_id != source.matched_release() or not isinstance(row.value, dict):
+            return Computed(None, REGISTER_CLOCK_REVIEW)
+        value = row.value
+        if (
+            value.get("native_id") != "DL-31"
+            or value.get("legal_event") != "end of calendar quarter of final action"
+            or value.get("condition")
+            != "Native final-action trigger must use the end of its quarter, not 30 days from action."
+        ):
+            return Computed(None, REGISTER_CLOCK_REVIEW)
+        clock = value.get("clock")
+        match = re.fullmatch(r"([1-9][0-9]*) calendar days", clock) if isinstance(clock, str) else None
+        if match is None:
+            return Computed(None, REGISTER_CLOCK_REVIEW)
+        count = REGISTER_DAYS if historical else int(match.group(1))
     month = (action.month - 1) // 3 * 3 + 3
     quarter_end = date(action.year, month, calendar.monthrange(action.year, month)[1])
-    return Computed(add_days(quarter_end, REGISTER_DAYS, CD, rt.calendars), "register row")
+    return Computed(add_days(quarter_end, count, CD, rt.calendars), "register row")
 
 
 @deadline("DL-32")

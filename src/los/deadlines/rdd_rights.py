@@ -12,7 +12,7 @@ from los.clock import INSTITUTION_ZONE
 from los.errors import ControlError
 from los.params import release_evidence
 from los.rules import determinations
-from los.suite_data import read_los_policy_adoption
+from los.suite_data import read_los_policy_adoption, read_los_setting
 from los.workflow.events import events_of
 
 KEYS = (
@@ -108,10 +108,25 @@ def differential_rates(rt, day):
     if found is None:
         return None
     if rt.conn.execute("SELECT 1 FROM rdd_binding WHERE singleton=1").fetchone():
-        _, status, _ = release_evidence(
+        bundle, status, _ = release_evidence(
             rt.conn, [{"name": "offers_differential_rates", "as_of": day.isoformat(), "version": str(found[1])}]
         )
         if status != "matched":
+            return None
+        selected = read_los_setting(
+            rt.conn,
+            "policy.native.offers_differential_rates",
+            day,
+            unit="none",
+            selector="effective_date",
+            value_type="boolean",
+        )
+        if (
+            selected is None
+            or selected.bundle_id != bundle
+            or type(selected.value) is not bool
+            or selected.value != found[0]
+        ):
             return None
     return found[0] if type(found[0]) is bool else None
 

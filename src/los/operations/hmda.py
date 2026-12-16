@@ -250,6 +250,24 @@ def record_year_scope(call: Call) -> dict:
         raise FactError("A valid year, fixture evidence and reporter state are required.")
     if not call.rt.conn.execute("SELECT 1 FROM originating_institution WHERE id=?", (institution,)).fetchone():
         raise NotFound("The institution is not known.")
+    if reporter == "reporter":
+        from los.suite_data import read_los_policy_adoption
+
+        scope = read_los_policy_adoption(
+            call.rt.conn,
+            "lender.d13.reporter_scope",
+            call.rt.clock.today(),
+            unit="none",
+            selector="event_date",
+            value_type="text",
+        )
+        if scope.status != "before_adoption" and not (
+            scope.status == "active"
+            and scope.selected is not None
+            and scope.selected.value
+            == "fictional closed-end supported year and entity; no voluntary low-volume reporting"
+        ):
+            raise WorkflowError("The dated synthetic HMDA reporter scope needs review.")
     with transaction(call.rt.conn):
         old = call.rt.conn.execute(
             "SELECT * FROM hmda_year_scope WHERE institution_id=? AND reporting_year=?", (institution, year)

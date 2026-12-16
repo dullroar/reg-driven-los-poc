@@ -180,6 +180,36 @@ def _load_roles(conn: sqlite3.Connection, path: Path) -> None:
         )
 
 
+def checked_role_catalog(conn: sqlite3.Connection, as_of, *, include_details=False):
+    """Return selected role restrictions, or None for an unbound database."""
+    from los.suite_data import read_los_setting
+
+    if conn.execute("SELECT 1 FROM rdd_binding WHERE singleton=1").fetchone() is None:
+        return None
+    selected = read_los_setting(
+        conn, "policy.native.role_catalog", as_of, unit="none", selector="recorded_date", value_type="table"
+    )
+    if selected is None or not isinstance(selected.value, list):
+        raise LoadError("The dated role catalog is unavailable.")
+    result = {}
+    for row in selected.value:
+        if (
+            not isinstance(row, dict)
+            or not isinstance(row.get("role"), str)
+            or not row["role"]
+            or row["role"] in result
+            or row.get("read_only") not in ("Y", "N")
+            or not isinstance(row.get("label"), str)
+            or not row["label"]
+            or not isinstance(row.get("description"), str)
+            or not isinstance(row.get("sort_order"), str)
+            or not row["sort_order"].isdigit()
+        ):
+            raise LoadError("The dated role catalog is malformed.")
+        result[row["role"]] = dict(row) if include_details else row["read_only"] == "Y"
+    return result
+
+
 def _load_users(conn: sqlite3.Connection, path: Path) -> tuple[list[tuple[str, str]], int]:
     """Load the users. Return the number of rows and `(where, party_id)` of each row that names a party."""
     fields, rows = _rows(path)

@@ -134,3 +134,36 @@ def seller_assurance(call: Call) -> dict:
         by=call.user["user_id"],
     )
     return {"ok": True, "event_id": event.event_id}
+
+
+@operation(
+    "flood.record_notice_timing_review",
+    "POST",
+    "/applications/{application_id}/flood-notice-timing-reviews",
+    summary="Record an independent flood notice timing review",
+    roles=("compliance",),
+    body={
+        "deadline_id": "Int",
+        "receipt_event_id": "Int",
+        "closing_date": "Date",
+        "document_id": "Id",
+        "reason": "Text",
+        "affirmative": "Bool",
+    },
+)
+def record_notice_timing_review(call: Call) -> dict:
+    """Record a documented short-interval review for one current borrower notice duty."""
+    from los.services import flood_timing_review
+
+    event = flood_timing_review.record(
+        call.rt,
+        _application(call),
+        call.body["deadline_id"],
+        call.body["receipt_event_id"],
+        call.body["closing_date"],
+        call.body["document_id"],
+        call.body["reason"],
+        call.body["affirmative"],
+        by=call.user["user_id"],
+    )
+    return {"ok": True, "event_id": event.event_id}

@@ -67,8 +67,8 @@ def n02_data(rt: Runtime, application_id: str, sent_at: datetime | None = None) 
     marked = last_event(rt, application_id, "state_changed")
     reason = str(marked.payload.get("reason", "")) if marked is not None else ""
     items = reason.removeprefix(_MISSING_PREFIX).split("; ") if reason.startswith(_MISSING_PREFIX) else []
-    data = incomplete_notice_data(rt, items)
     sent_day = (sent_at or rt.clock.now()).astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+    data = incomplete_notice_data(rt, items, as_of=sent_day)
     data["respond_by"] = add_days(sent_day, int(data["cure_days"]), "CD", rt.calendars)
     return data
 
@@ -219,6 +219,8 @@ def n04_data(rt: Runtime, application_id: str, credit_request_id: str | None = N
 
     assessment = assess_current_eir(rt, request_id)
     group_id = assessment.group.group_id
+    if assessment.status == "review" and assessment.reason.startswith("D22:"):
+        raise ControlError(assessment.reason, spec_ids=("N-04",))
     if group_id and assessment.terms_id != terms_id:
         raise ControlError("The current pricing terms need review.", spec_ids=("N-04",))
     if group_id:
@@ -306,7 +308,12 @@ def n04_data(rt: Runtime, application_id: str, credit_request_id: str | None = N
 @implements("N-05")
 def n05_data(rt: Runtime, application_id: str, credit_request_id: str | None = None) -> dict[str, Any]:
     """Build the data of N-05. The notice applies when the institution offers differential rates."""
-    if _param(rt, "offers_differential_rates") is not True:
+    from los.deadlines.rdd_rights import differential_rates
+
+    rates = differential_rates(rt, rt.clock.today())
+    if rates is None:
+        raise ControlError("The differential-rate setting needs review.", spec_ids=("N-05",))
+    if rates is not True:
         raise ControlError(
             "The institution does not offer differential rates. N-05 does not apply.", spec_ids=("N-05",)
         )

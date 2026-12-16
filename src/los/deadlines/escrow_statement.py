@@ -52,10 +52,42 @@ def sync_escrow_statements(rt, app, now, *, recheck=False):
         settled = (
             None if conflicted else min(matches, key=lambda event: (event.occurred_at, event.event_id), default=None)
         )
-        due = statement_due(
-            condition=account.payload["loan_condition"],
-            established=account.occurred_at.astimezone(zone).date(),
-            settlement=settled.occurred_at.astimezone(zone).date() if settled else None,
+        from los.rules.sources import DatabaseSource
+
+        source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+        established_day = account.occurred_at.astimezone(zone).date()
+        settlement_day = settled.occurred_at.astimezone(zone).date() if settled else None
+        trigger_day = settlement_day if account.payload["loan_condition"] else established_day
+        days = 45 if source.binding_status() == "legacy" else None
+        if source.binding_status() == "matched" and trigger_day is not None:
+            row = source.setting(
+                "respa.initial_escrow_statement.timing",
+                trigger_day,
+                unit="none",
+                selector="event_date",
+                value_type="object",
+            )
+            try:
+                value = row.value
+                if (
+                    value["unit"] == "calendar_day"
+                    and value["later_account_trigger"] == "account_establishment"
+                    and value["loan_condition_account_trigger"] == "settlement"
+                ):
+                    days = int(value["days"])
+                    if not 0 <= days <= 366:
+                        days = None
+            except (AttributeError, KeyError, TypeError, ValueError):
+                pass
+        due = (
+            statement_due(
+                condition=account.payload["loan_condition"],
+                established=established_day,
+                settlement=settlement_day,
+                days=days,
+            )
+            if days is not None
+            else None
         )
         valid = []
         if due and (settled or not account.payload["loan_condition"]):

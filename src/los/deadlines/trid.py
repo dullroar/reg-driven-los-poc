@@ -10,7 +10,16 @@ from __future__ import annotations
 from datetime import date
 
 from los.calendars import BD_G, BD_P, CD, add_days, presumed_receipt
-from los.deadlines.engine import Computed, DeadlineRule, deadline, event_day, event_order, parse_day
+from los.deadlines.engine import (
+    TRID_CLOCK_REVIEW,
+    Computed,
+    DeadlineRule,
+    checked_trid_clock,
+    deadline,
+    event_day,
+    event_order,
+    parse_day,
+)
 from los.runtime import Runtime
 from los.spec import implements
 from los.workflow.events import Event, events_of, first_event, register_event_type
@@ -46,9 +55,12 @@ def receipt_day(rt: Runtime, event: Event, *, presumed_by_default: bool) -> date
 
 @deadline("DL-04")
 @implements("DL-04")
-def revised_estimate_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
-    """The revised Loan Estimate is due 3 BD-G after the information of a changed circumstance (EV-07)."""
-    due = add_days(event_day(trigger), REVISED_ESTIMATE_DAYS, BD_G, rt.calendars)
+def revised_estimate_due(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    """The revised Loan Estimate follows the sourced changed-circumstance clock."""
+    days = checked_trid_clock(rt, "DL-04", event_day(trigger), REVISED_ESTIMATE_DAYS)
+    if days is None:
+        return Computed(None, TRID_CLOCK_REVIEW)
+    due = add_days(event_day(trigger), days, BD_G, rt.calendars)
     sent = first_event(rt, application_id, CD_SENT)
     return Computed(due, "revised Loan Estimate due", cutoff=event_day(sent) if sent else None)
 
@@ -69,15 +81,21 @@ def revised_estimate_receipt(rt: Runtime, application_id: str, rule: DeadlineRul
     if not later:
         return None
     received = max(receipt_day(rt, event, presumed_by_default=True) for event in later)
-    return Computed(add_days(received, REVISED_ESTIMATE_WAIT, BD_P, rt.calendars), "DL-04 receipt")
+    days = checked_trid_clock(rt, "DL-04 receipt", received, REVISED_ESTIMATE_WAIT)
+    if days is None:
+        return Computed(None, TRID_CLOCK_REVIEW)
+    return Computed(add_days(received, days, BD_P, rt.calendars), "DL-04 receipt")
 
 
 @deadline("DL-06")
 @implements("DL-06", "070")
-def corrected_disclosure_wait(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed:
-    """A corrected Closing Disclosure gives a new wait of 3 BD-P after its receipt."""
+def corrected_disclosure_wait(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    """A qualifying corrected Closing Disclosure uses its own receipt clock."""
     received = receipt_day(rt, trigger, presumed_by_default=False)
-    return Computed(add_days(received, CORRECTED_CD_WAIT, BD_P, rt.calendars), "new waiting period")
+    days = checked_trid_clock(rt, "DL-06", received, CORRECTED_CD_WAIT)
+    if days is None:
+        return Computed(None, TRID_CLOCK_REVIEW)
+    return Computed(add_days(received, days, BD_P, rt.calendars), "new waiting period")
 
 
 @deadline("DL-07b")
@@ -102,4 +120,7 @@ def post_consummation_correction(
     ):
         return None
     # f03-review-deadlines-settlement-event: without the event date, keep the duty open.
-    return Computed(add_days(learned, POST_CONSUMMATION_DAYS, CD, rt.calendars), "corrected disclosure due")
+    days = checked_trid_clock(rt, "DL-07b", learned, POST_CONSUMMATION_DAYS)
+    if days is None:
+        return Computed(None, TRID_CLOCK_REVIEW)
+    return Computed(add_days(learned, days, CD, rt.calendars), "corrected disclosure due")
