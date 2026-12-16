@@ -1,6 +1,6 @@
 ---
 id: 10e-consumer-rule-readers
-status: pending
+status: done
 depends_on: [09-consumer-values, 10d-collateral-rule-readers]
 touches:
   - scripts/check_rdd_coverage.py
@@ -17,9 +17,9 @@ touches:
 lane: none
 gate: python3 scripts/check_rule_reads.py && python3 scripts/dev.py test tests/rules/test_rdd_consumer_rule_readers.py tests/rules/test_notice_policy_rdd.py tests/rules/test_mortgage_policy_rdd.py tests/rules/test_product_policy_rdd.py tests/rules/test_ar06.py tests/rules/test_ar07.py tests/rules/test_ar08.py tests/rules/test_ar18.py tests/rules/test_ar22.py tests/rules/test_mla_order_period.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: Terra, verified by Sol
+claimed_at: "2026-12-16T00:27:09Z"
+evidence: Verified code candidate b5d3efc8. Exact gate passed 213 tests and checked 24 rule files with no problems. Lint passed.
 ---
 
 # Bind remaining ECOA, VMI, FCRA, HMDA, ATR and MLA rule readers
@@ -61,7 +61,7 @@ safe-harbor evidence. AR-21 records the selected source in its scope result.
 
 The existing HMDA amount test replaces every selected setting with a dollar
 amount, then removes every setting. This also replaces or removes the separate
-reporter evidence when AR-08 reads it. Apply both fixture changes only to
+reporter evidence when AR-08 reads it. The operator approved these two fixture changes. Apply both only to
 `hmda.excluded.small_amount`. Keep the normal dated source for the reporter
 settings and preserve all existing assertions. The new reader tests cover
 invalid and missing reporter evidence separately.
