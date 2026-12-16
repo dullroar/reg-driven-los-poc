@@ -6,7 +6,7 @@ must be established before it can replace the existing summary.
 
 from los.errors import FactError
 from los.notices.content import _children, _collaterals, _optional
-from los.notices.render import _fact, _param
+from los.notices.render import _creditor_name, _fact, _param
 from los.notices.send import recipients_of
 from los.spec import implements
 
@@ -49,7 +49,7 @@ def general_information(rt, application_id: str, request_id: str) -> dict:
             raise FactError(f"Property: the street address of {identifier} needs city and state.")
         properties.append({"collateral_id": identifier, **address, **({"state": state} if state else {})})
     return {
-        "creditor_name": _param(rt, "institution_name"),
+        "creditor_name": _creditor_name(rt),
         "creditor_address": _param(rt, "institution_address"),
         "applicants": people,
         "properties": properties,

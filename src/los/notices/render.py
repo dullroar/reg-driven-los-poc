@@ -22,6 +22,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from los.errors import ControlError, FactError
 from los.rules import determinations
 from los.runtime import Runtime
+from los.services.institution import institution_name
 from los.spec import implements
 
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
@@ -105,6 +106,13 @@ def _param(rt: Runtime, name: str) -> Any:
     if found is None:
         raise ControlError(f"The parameter '{name}' is not set. The notice needs it.")
     return found[0]
+
+
+def _creditor_name(rt: Runtime) -> str:
+    name = institution_name(rt)
+    if name is None:
+        raise ControlError("The parameter 'institution_name' has no verified dated value.")
+    return name
 
 
 def _fact(rt: Runtime, entity: str, entity_id: str, attribute: str) -> Any:
@@ -292,7 +300,7 @@ def notice_of_action_data(
             raise FactError("An adverse decision needs at least one principal reason (N-01).", spec_ids=("N-R1",))
     return {
         "action_statement": _ACTION_STATEMENTS[decision],
-        "creditor_name": _param(rt, "institution_name"),
+        "creditor_name": _creditor_name(rt),
         "creditor_address": _param(rt, "institution_address"),
         "ecoa_agency_name_address": _param(rt, "ecoa_agency_name_address"),
         "review_request_days": _param(rt, "review_request_days"),
@@ -333,7 +341,7 @@ def incomplete_notice_data(rt: Runtime, items_needed: list[str], *, as_of=None) 
     if not items:
         raise FactError("A notice of incompleteness lists the information needed.", spec_ids=("N-02",))
     return {
-        "creditor_name": _param(rt, "institution_name"),
+        "creditor_name": _creditor_name(rt),
         "items_needed": items,
         "cure_days": incomplete_cure_days(rt, as_of or rt.clock.today()),
     }
@@ -342,4 +350,4 @@ def incomplete_notice_data(rt: Runtime, items_needed: list[str], *, as_of=None) 
 @implements("N-03")
 def appraisal_notice_data(rt: Runtime) -> dict[str, Any]:
     """Build the data of N-03."""
-    return {"creditor_name": _param(rt, "institution_name")}
+    return {"creditor_name": _creditor_name(rt)}

@@ -29,11 +29,17 @@ def profile(rt: Runtime, year: str, *, include_demo_identity: bool = False) -> d
     from datetime import date
 
     from los.rules.sources import DatabaseSource
+    from los.services.institution import institution_name
     from los.suite_data import read_los_setting
 
     source = DatabaseSource(rt.conn, rt.catalog, rt.params) if hasattr(rt, "conn") and hasattr(rt, "catalog") else None
     result = {}
     for field, parameter in PROFILE_PARAMETERS.items():
+        if source is not None and parameter == "institution_name":
+            name = institution_name(rt, date.fromisoformat(as_of))
+            if name is not None:
+                result[field] = name
+            continue
         if source is not None and source.binding_status() != "legacy" and parameter.startswith("hmda_"):
             selected = read_los_setting(
                 rt.conn,

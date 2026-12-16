@@ -711,6 +711,32 @@ def test_d22_group_shares_exact_cents_and_nonstock_remains_separate(rt):
     assert group_cost_shares(rt, outside).status == "not_grouped"
 
 
+def test_d22_group_does_not_infer_stock_from_static_seed_parameters(rt):
+    from los.errors import FactError
+    from los.services.closing_groups import group_cost_shares, record_group
+    from tests.services.test_a13_shared_eir import shared_closing_group_loans
+
+    rt.clock.set(at(2027, 3, 3))
+    app, borrower, first, second, _ = shared_closing_group_loans.__wrapped__(rt)
+    assert rt.params.get("stock_requirement_pct", rt.clock.today()) is not None
+    assert rt.params.get("stock_requirement_cap", rt.clock.today()) is not None
+    with pytest.raises(FactError, match="Stock requirement evidence"):
+        record_group(
+            rt,
+            app,
+            borrower_party_id=borrower,
+            closing_date=date(2027, 6, 1),
+            closing_evidence="Synthetic closing evidence",
+            members=[
+                {"credit_request_id": first, "stock_requirement": "required"},
+                {"credit_request_id": second, "stock_requirement": "not_required", "stock_evidence": "Recorded"},
+            ],
+            costs=[{"kind": "stock", "amount": "1.00", "description": "Fictional stock", "source_reference": "Demo"}],
+            by="u1",
+        )
+    assert group_cost_shares(rt, first).status == "not_grouped"
+
+
 def test_d22_zero_new_purchase_does_not_prove_prior_holdings(rt):
     from los.services import pricing
     from los.services.closing_groups import group_cost_shares, record_group
@@ -878,6 +904,119 @@ def test_hmda_demo_identity_requires_explicit_draft_profile(rt):
         "federal_agency",
     }
     assert unavailable.isdisjoint(normal) and unavailable.isdisjoint(draft)
+
+
+def test_checked_institution_name_reaches_notice_about_and_hmda(rt, monkeypatch):
+    from los.errors import ControlError
+    from los.notices.render import _creditor_name
+    from los.reports.hmda_transmittal import profile
+    from los.services import institution
+
+    rt.clock.set(at(2027, 3, 3))
+    assert _creditor_name(rt) == "Demonstration Farm Credit, ACA"
+    amended_name = "Updated Demonstration Farm Credit, ACA"
+    change = rt.params.propose_change("institution_name", amended_name, rt.clock.today(), "proposer", source="Demo")
+    rt.params.approve_change(change, "approver")
+    assert _creditor_name(rt) == amended_name
+    assert call_operation(rt, None, "system.about").data["institution_name"] == amended_name
+    assert profile(rt, "2027")["institution_name"] == amended_name
+
+    monkeypatch.setattr(institution, "read_los_setting", lambda *args, **kwargs: None)
+    with pytest.raises(ControlError, match="institution_name"):
+        _creditor_name(rt)
+    assert call_operation(rt, None, "system.about").data["institution_name"] == ""
+    assert "institution_name" not in profile(rt, "2027")
+
+
+def test_notice_address_uses_native_parameter_even_with_demo_identity(rt):
+    from los.errors import ControlError
+    from los.notices.render import _param
+
+    rt.clock.set(at(2027, 3, 3))
+    demo = suite_data.read_los_setting(
+        rt.conn,
+        "policy.native.institution_address",
+        rt.clock.today(),
+        unit="none",
+        selector="effective_date",
+        value_type="text",
+    )
+    assert demo and demo.authority_class == "synthetic_demo_profile"
+    address = "100 Example Road, Sampletown, ST 00000"
+    rt.conn.execute("UPDATE parameter SET value=? WHERE parameter='institution_address'", (address,))
+    assert address != demo.value
+    assert _param(rt, "institution_address") == address
+    rt.conn.execute("DELETE FROM parameter WHERE parameter='institution_address'")
+    with pytest.raises(ControlError, match="institution_address"):
+        _param(rt, "institution_address")
+
+
+@pytest.mark.parametrize(
+    ("key", "field", "alternate"),
+    [
+        ("policy.native.credit_bureau_address", "cra_address", "8 Example Road, Sampletown, ST 00000"),
+        ("policy.native.credit_bureau_phone", "cra_phone", "515-555-0199"),
+    ],
+)
+def test_fictional_bureau_contact_requires_a_checked_demo_value(rt, monkeypatch, key, field, alternate):
+    from los.errors import FactError
+    from tests.services.test_credit_bureau import applicant, counts, pull, values
+
+    rt.clock.set(at(2027, 3, 3))
+    app, party = applicant(rt)
+    selected = suite_data.read_los_setting(
+        rt.conn, key, rt.clock.today(), unit="none", selector="effective_date", value_type="text"
+    )
+    assert selected and selected.authority_class == "synthetic_demo_profile"
+    report = pull(rt, party, app)
+    assert values(rt, "credit_report", report.credit_report_id)[field] == selected.value
+
+    _mutate(monkeypatch, key, lambda row: replace(row, value=alternate))
+    changed = pull(rt, party, app)
+    assert values(rt, "credit_report", changed.credit_report_id)[field] == alternate
+    before = counts(rt)
+    _mutate(monkeypatch, key, lambda row: None)
+    with pytest.raises(FactError, match="no verified dated value"):
+        pull(rt, party, app)
+    assert counts(rt) == before
+
+
+def test_d20_unresolved_native_scope_keeps_the_auditor_independent():
+    from los.review.contract import (
+        ROOT,
+        ResponseError,
+        canonical,
+        decision_digest,
+        input_digest,
+        loads,
+        validate_response,
+    )
+
+    pair = loads((ROOT / "suite_data/vectors/exchange-1.1.json").read_bytes())["examiner"]
+    request, response = pair["request"], pair["response"]
+    lock = json.loads((ROOT / "suite.lock.json").read_bytes())
+    for side in (request, response):
+        side["bundle_digest"], side["config_digest"] = lock["bundle_id"], lock["config_sha256"]
+    request["input_digest"] = response["input_digest"] = input_digest(request)
+    ybs = next(domain for domain in response["domains"] if domain["domain"] == "ybs")
+
+    def check():
+        response["decision_digest"] = decision_digest(response)
+        return validate_response(
+            canonical(response), request, expected_bundle=lock["bundle_id"], expected_config=lock["config_sha256"]
+        )
+
+    assert check()["auditor"] == {"state": "not_run"}
+    assert ybs["state"] == "not_run" and ybs["comparison"] == "not_run"
+    response["auditor"]["state"] = "satisfied"
+    with pytest.raises(ResponseError):
+        check()
+    response["auditor"]["state"] = "not_run"
+    ybs.update(state="unavailable", reason="restricted")
+    assert check()["domains"] == response["domains"]
+    ybs.update(state="satisfied", coverage="triggered", comparison="match")
+    with pytest.raises(ResponseError):
+        check()
 
 
 def test_d01_same_day_dispatch_and_missing_legal_parameter_hold(rt, monkeypatch):

@@ -6,6 +6,7 @@ from los.clock import FixedClock
 from los.db.loader import LoadError, checked_role_catalog
 from los.errors import FactError
 from los.operations.registry import Call, all_operations, operation
+from los.services.institution import institution_name
 
 
 @operation("system.health", "GET", "/health", summary="Check that the service and its database work", public=True)
@@ -18,9 +19,8 @@ def health(call: Call) -> dict:
 @operation("system.about", "GET", "/about", summary="Institution name and the time of the clock", public=True)
 def about(call: Call) -> dict:
     """Result: `{"institution_name": text, "now": ISO timestamp, "clock_is_fixed": bool}`."""
-    found = call.rt.params.get("institution_name", call.rt.clock.today())
     return {
-        "institution_name": found[0] if found else "",
+        "institution_name": institution_name(call.rt) or "",
         "now": call.rt.clock.now(),
         "clock_is_fixed": isinstance(call.rt.clock, FixedClock),
     }
