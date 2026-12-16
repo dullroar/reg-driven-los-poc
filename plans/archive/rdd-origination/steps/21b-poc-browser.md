@@ -23,5 +23,5 @@ heading and evidence visibility. Retain a stable record of the
 checkout, fixture and browser probe. The wider five-person workflow
 remains part of the original tour.
 
-See the [browser record](../../../test-cases/results/cycle-11-poc-browser.md)
+See the [browser record](../../../../test-cases/results/cycle-11-poc-browser.md)
 for the same pinned reviewer and LOS witness hash.

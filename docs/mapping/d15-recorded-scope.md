@@ -1,6 +1,6 @@
 # D15 recorded inputs and remaining boundary
 
-The adopted D15 policy in `plans/rdd-origination/reference/lender-decisions.md`
+The adopted D15 policy in the [lender decision record](../../plans/archive/rdd-origination/reference/lender-decisions.md)
 uses two distinct screens: agricultural allocated request proceeds and
 agricultural documented aggregate credit, each over one half. The exact 50%
 case and conflicting or missing measures go to specialist review. This is a

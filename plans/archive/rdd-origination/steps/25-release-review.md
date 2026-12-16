@@ -32,7 +32,7 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-The [local acceptance note](../../../docs/rdd-acceptance.md) records
+The [local acceptance note](../../../../docs/rdd-acceptance.md) records
 the slide render, official link checks and dated alternatives. Fresh local
 standalone launch reached the LOS role-selection page. The Compliance
 offline guide was replayed from a clean archive with its own interpreter.

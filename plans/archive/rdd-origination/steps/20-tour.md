@@ -60,7 +60,7 @@ entries, unchanged/native fixture outcomes, hidden unavailable results,
 false comparison proofs and invalid input links. The live portfolio also
 exercises a booked mortgage, a denial before and after its notice, an
 accepted counteroffer, and local helper failure. The
-[portfolio matrix](../../../test-cases/results/cycle-11-portfolio-matrix.csv)
+[portfolio matrix](../../../../test-cases/results/cycle-11-portfolio-matrix.csv)
 enumerates actual case results and remaining domain holds. The original
 tour still requires the remaining probe and decision outcomes in both readers.
 

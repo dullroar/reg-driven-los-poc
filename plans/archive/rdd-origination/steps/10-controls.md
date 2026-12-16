@@ -152,7 +152,7 @@ Outstanding evidence includes queued electronic suppression,
 outside-servicer notice evidence, the independent part-time approval,
 and complete ownership or portfolio evidence for the applicable cases.
 The exact held rows and their reasons remain in
-[the coverage ledger](../../../docs/rdd-mapping.csv).
+[the coverage ledger](../../../../docs/rdd-mapping.csv).
 
 ### Resolution directives · 2026-12-15
 

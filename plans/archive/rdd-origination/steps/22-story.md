@@ -36,9 +36,9 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-The [overview](../../../docs/executive-overview.md),
-[editable briefing](../../../docs/executive-briefing.pptx) and
-[accessible outline](../../../docs/executive-briefing.md) are tracked.
+The [overview](../../../../docs/executive-overview.md),
+[editable briefing](../../../../docs/executive-briefing.pptx) and
+[accessible outline](../../../../docs/executive-briefing.md) are tracked.
 The checker validates the visible expansions and links for 18 domains,
 TILA and the separate policy auditor. All 12 slides were rendered in
 PowerPoint and inspected. Two clipped slides were corrected and rendered

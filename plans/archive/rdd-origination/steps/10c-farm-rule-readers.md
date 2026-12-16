@@ -75,7 +75,7 @@ as the unchanged gate.
 ## Resume notes
 
 The owner approved the origination boundary. The
-[LOS transfer issue](../../../docs/spec/issues/audit-brr-transfer-boundaries.md)
+[LOS transfer issue](../../../../docs/spec/issues/audit-brr-transfer-boundaries.md)
 excludes loan designation and sale. Keep existing rights handling. The separate
 Compliance evaluator passed `BRRContinuityTests.test_designation_boundaries_and_sale_on_demo_date`
 at `5494e73a` using its synthetic loan facts.

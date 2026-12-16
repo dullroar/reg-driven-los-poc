@@ -27,7 +27,7 @@ under the shared lock. Check both authenticated review views, the
 other workflow roles and read-only behavior. Record outcomes and
 any missing domain or auditor evidence.
 
-The [March witness](../../../test-cases/results/cycle-11-march-booked.md)
+The [March witness](../../../../test-cases/results/cycle-11-march-booked.md)
 records the shared synthetic rate and matching LOS and Compliance
 findings. Both role commitments verified against the frozen reviewer.
 The independent Foundation producer validator checked the actual
