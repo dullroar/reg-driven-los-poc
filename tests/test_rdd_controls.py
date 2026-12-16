@@ -3528,3 +3528,67 @@ def test_hmda_daily_job_uses_checked_annual_clock(rt, monkeypatch):
     monkeypatch.setattr(suite_data, "read_los_setting", missing)
     assert _year_end(rt, date(2028, 1, 3)) == 1
     assert not _events(rt)
+
+
+def test_hmda_annual_requires_retention_metadata(rt, monkeypatch):
+    from los.deadlines.notice_clocks import annual_due_for_year
+
+    original = suite_data.read_los_setting
+
+    def changed(conn, name, day, **kwargs):
+        row = original(conn, name, day, **kwargs)
+        return (
+            replace(row, value={**row.value, "minimum_retention_years": "1"})
+            if name == "hmda.annual_reporting" and row
+            else row
+        )
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    assert annual_due_for_year(2027, rt=rt) is None
+
+
+def test_trid_receipt_recording_uses_checked_presumption(app_rt, monkeypatch):  # noqa: F811
+    import hashlib
+
+    from los.errors import ControlError, FactError
+    from los.notices.send import record_receipt
+    from tests.workflow.test_t04_tolerance_snapshot import APP
+
+    for identifier in ("mail-base", "mail-changed", "mail-missing"):
+        content = "Synthetic disclosure"
+        app_rt.conn.execute(
+            "INSERT INTO communication (communication_id, application_id, template_id, template_version, "
+            "recipient_party_id, is_copy, method, sent_at, content, content_sha256, data_snapshot, "
+            "created_at, created_by) "
+            "VALUES (?, ?, 'N-08-LE', 'test', 'P1', 0, 'us_mail', ?, ?, ?, '{}', ?, 'u1')",
+            (
+                identifier,
+                APP,
+                at(2027, 3, 3).isoformat(),
+                content,
+                hashlib.sha256(content.encode()).hexdigest(),
+                app_rt.clock.now().isoformat(),
+            ),
+        )
+    record_receipt(app_rt, "mail-base", at(2027, 3, 6), "presumed", by="u1")
+    original = suite_data.read_los_setting
+
+    def changed(conn, name, day, **kwargs):
+        row = original(conn, name, day, **kwargs)
+        return replace(row, value=4) if name == "trid.presumed_receipt.after_mailing" and row else row
+
+    monkeypatch.setattr(suite_data, "read_los_setting", changed)
+    with pytest.raises(FactError, match="2027-03-08"):
+        record_receipt(app_rt, "mail-changed", at(2027, 3, 6), "presumed", by="u1")
+    record_receipt(app_rt, "mail-changed", at(2027, 3, 8), "presumed", by="u1")
+
+    def missing(conn, name, day, **kwargs):
+        return None if name == "trid.presumed_receipt.after_mailing" else original(conn, name, day, **kwargs)
+
+    monkeypatch.setattr(suite_data, "read_los_setting", missing)
+    with pytest.raises(ControlError, match="receipt clock needs review"):
+        record_receipt(app_rt, "mail-missing", at(2027, 3, 6), "presumed", by="u1")
+    assert (
+        app_rt.conn.execute("SELECT received_at FROM communication WHERE communication_id='mail-missing'").fetchone()[0]
+        is None
+    )

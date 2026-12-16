@@ -695,6 +695,7 @@ def annual_due_for_year(year: int, *, rt: Runtime | None = None) -> date | None:
                 value.get("scope") != "annual_register"
                 or value.get("year") != "following_reporting_year"
                 or value.get("weekend") != "next_monday"
+                or value.get("minimum_retention_years") != "3"
                 or not isinstance(value.get("month_day"), str)
                 or not re.fullmatch(r"[0-9]{2}-[0-9]{2}", value["month_day"])
             ):
