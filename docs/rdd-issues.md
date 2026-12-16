@@ -28,3 +28,14 @@ does not establish suite-level behavior or a lender decision.
 
 [CSV ledger](rdd-issues.csv) and [Foundation contract record](rdd-issues.json)
 name each owner, the next verification and any retained local proof.
+
+## Live accounting checkpoint
+
+The live columns preserve the frozen statuses. They link each seed to its
+native issue and, where available, the mapped setting reader and test. The
+live disposition `evidence_review_required` does not claim closure. The
+residual and next proof retain the native issue's problem and proposed change.
+All 63 entries need individual proof review before a live resolution can be
+claimed. In particular, LOS-059 retains external credit report reconciliation.
+The frozen domain totals above are unchanged. Counsel review remains required
+for the authority entries before production.

@@ -79,8 +79,35 @@ def check_document(root):
         {key: " | ".join(value) if isinstance(value, list) else str(value) for key, value in record.items()}
         for record in records
     ]
-    if rows != expected_rows:
+    live_fields = {"live_disposition", "live_evidence", "live_residual", "live_next_proof",
+                   "counsel_review_required_before_production", "live_setting_key",
+                   "live_setting_evidence", "live_setting_test", "live_wire_scope"}
+    baseline_fields = set(expected_rows[0])
+    if len(rows) != len(expected_rows) or any(
+        {key: row.get(key) for key in baseline_fields} != expected
+        for row, expected in zip(rows, expected_rows)
+    ):
         raise ValueError("CSV and Foundation issue ledger differ")
+    valid = {"policy_implemented", "excluded_boundary_verified", "deferred_legal_boundary",
+             "reconciled_authority", "behavior_proved_residual", "trace_reconciled",
+             "wire_scope_limit", "evidence_review_required"}
+    for row in rows:
+        if set(row) != baseline_fields | live_fields or row["live_disposition"] not in valid:
+            raise ValueError(f"invalid live fields or disposition: {row['id']}")
+        if not all(row[field].strip() for field in ("live_evidence", "live_residual", "live_next_proof")):
+            raise ValueError(f"missing live evidence or residual: {row['id']}")
+        if row["planned_route"] == "Authority" and row["counsel_review_required_before_production"] != "true":
+            raise ValueError(f"missing counsel boundary: {row['id']}")
+        if row["counsel_review_required_before_production"] not in {"true", "false"}:
+            raise ValueError(f"invalid counsel flag: {row['id']}")
+        for ref in row["live_evidence"].split(" | "):
+            if not (root / ref.split(":", 1)[0]).is_file():
+                raise ValueError(f"missing live evidence reference: {row['id']}")
+        key = row["live_setting_key"]
+        if key and (key != row["configuration_keys"] or not row["live_setting_evidence"] or not row["live_setting_test"]):
+            raise ValueError(f"invalid setting evidence: {row['id']}")
+        if row["live_disposition"] == "policy_implemented" and not key:
+            raise ValueError(f"policy has no setting evidence: {row['id']}")
     return records, seeds
 
 

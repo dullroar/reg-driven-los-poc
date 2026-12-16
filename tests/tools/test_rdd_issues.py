@@ -39,3 +39,37 @@ def test_missing_seed_and_unproved_closure_are_rejected(script, tmp_path):
         path.write_text(json.dumps(document), encoding="utf-8")
         with pytest.raises(ValueError, match=reason):
             module.check_document(tmp_path)
+
+
+def test_live_ledger_rejects_missing_evidence_and_invalid_disposition(script, tmp_path):
+    import csv
+
+    module = script("scripts/check_rdd_issues.py")
+    (tmp_path / "plans/rdd-origination").mkdir(parents=True)
+    for name in (
+        "suite_data/contracts/issue-disposition.json",
+        "suite_data/inventory/issues.csv",
+        "suite_data/inventory/policy.csv",
+        "docs/rdd-issues.json",
+        "docs/rdd-issues.csv",
+    ):
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, target)
+    path = tmp_path / "docs/rdd-issues.csv"
+    with path.open(newline="", encoding="utf-8") as stream:
+        reader = csv.DictReader(stream)
+        fields, rows = reader.fieldnames, list(reader)
+    for field, value, reason in (
+        ("live_disposition", "resolved", "invalid live"),
+        ("live_residual", "", "missing live"),
+        ("counsel_review_required_before_production", "false", "missing counsel"),
+    ):
+        changed = [row.copy() for row in rows]
+        changed[0][field] = value
+        with path.open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.DictWriter(stream, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(changed)
+        with pytest.raises(ValueError, match=reason):
+            module.check_document(tmp_path)
