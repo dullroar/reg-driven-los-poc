@@ -4,6 +4,7 @@ from datetime import datetime
 
 from los.review.contract import ResponseError, canonical, validate_response
 from los.review.hpml import MARCH_FIXTURE_REQUEST
+from los.review.mapping import wire_limits
 from los.review.snapshot import SnapshotUnavailable, snapshot
 from los.review.transport import TransportError, exchange
 
@@ -37,6 +38,9 @@ def review(rt, application_id: str, request_id: str, role: str) -> dict:
             "policy_alignment": "mismatch" if llim_held else "not_verified",
             "review": response,
         }
+        limits = wire_limits(request)
+        if limits:
+            answer["wire_limits"] = limits
         if synthetic:
             answer["scenario"] = "march-2027-synthetic"
         return answer
