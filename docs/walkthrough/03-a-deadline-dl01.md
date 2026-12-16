@@ -91,7 +91,7 @@ def is_business_day(day: date, calendar: str, calendars: Calendars) -> bool:
     if calendar == CD:
         return True
     if calendar == BD_G:
-        return day.weekday() < 5 and day not in calendars.observed_days and day not in calendars.office_closed
+        return day.weekday() < 5 and day not in calendars.observed_days and day not in calendars.closed_dates()
     if calendar == BD_P:
         # Regulation Z comment 2(a)(6)-2: a Saturday counts; an observed-holiday Friday counts.
         return day.weekday() != 6 and day not in calendars.holidays
@@ -114,7 +114,7 @@ def add_days(start: date, count: int, calendar: str, calendars: Calendars) -> da
 
    The module reads no clock and no database. The caller gives the dates. So a test can check a calendar with no database at all.
 
-6. **The arithmetic (§7.2, method `days_after`).** The engine turns the row into a date. It takes the calendar day of the trigger event in the institution time zone (`event_day`), reads the count, and calls `add_days` with the calendar of the row. The count can also be the name of a parameter, so a policy value (**[P]**) never sits in code. DL-01 has the plain number 3.
+6. **The arithmetic (§7.2, method `days_after`).** The engine turns the row into a date. It takes the calendar day of the trigger event in the institution time zone (`event_day`), reads the count, and calls `add_days` with the calendar of the row. The count can also be the name of a parameter. For DL-01, the engine checks the dated Loan Estimate clock and holds the result when the setting is unavailable.
 
 Source: `src/los/deadlines/engine.py`
 
@@ -124,10 +124,52 @@ def _arithmetic(rt: Runtime, rule: DeadlineRule, trigger: Event) -> Computed | N
         return Computed(None, rule.title)
     start = event_day(trigger)
     count = _count(rt, rule, start)
+    if rule.spec_id == "DL-01":
+        count = _trid_loan_estimate_count(rt, start)
+        if count is None:
+            return None
+    if rule.spec_id in {"DL-09", "DL-16 not closed", "DL-22", "DL-23"}:
+        count = checked_trid_clock(rt, rule.spec_id, start, count)
+        if count is None:
+            return Computed(None, "Dated deadline clock needs review")
+    if rule.spec_id in {"DL-05", "DL-07a"}:
+        source_day = start
+        if rule.spec_id == "DL-07a" and trigger.event_type == "tolerance_cure_occurrence":
+            closing = next(
+                (
+                    event
+                    for event in events_of(rt, trigger.application_id, "EV-16")
+                    if event.event_id == trigger.payload.get("consummation_event_id")
+                ),
+                None,
+            )
+            if closing is None:
+                return None
+            source_day = event_day(closing)
+        count = checked_trid_clock(rt, rule.spec_id, source_day, count)
+        if count is None:
+            return Computed(None, TRID_CLOCK_REVIEW)
     if rule.calendar == REG_B:
         direction = WAITING if rule.method == NOT_BEFORE else DEADLINE
-        return Computed(reg_b_business_days(start, count, direction, rt.calendars))
-    return Computed(add_days(start, count, rule.calendar, rt.calendars))
+        calendar = dated_reg_b_calendar(
+            rt, start, notice=rule.spec_id == "DL-13", application_id=trigger.application_id
+        )
+        if calendar is None:
+            return None
+        return Computed(
+            reg_b_business_days(start, count, direction, rt.calendars)
+            if calendar == REG_B
+            else add_days(start, count, calendar, rt.calendars)
+        )
+    due = add_days(start, count, rule.calendar, rt.calendars)
+    if rule.spec_id == "DL-16 not closed":
+        note = (
+            "Creditor denial determination"
+            if creditor_nonconsummation_proved(rt, trigger)
+            else ("Native projection; creditor determination needs review")
+        )
+        return Computed(due, note)
+    return Computed(due)
 ```
 
 7. **The engine writes the row (§3.10, DEADLINE).** `sync` reads every rule row and every trigger event of the application. For DL-01 it finds EV-03 and writes one `deadline` row with the status `open`. When EV-05 follows, the same row becomes `met`, and `satisfied_by_event_id` points to EV-05. DL-01 is a dated notice: an EV-05 after the due date makes the row `missed`. A workflow handler calls `sync` after ordinary events. The score and flood registries create and project separate scoped occurrences without recursively running the handler. Repeating an unchanged evaluation creates no new duty. Other rules triggered by `determinations_changed` still update a row for each subject. DL-01 uses EV-03, not that trigger.
