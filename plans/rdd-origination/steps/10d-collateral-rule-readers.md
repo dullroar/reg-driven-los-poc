@@ -1,6 +1,6 @@
 ---
 id: 10d-collateral-rule-readers
-status: pending
+status: done
 depends_on: [08-farm-values, 10c-farm-rule-readers]
 touches:
   - scripts/check_rdd_coverage.py
@@ -14,9 +14,9 @@ touches:
 lane: none
 gate: python3 scripts/check_rule_reads.py && python3 scripts/dev.py test tests/rules/test_rdd_collateral_rule_readers.py tests/rules/test_collateral_policy_rdd.py tests/rules/test_ar13.py tests/rules/test_ar16.py tests/rules/test_ar16_escrow.py tests/rules/test_ar16_loan_flood.py
 requirements: [R1]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: Terra, verified by Sol
+claimed_at: "2026-12-16T00:09:06Z"
+evidence: Verified code candidate da14ce07. Exact gate passed 207 tests and checked 24 rule files with no problems. Lint and 8 flood mapping tests passed. Ralph full check pending.
 ---
 
 # Bind remaining valuation and flood rule readers
