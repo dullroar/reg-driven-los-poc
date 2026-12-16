@@ -1,6 +1,6 @@
 ---
 id: 20a-issues
-status: pending
+status: done
 depends_on: [20-tour]
 touches:
   - docs/rdd-issues.csv
@@ -13,9 +13,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/tools/test_rdd_issues.py && python3 scripts/check_rdd_issues.py && python3 scripts/check_issues.py
 requirements: [R5]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-16T14:28:00Z"
+evidence: gate passed 2026-12-16 at tree 78d119d8f052 (driver-verified)
 ---
 
 # Reconcile all 63 LOS entries without erasing residual risk
@@ -54,3 +54,7 @@ Apply Section 7.3 of [regulatory-decisions.md](../reference/regulatory-decisions
 - Keep `docs/rdd-issues.json` immutable as the frozen Foundation baseline (preserving `test_current_frozen_snapshot` and `test_missing_seed_and_unproved_closure_are_rejected` in `tests/tools/test_rdd_issues.py` unchanged).
 - Append live Section 6 reconciliation columns (`live_disposition`, `live_evidence`, `live_residual`, `live_next_proof`, `counsel_review_required_before_production`, `live_setting_key`, `live_setting_evidence`, `live_setting_test`, `live_wire_scope`) to `docs/rdd-issues.csv` covering all 63 LOS seeds, update the before/after domain summary in `docs/rdd-issues.md`, and enforce both baseline and live column validation in `scripts/check_rdd_issues.py` + `tests/tools/test_rdd_issues.py`.
 - Run the unchanged header gate and mark `20a-issues` `done`.
+
+## Closure evidence
+
+The unchanged gate passed. The checker accounted for 63 frozen and 63 live entries, and the native issue checker verified 153 files. The baseline JSON is byte-identical. The live ledger records setting bindings, exact source and test references, Foundation 1.1 wire limits, and the residual and next proof for each entry. Authority entries retain the counsel requirement.
