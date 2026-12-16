@@ -654,6 +654,20 @@ def observe(*, full_decisions=False):
             for name in witness.split(","):
                 path = ROOT / name if name.startswith("tests/") else ROOT / "scripts" / name
                 digest.update(path.read_bytes())
+        # Explicit transitive helpers imported by the witness test shards.
+        for name in (
+            "scripts/check_rdd_issues.py",
+            "tests/deadlines/test_score_duty_regression.py",
+            "tests/notices/test_n04_n11.py",
+            "tests/reports/test_reports.py",
+            "tests/review/test_fcra_mapping.py",
+            "tests/services/test_a13_shared_eir.py",
+            "tests/services/test_disclosures.py",
+            "tests/services/test_pricing.py",
+            "tests/test_rdd_retention_committee.py",
+        ):
+            digest.update(name.encode())
+            digest.update((ROOT / name).read_bytes())
         return digest.hexdigest()
 
     source = input_hash()
