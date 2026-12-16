@@ -1,6 +1,6 @@
 ---
 id: 11-snapshot
-status: pending
+status: done
 depends_on: [10-controls]
 touches:
   - src/los/review/__init__.py
@@ -10,9 +10,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/review/test_snapshot.py
 requirements: [R2]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: "Codex"
+claimed_at: "2026-12-16T01:55:09Z"
+evidence: "Commit d0c2e37e. Exact snapshot gate passed 23 tests; full lint passed. The scoped review regression passed with transport and live-local tests excluded."
 ---
 
 # Build a minimized, dated snapshot of one credit request
@@ -31,6 +31,20 @@ Test two requests, one joint borrower, no booked loan, changed pricing, late bac
 
 The exact Bash gate is in the header. Use isolated temporary files and synthetic data. For a new test module require actual executed assertions. Record any missing verification, remaining risk and next command. Do not claim completion on an empty discovery run. Keep the gate unchanged. Follow the driver for status and evidence.
 
-## Resume notes
+## Evidence
 
-None yet.
+The exact snapshot gate passed 23 tests offline at `d0c2e37e`. Full project
+lint passed. The review suite passed with the transport and live-local modules
+excluded; no live reviewer was called. Tests cover scoped requests and a joint
+borrower, no loan, repricing, recorded late backfill, release and local policy
+mismatch, contradictory source documents, poisoned data, read-only snapshots,
+and freshness after the child call. A real locked register row remains unchanged
+and cannot create an unbooked action. A separate synthetic locked-row source
+exercises the positive HMDA spread and stale lineage behavior.
+
+The pinned 1.1 wire has no field-level reason on a ready case. The snapshot
+withholds ambiguous or late facts and their source references while retaining
+usable sibling facts. Missing whole domains carry an explicit reason. Before
+transport, the snapshot checks bounded wire evidence and native property names
+and primitive types against the authenticated release. Native semantic
+constraints such as enum, range and conditional rules remain reviewer checks.
