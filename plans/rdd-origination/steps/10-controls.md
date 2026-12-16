@@ -47,6 +47,9 @@ touches:
   - tests/api/operation_roles.d/rdd-review.csv
   - tests/api/test_rdd_d11_timing.py
   - tests/api/test_reviews.py
+  - tests/acceptance/test_at_15.py
+  - tests/rules/test_collateral_policy_rdd.py
+  - tests/rules/test_rdd_farm.py
 lane: none
 gate: python3 scripts/check_rdd_coverage.py --strict && python3 scripts/project_rdd.py --check && python3 scripts/check_parameters.py && python3 scripts/dev.py test tests/test_rdd_controls.py tests/test_calendars.py tests/test_retention.py tests/api/test_operation_roles.py
 requirements: [R1]
@@ -76,6 +79,9 @@ Declare the credit report simulator query and render the decision notice control
 with readable worklist labels.
 Keep the committee schedule projection and record evidence of when the committee
 actually met through the restricted review operation.
+Supply the documented single-building allocation in the AT-15 fixture. Attach
+the actual dated adoption reader in the matched HVCRE fixtures. Keep the
+existing outcome assertions.
 
 ## Resume notes
 
