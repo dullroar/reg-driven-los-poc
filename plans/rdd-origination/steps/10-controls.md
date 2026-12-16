@@ -400,3 +400,11 @@ now read the dated adoption policy with their existing release binding. The
 AT-15 fixture records the exact allocation for its single building. All
 existing outcome assertions remain. The test-ID baseline at `4cfb3f88`
 precedes only the recorded controls scope amendments on the plan branch.
+
+The full check at `ee668b4b` passed 26 catalog tests and 6,131 remaining
+tests, with 20 skips and zero failures. The container file test for the
+continuity catalog was collected and passed. Ralph reached the seed load
+with the database from the previous run still present. A fresh database at
+the same path passed the exact initialization and load commands with 120
+seed rows. The independent suite-ID comparison retained all 5,977 baseline
+IDs and added 200.
