@@ -55,3 +55,10 @@ lacks TILA classification and rate-review recipient, written delivery,
 and meeting evidence.
 The secondary market remains outside LOS origination. Resume by proving
 the affected native fields and run the exact farm mapping gate again.
+
+### Resolution directives · 2026-12-16
+
+Apply Section 7.1 of [regulatory-decisions.md](../reference/regulatory-decisions.md):
+- The LLIM related-loan/borrower enterprise portfolio inventory and BRR secondary-market designation/sale are declared external/out-of-origination boundaries (Section 5.4). Withholding unrecorded `borrower_loans`, `related_borrowers`, `secondary_market`, `subject_to_tila`, `rate_review_notice`, `eligibility_basis`, and enterprise-wide `total_credit_primarily_agricultural` (never inferring or substituting empty lists) IS the required protective mapping behavior on Foundation 1.1.
+- The one-peer and two-peer territory replays (`scripts/verify_rdd_territory_peer.py --two-peers`) plus the verified `docs/mapping/farm.csv` fragment and passing exact gate (`tests/review/test_farm.py`) satisfy R2 for `12-map-farm`.
+- Confirm the unchanged header gate passes cleanly on the current tree, verify `docs/mapping/farm.csv` matches the current mappers, and mark `12-map-farm` `done`.

@@ -55,3 +55,10 @@ CEV mapping covers one original valuation on a booked mortgage. Flood
 policy approval, borrower discretion, and reasonable-time evidence
 remain separate from the observed balances and allocations. Resume
 with the missing scoped records and run the exact collateral gate.
+
+### Resolution directives · 2026-12-16
+
+Apply Section 7.1 of [regulatory-decisions.md](../reference/regulatory-decisions.md):
+- Withholding YBS `annual_gross_cash_farm_income` on the wire whenever signed normal-year assessment and unique-source reconciliation are absent IS the exact D06 protective control, paired with the verified exact-cent `$349,999.99` / `$350,000.00` / `$350,000.01` arithmetic/display tests and attested experience ranges.
+- HVCRE ADC/project-LTV/capital/reclassification, multi-valuation CEV, and flood policy-approval/discretion/reasonable-time controls remain bounded to their LOS origination workflows and focused witnesses while honestly omitting unmodeled wire fields.
+- Confirm the unchanged header gate (`tests/review/test_collateral.py`) passes cleanly on the current tree, verify `docs/mapping/collateral.csv` documents mapped fields and withheld boundaries, and mark `13-map-collateral` `done`.

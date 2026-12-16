@@ -44,3 +44,7 @@ TILA and the separate policy auditor. All 12 slides were rendered in
 PowerPoint and inspected. Two clipped slides were corrected and rendered
 again. The deck covers the March APOR evidence gap; the full joined
 proof governs any broader release claim.
+
+### Resolution directives · 2026-12-16
+
+After `21-joined-proof` lands, update `docs/executive-overview.md` and `docs/executive-briefing.md` (and `docs/executive-briefing.pptx` only if slide numbers/claims change — re-rendering and checking modified slides if edited) to cite the verified `test-cases/results/cycle-11-summary.md` record while preserving explicit synthetic/non-legal-advice limits. Run the unchanged header gate and mark `22-story` `done`.

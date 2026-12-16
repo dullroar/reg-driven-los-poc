@@ -47,3 +47,7 @@ and absence of examiner details in the officer response. The booked
 Chromium witness exercises the two viewing roles and three restricted roles.
 The original screen gate still owns the remaining accessibility and
 complete-case checks.
+
+### Resolution directives · 2026-12-16
+
+After `18a-directory` is `done`, verify the officer and examiner disclosures, 18-domain + separate auditor headings/links, hidden-role refusals, offline fallback, empty/mixed results, and keyboard/ARIA/escaping checks within `touches` (reusing the booked five-role Chromium witness from `21c-march-booked.md`). Run the unchanged header gate and mark `19-screen` `done`.

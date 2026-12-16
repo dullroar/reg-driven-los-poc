@@ -38,3 +38,7 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 ## Resume notes
 
 None yet.
+
+### Resolution directives · 2026-12-16
+
+The `compliance_review.get` operation, role/file checks, `Cache-Control: no-store`, sanitized failure handling, and API docs parity are implemented and pass the unchanged header gate on `5f68b89f`. After `17-client` is `done`, re-verify the unchanged gate and all required negative/role/no-mutation assertions, then mark `18-operation` `done`.

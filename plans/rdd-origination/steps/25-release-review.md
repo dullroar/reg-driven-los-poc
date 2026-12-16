@@ -38,3 +38,10 @@ standalone launch reached the LOS role-selection page. The Compliance
 offline guide was replayed from a clean archive with its own interpreter.
 The wider joined proof, strict holds and pending release links keep
 this step open.
+
+### Resolution directives · 2026-12-16
+
+Apply Section 7.3 of [regulatory-decisions.md](../reference/regulatory-decisions.md):
+- After `24-accept` is `done`, update `docs/rdd-acceptance.md` (and link it in `docs/README.md` if needed) against the final clean integrated LOS revision and completed clean Compliance revision `d2acf62e278770b4838cbf4b6a55901f3522ad56`.
+- Record the verified strict LOS coverage (0 held setting rows, 0 held reader groups), verified strict Compliance coverage, verified 18-domain + D01–D25 joined record, full suite + 70-case HTTP pass, clean local standalone and paired launch checks, and slide inspection.
+- Keep pending external publication links, synthetic-data exclusions, and `counsel_review_required_before_production: true` explicitly labeled without blocking on remote GitHub publication. Run the unchanged header gate (supplying the pinned Compliance env vars) and mark `25-release-review` `done`.

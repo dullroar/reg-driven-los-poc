@@ -45,3 +45,7 @@ The API and compliance file expose the 18 released domains in order alongside
 their local evidence states. The existing role checks and legacy report remain
 in use. The named test set passed 71 cases and the API parity check passed.
 The exact dependency chain remains open.
+
+### Resolution directives · 2026-12-16
+
+After `18-operation` is `done`, re-verify the unchanged header gate (18 released domains in order, separate ATR/TRID and ECOA/VMI outcomes, E-SIGN withdrawal, local-only read without calling Compliance, and API parity), then mark `18a-directory` `done`.

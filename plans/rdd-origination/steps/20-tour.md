@@ -20,6 +20,9 @@ touches:
   - Dockerfile.demo
   - .dockerignore
   - scripts/verify_rdd_join.py
+  - scripts/verify_rdd_portfolio.py
+  - scripts/verify_rdd_decisions.py
+  - tests/tools/test_decision_witness_runner.py
   - scripts/AGENTS.md
 lane: none
 gate: python3 scripts/dev.py test tests/review/test_join.py && python3 scripts/verify_rdd_join.py --fixtures && python3 scripts/check_api_parity.py --docs
@@ -55,3 +58,13 @@ accepted counteroffer, and local helper failure. The
 [portfolio matrix](../../../test-cases/results/cycle-11-portfolio-matrix.csv)
 enumerates actual case results and remaining domain holds. The original
 tour still requires the remaining probe and decision outcomes in both readers.
+
+### Resolution directives · 2026-12-16
+
+Apply Section 7.2 of [regulatory-decisions.md](../reference/regulatory-decisions.md):
+- `scripts/verify_rdd_portfolio.py`, `scripts/verify_rdd_decisions.py`, and `tests/tools/test_decision_witness_runner.py` are now in `touches`.
+- Expose a reusable same-pair runner helper from `scripts/verify_rdd_decisions.py` (preserving its CLI and all assertions in `tests/tools/test_decision_witness_runner.py`) and call it from `scripts/verify_rdd_portfolio.py:observe()` so the unscoped joined run executes all 25 real applicable-reader witnesses (`D01`–`D25` in `WITNESSES`) sequentially in isolated subprocesses against the exact clean LOS + Compliance pair and identical `suite.lock.json`.
+- Record `"status": "verified"` for a decision ONLY when its live witness exits 0 and passes `_validate_output(kind, stdout)` with zero pytest skips; record `"status": "failed"` on any error, timeout, skip, or unexpected output so `require_full_acceptance(report)` fails loudly.
+- Preserve each decision's `witness`, `evidence_scope` (`SCOPES.get(decision, "paired_applicable_readers")`), and verbatim residual `hold` in `render(report)` without hiding scope boundaries. Keep `render(report)` strictly deterministic (omit volatile durations, temp paths, or non-deterministic stdout hashes) so `--live-local --record` and `--live-local --check-record` match byte-for-byte.
+- Include `scripts/verify_rdd_decisions.py` and the witness script files in `input_hash()` so edits to any witness invalidate committed records.
+- Keep `require_full_acceptance(report)`'s four invariants unchanged, add focused unit tests in `tests/review/test_join.py` covering D01–D25 verification and failure/skip rejection, run the unchanged `20-tour` gate, and mark `20-tour` `done`.

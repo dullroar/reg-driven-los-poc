@@ -63,3 +63,11 @@ the released directory. Existing protected reader tests still expect
 setup commands in README and source references under the active plan
 path. The commands remain reachable in both guides, and the plan
 remains active.
+
+### Resolution directives · 2026-12-16
+
+Apply Section 7.3 of [regulatory-decisions.md](../reference/regulatory-decisions.md):
+- Regenerate `docs/traceability.md` using `python3 scripts/trace.py matrix` to fix the 4 stale rows (`AR-05`, `AR-20`, `AR-21`, `AR-22`) reported by `python3 scripts/check_docs.py reader`.
+- Refresh the 5 stale source excerpts reported by `python3 scripts/check_docs.py walkthrough`: `docs/walkthrough/03-a-deadline-dl01.md` (`src/los/calendars.py` and `src/los/deadlines/engine.py`), `docs/walkthrough/04-a-gate-g05.md` (`src/los/workflow/gates/g05_g07.py`), `docs/walkthrough/05-a-notice-n01.md` (`src/los/notices/render.py`), and `docs/walkthrough/07-a-change-in-the-law.md` (`src/los/rules/ar05_hpml.py`).
+- Make `tests/tools/test_rdd_crosswalk.py` archive-safe by reading `suite_data/inventory/issues.csv` and recognizing both `plans/rdd-origination/steps` and `plans/archive/rdd-origination/steps` (preserving all 63 seed and step-owner checks).
+- Preserve existing protected checks in `tests/tools/test_check_docs.py` and `tests/tools/test_reader_contract.py` (keeping quick-start commands reachable where protected tests require them while keeping full setup in `GETTING_STARTED.md`). Rebuild indexes (`python3 scripts/build_indexes.py`), run the unchanged header gate, and mark `23-readers` `done`.

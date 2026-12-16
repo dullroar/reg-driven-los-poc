@@ -51,3 +51,10 @@ facts. The sealed 1.1 wire does not carry the later county-limit
 supplement. The two dated probes cover fixed 30-year products. Continue
 with an independently recorded source for any new native fact and
 run the exact mortgage mapping gate again.
+
+### Resolution directives · 2026-12-16
+
+Apply Section 7.1 of [regulatory-decisions.md](../reference/regulatory-decisions.md):
+- Target the installed Foundation 1.1 wire (`contract_version: "1.1"`); do NOT block waiting for the optional wire 1.3 county-limit supplement.
+- ATR payment, QM designation, balloon, and simultaneous-debt controls are verified at the LOS operational layer (`verify_rdd_d17_atr.py`, `tests/api/test_t12_atr.py`, `tests/rules/test_ar22.py`) and honestly omitted where unmodeled on wire 1.1.
+- Confirm the unchanged header gate (`tests/review/test_mortgage.py`) passes cleanly on the current tree, verify `docs/mapping/mortgage.csv` documents mapped fields and withheld boundaries, and mark `14-map-mortgage` `done`.

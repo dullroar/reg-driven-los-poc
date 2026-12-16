@@ -54,3 +54,10 @@ The wire carries E-SIGN withdrawal dates, with no same-day order from
 those dates alone. VMI receipt and purchase fields and the remaining
 FCRA notice paths lack proof within this mapped scope. Resume with
 applicable-reader evidence and run the unchanged notices gate.
+
+### Resolution directives · 2026-12-16
+
+Apply Section 7.1 of [regulatory-decisions.md](../reference/regulatory-decisions.md):
+- Sealed Foundation 1.1 omits ECOA valuation-copy wire fields (standing `12 CFR § 1002.14` authority from `2014-01-18` `ongoing` is resolved in Section 1), carries date-only E-SIGN withdrawal without same-day timestamps, and defers VMI `application_date` to optional wire 1.2. Do NOT block waiting for wire 1.2 or unmodeled wire fields.
+- Verified N-01 decision/recipient scoping, per-consumer FCRA receipts, E-SIGN electronic notice/withdrawal handling, and restricted monitoring/score isolation satisfy R2 on Foundation 1.1.
+- Confirm the unchanged header gate (`tests/review/test_notices.py`) passes cleanly on the current tree, verify `docs/mapping/notices.csv` documents mapped fields and withheld boundaries, and mark `15-map-notices` `done`.

@@ -196,3 +196,7 @@ finance evidence. [08b](08b-collateral-policy.md),
 [09c](09c-product-policy.md) record their source and native evidence gaps.
 The full join also needs the completed Compliance reconciliation on the
 same release. Keep the full acceptance step pending.
+
+### Resolution directives · 2026-12-16
+
+After `23-readers` resolves the 4 stale traceability rows and 5 walkthrough excerpts, run the unchanged `run` command (`python3 scripts/dev.py check && python3 test-cases/run.py`) and the unchanged 18-command `gate` on the clean merged revision without overwriting `test-cases/results/cycle-11-summary.md`, then mark `24-accept` `done`.

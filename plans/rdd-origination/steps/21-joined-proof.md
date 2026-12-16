@@ -198,3 +198,11 @@ HTTP assertions before both authorized browser views reproduced
 the same commitments. The underwriter, approver and closer saw
 HTTP 403 on the review. The default APOR hold, the isolated
 synthetic case and the auditor's missing-agent result were visible.
+
+### Resolution directives · 2026-12-16
+
+Apply Section 7.2 of [regulatory-decisions.md](../reference/regulatory-decisions.md):
+- The paired Compliance plan (`compliance_poc` `plan/rdd-review`) is complete (all 46 steps `done`) at clean revision `d2acf62e278770b4838cbf4b6a55901f3522ad56` with identical `suite.lock.json` SHA-256 `9cb23b7a47e86d4ea260634ff69b21ecdff5207c5ab7271e383309c3b189f020`.
+- `20-tour` wires the real same-pair D01–D25 witness suite into `scripts/verify_rdd_portfolio.py` and `20a-issues` reconciles all 63 LOS seeds.
+- The five-person booked Chromium tour is already proved by [21c-march-booked](21c-march-booked.md) (`scripts/verify_rdd_march.py`); replay it if needed at the final revision without building a duplicate harness.
+- After `20a-issues` is `done`, supply `RDD_REVIEW_ROOT` (clean paired `compliance_poc` checkout), `RDD_REVIEW_REVISION=d2acf62e278770b4838cbf4b6a55901f3522ad56`, and `RDD_REVIEW_PYTHON` (its pinned Python interpreter), run `python3 scripts/verify_rdd_join.py --live-local --record`, commit `test-cases/results/cycle-11-summary.md` and `test-cases/results/cycle-11-matrix.csv`, verify the unchanged gate `python3 scripts/verify_rdd_join.py --live-local --check-record`, and mark `21-joined-proof` `done`.

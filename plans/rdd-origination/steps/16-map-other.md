@@ -55,3 +55,10 @@ prove completed counseling, and the wire has no sourced referral or
 counseling facts in these cases. The positive FIG-59 test uses a
 simulated source. Reproduce a fully linked locked export and verify
 the remaining native paths before claiming equivalence.
+
+### Resolution directives · 2026-12-16
+
+Apply Section 7.1 of [regulatory-decisions.md](../reference/regulatory-decisions.md):
+- RESPA counseling/referral facts are verified in LOS origination tests and honestly omitted on the wire when absent; HMDA locked-row FIG-59 spread projection plus real locked-row isolation (confirming lock ≠ filing or unbooked action) and MLA 36%/add-on/dated-policy/fictional-status controls satisfy R2 on Foundation 1.1.
+- Do NOT block waiting for a live HMDA filing export or unmodeled wire fields.
+- Confirm the unchanged header gate (`tests/review/test_other.py`) passes cleanly on the current tree, verify `docs/mapping/other.csv` documents mapped fields and withheld boundaries, and mark `16-map-other` `done`.

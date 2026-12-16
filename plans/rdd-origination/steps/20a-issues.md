@@ -47,3 +47,10 @@ in [20-tour](20-tour.md).
 Apply Section 6 of [regulatory-decisions.md](../reference/regulatory-decisions.md) to all 63 LOS seeds:
 - Reconcile `Authority` seeds against Sections 1–4 with exact `.gov` citations (`reconciled_authority` or `deferred_legal_boundary`, retaining `counsel_review_required_before_production: true`).
 - Close `Decision` seeds (`policy_implemented`), `Boundary` seeds (`excluded_boundary_verified`), proved `Proof`/`Trace` seeds, and `Build` seeds (noting explicit `wire_scope_limit` where intentionally bounded by v1.1). Do NOT block waiting for pre-production counsel sign-off or a new Foundation release.
+
+### Resolution directives · 2026-12-16
+
+Apply Section 7.3 of [regulatory-decisions.md](../reference/regulatory-decisions.md), following the proven `compliance_poc` `11a-issues` pattern:
+- Keep `docs/rdd-issues.json` immutable as the frozen Foundation baseline (preserving `test_current_frozen_snapshot` and `test_missing_seed_and_unproved_closure_are_rejected` in `tests/tools/test_rdd_issues.py` unchanged).
+- Append live Section 6 reconciliation columns (`live_disposition`, `live_evidence`, `live_residual`, `live_next_proof`, `counsel_review_required_before_production`, `live_setting_key`, `live_setting_evidence`, `live_setting_test`, `live_wire_scope`) to `docs/rdd-issues.csv` covering all 63 LOS seeds, update the before/after domain summary in `docs/rdd-issues.md`, and enforce both baseline and live column validation in `scripts/check_rdd_issues.py` + `tests/tools/test_rdd_issues.py`.
+- Run the unchanged header gate and mark `20a-issues` `done`.
