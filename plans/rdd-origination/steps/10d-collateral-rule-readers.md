@@ -16,7 +16,7 @@ gate: python3 scripts/check_rule_reads.py && python3 scripts/dev.py test tests/r
 requirements: [R1]
 claimed_by: Terra, verified by Sol
 claimed_at: "2026-12-16T00:09:06Z"
-evidence: Verified code candidate da14ce07. Exact gate passed 207 tests and checked 24 rule files with no problems. Lint and 8 flood mapping tests passed. Ralph full check pending.
+evidence: Verified code candidate da14ce07. Exact gate passed 207 tests and checked 24 rule files with no problems. Lint and 8 flood mapping tests passed.
 ---
 
 # Bind remaining valuation and flood rule readers
