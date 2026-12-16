@@ -172,3 +172,29 @@ def test_actual_committee_meeting_replaces_scheduled_projection(api, db_path):
         close_runtime(rt)
     assert deadline()[0] is None
     assert "meeting evidence needs review" in deadline()[1]
+    denied = api.post(f"{REVIEW}/decision", {"upheld": False}, "u-appr2")
+    assert denied.status_code == 403 and "meeting evidence needs review" in denied.text
+
+
+def test_creditor_denial_proves_only_its_linked_nonconsummation(api, db_path):
+    from dataclasses import replace
+
+    from los.deadlines.engine import creditor_nonconsummation_proved
+    from los.runtime import close_runtime
+    from los.workflow.events import events_of
+    from tests.api.test_decisions import runtime
+
+    notice_sent(api, db_path)
+    rt = runtime(db_path)
+    try:
+        event = events_of(rt, APP, "will_not_consummate")[0]
+        assert creditor_nonconsummation_proved(rt, event)
+        assert not creditor_nonconsummation_proved(rt, replace(event, recorded_by="other"))
+        assert not creditor_nonconsummation_proved(
+            rt, replace(event, payload={**event.payload, "source_transition_event_id": 999999})
+        )
+        assert not creditor_nonconsummation_proved(
+            rt, replace(event, payload={**event.payload, "final_action": "withdrawn"})
+        )
+    finally:
+        close_runtime(rt)

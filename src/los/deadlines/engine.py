@@ -559,6 +559,59 @@ def checked_presumed_receipt(rt: Runtime, sent: date) -> date | None:
     return add_days(sent, 3 if historical else row.value, BD_P, rt.calendars)
 
 
+def creditor_nonconsummation_proved(rt: Runtime, trigger: Event) -> bool:
+    """Verify a denial decision and its exact linked final-action transition."""
+    if trigger.event_type != "will_not_consummate" or trigger.payload.get("final_action") != "denied":
+        return False
+    events = events_of(rt, trigger.application_id)
+    if trigger not in events:
+        return False
+    transitions = [event for event in events if event.event_id == trigger.payload.get("source_transition_event_id")]
+    if len(transitions) != 1:
+        return False
+    transition = transitions[0]
+    if (
+        transition.payload.get("to") != "denied"
+        or transition.event_id >= trigger.event_id
+        or transition.occurred_at != trigger.occurred_at
+        or not transition.recorded_by
+        or transition.recorded_by != trigger.recorded_by
+    ):
+        return False
+    candidates = [
+        event
+        for event in events
+        if event.event_type == "EV-10"
+        and event.payload.get("decision") == "deny"
+        and event.payload.get("state") == "denied"
+        and event.recorded_by == transition.recorded_by
+        and event.event_id < transition.event_id
+        and event.occurred_at <= transition.occurred_at
+        and transition.payload.get("reason") == f"credit decision {event.payload.get('decision_id')}: deny"
+    ]
+    if len(candidates) != 1:
+        return False
+    decision = candidates[0]
+    decision_id = decision.payload.get("decision_id")
+    if not isinstance(decision_id, str) or not decision_id:
+        return False
+    row = rt.conn.execute(
+        "SELECT application_id, created_by FROM credit_decision WHERE id=?", (decision_id,)
+    ).fetchone()
+    if row is None or row["application_id"] != trigger.application_id or row["created_by"] != decision.recorded_by:
+        return False
+    facts = {
+        name: rt.store.get("credit_decision", decision_id, name) for name in ("decision", "decided_at", "decided_by")
+    }
+    return bool(
+        all(facts.values())
+        and facts["decision"].value == "deny"
+        and facts["decided_at"].value == decision.occurred_at
+        and facts["decided_by"].value == [decision.recorded_by]
+        and all(fact.collected_by == decision.recorded_by for fact in facts.values())
+    )
+
+
 def _arithmetic(rt: Runtime, rule: DeadlineRule, trigger: Event) -> Computed | None:
     if rule.method == "condition":
         return Computed(None, rule.title)
@@ -603,7 +656,12 @@ def _arithmetic(rt: Runtime, rule: DeadlineRule, trigger: Event) -> Computed | N
         )
     due = add_days(start, count, rule.calendar, rt.calendars)
     if rule.spec_id == "DL-16 not closed":
-        return Computed(due, "Native projection; creditor determination needs review")
+        note = (
+            "Creditor denial determination"
+            if creditor_nonconsummation_proved(rt, trigger)
+            else ("Native projection; creditor determination needs review")
+        )
+        return Computed(due, note)
     return Computed(due)
 
 

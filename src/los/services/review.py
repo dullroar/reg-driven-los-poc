@@ -265,7 +265,7 @@ def committee_decision(
     with transaction(rt.conn):
         meeting = last_event(rt, application_id, COMMITTEE_MEETING)
         request = last_event(rt, application_id, REVIEW_REQUEST)
-        if meeting and request and meeting.event_id > request.event_id and meeting.occurred_at >= request.occurred_at:
+        if meeting and request and meeting.event_id > request.event_id:
             from los.deadlines.notice_clocks import actual_committee_meeting
 
             actual = actual_committee_meeting(rt, application_id, meeting)
@@ -274,10 +274,13 @@ def committee_decision(
                 for event in events_of(rt, application_id, "committee_meeting_held")
             ):
                 raise ControlError("The committee meeting evidence needs review.", spec_ids=("DL-21",))
-            meeting_date = actual or date.fromisoformat(meeting.payload["meeting_date"])
-            decision_date = (sent_at or rt.clock.now()).astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
-            if decision_date < meeting_date:
-                raise ControlError("A committee decision cannot be before the committee meeting.", spec_ids=("DL-21",))
+            if actual is not None or meeting.occurred_at >= request.occurred_at:
+                meeting_date = actual or date.fromisoformat(meeting.payload["meeting_date"])
+                decision_date = (sent_at or rt.clock.now()).astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+                if decision_date < meeting_date:
+                    raise ControlError(
+                        "A committee decision cannot be before the committee meeting.", spec_ids=("DL-21",)
+                    )
         event = record_event(
             rt,
             application_id,
