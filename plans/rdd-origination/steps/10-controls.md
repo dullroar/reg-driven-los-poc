@@ -394,3 +394,9 @@ path. Other final actions retain a review note in the native projection. The
 actual committee date requires a current retained document. The annual HMDA
 clock validates the dated retention terms and does not record a filing or
 retention act. A qualified flood-policy review records scoped staff evidence.
+
+The first full run found nine fixture failures. The matched HVCRE fixtures
+now read the dated adoption policy with their existing release binding. The
+AT-15 fixture records the exact allocation for its single building. All
+existing outcome assertions remain. The test-ID baseline at `4cfb3f88`
+precedes only the recorded controls scope amendments on the plan branch.
