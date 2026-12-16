@@ -19,6 +19,7 @@ def test_missing_seed_and_unproved_closure_are_rejected(script, tmp_path):
     module = script("scripts/check_rdd_issues.py")
     (tmp_path / "plans/rdd-origination").mkdir(parents=True)
     for name in (
+        "suite.lock.json",
         "suite_data/contracts/issue-disposition.json",
         "suite_data/inventory/issues.csv",
         "suite_data/inventory/policy.csv",
@@ -48,6 +49,7 @@ def test_live_ledger_rejects_missing_evidence_and_invalid_disposition(script, tm
     module = script("scripts/check_rdd_issues.py")
     (tmp_path / "plans/rdd-origination").mkdir(parents=True)
     for name in (
+        "suite.lock.json",
         "suite_data/contracts/issue-disposition.json",
         "suite_data/inventory/issues.csv",
         "suite_data/inventory/policy.csv",
@@ -82,6 +84,7 @@ def test_live_rows_and_archive_are_checked(script, tmp_path):
 
     module = script("scripts/check_rdd_issues.py")
     for name in (
+        "suite.lock.json",
         "suite_data/contracts/issue-disposition.json",
         "suite_data/inventory/issues.csv",
         "suite_data/inventory/policy.csv",
@@ -120,4 +123,15 @@ def test_live_rows_and_archive_are_checked(script, tmp_path):
             writer.writeheader()
             writer.writerows(changed)
         with pytest.raises(ValueError, match=reason):
+            module.check_document(tmp_path)
+    scoped = [row.copy() for row in rows]
+    entry = next(row for row in scoped if row["id"] == "LOS-012")
+    for field, value in (("live_wire_scope", ""), ("live_wire_scope", "foundation-1.1:vmi-minimized")):
+        changed = [row.copy() for row in scoped]
+        next(row for row in changed if row["id"] == entry["id"])[field] = value
+        with path.open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.DictWriter(stream, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(changed)
+        with pytest.raises(ValueError, match="wire scope"):
             module.check_document(tmp_path)

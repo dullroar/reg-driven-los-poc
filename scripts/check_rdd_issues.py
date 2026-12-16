@@ -19,6 +19,37 @@ from los.review.contract import _validate  # noqa: E402
 
 BASELINE_SHA256 = "c13abd732a93f07ac7f8a59ee09e3374f4fecb4a463aef8ffb725aa4c8b8c55d"
 
+WIRE_SCOPES = {
+    "LOS-012": (
+        "foundation-1.1:esign-withdrawal-dates",
+        "docs/mapping/notices.csv",
+        "esign",
+        "withdrawal exact time",
+        "tests/review/test_esign_mapping.py:test_same_day_withdrawal_keeps_times_only_in_evidence",
+    ),
+    "LOS-018": (
+        "foundation-1.1:vmi-minimized",
+        "docs/mapping/notices.csv",
+        "vmi",
+        "application date and purchase or applicant scope",
+        "tests/review/test_notices.py:test_vmi_scoped_dwelling_stays_distinct_from_monitoring_answers",
+    ),
+    "LOS-038": (
+        "foundation-1.1:ecoa-valuation-copy",
+        "docs/mapping/notices.csv",
+        "ecoa",
+        "valuation notice copies waiver and delivery",
+        "tests/review/test_notices.py:test_ecoa_valuation_authority_is_pinned_but_not_in_native_11",
+    ),
+    "LOS-009": (
+        "foundation-1.1:cev-single-valuation",
+        "docs/mapping/collateral.csv",
+        "cev",
+        "transaction_date",
+        "tests/review/test_collateral.py:test_recorded_collateral_cases_route_with_provenance_and_missing_values",
+    ),
+}
+
 
 def check_document(root):
     data = root / "suite_data"
@@ -118,9 +149,27 @@ def check_document(root):
             raise ValueError(f"invalid live fields or disposition: {row['id']}")
         if not all(row[field].strip() for field in ("live_evidence", "live_residual", "live_next_proof")):
             raise ValueError(f"missing live evidence or residual: {row['id']}")
-        if row["live_wire_scope"]:
-            # No current seed claims an independently verified Foundation wire omission.
-            raise ValueError(f"unsupported Foundation 1.1 wire scope: {row['id']}")
+        scope = WIRE_SCOPES.get(row["id"])
+        if row["live_disposition"] == "wire_scope_limit" or row["live_wire_scope"]:
+            if not scope or row["live_disposition"] != "wire_scope_limit" or row["live_wire_scope"] != scope[0]:
+                raise ValueError(f"unsupported Foundation 1.1 wire scope: {row['id']}")
+            lock = json.loads((root / "suite.lock.json").read_text())
+            refs = row["live_evidence"].split(" | ")
+            if lock.get("contract_version") != "1.1" or scope[1] not in refs or scope[4] not in refs:
+                raise ValueError(f"wire scope lacks release or evidence: {row['id']}")
+            with (root / scope[1]).open(newline="", encoding="utf-8") as stream:
+                mapping = list(csv.DictReader(stream))
+            expected_text = {
+                "LOS-012": "wire 1.1 case has dates only",
+                "LOS-018": "native wire 1.1 lacks the 1.2 supplement",
+                "LOS-038": "not projected by action_case",
+                "LOS-009": "one approved booked mortgage and one relied-on original valuation",
+            }[row["id"]]
+            if not any(
+                r["domain"] == scope[2] and r["field"] == scope[3] and expected_text in " ".join(r.values())
+                for r in mapping
+            ):
+                raise ValueError(f"wire mapping row missing: {row['id']}")
         native_path = f"docs/spec/issues/{row['native_identity']}.md"
         refs = row["live_evidence"].split(" | ")
         if native_path not in refs:
