@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT / "test-cases"))
 
 from cases import hp01  # noqa: E402
 from flows import child, record, set_clock  # noqa: E402
-from harness import Api, Case, CaseResult  # noqa: E402
+from harness import Api, Case, CaseResult, CheckFailed  # noqa: E402
 from verify_rdd_join import (  # noqa: E402
     _http,
     _initialize,
@@ -36,7 +36,7 @@ from verify_rdd_march import _stage_synthetic_apor  # noqa: E402
 from verify_rdd_portfolio import _mark_fixture, _views  # noqa: E402
 
 
-def _book(api, close_day, *, contents_amount=None):
+def _book(api, close_day, *, contents_amount=None, missing_probe=False, database=None):
     selected = {}
     result = CaseResult("FLOOD", "Synthetic designated flood booking")
 
@@ -47,7 +47,15 @@ def _book(api, close_day, *, contents_amount=None):
         if stage == "before_estimate":
             app, request = ids["app"], ids["request"]
             selected.update(application=app, request=request)
-            if contents_amount is not None:
+            if contents_amount is None and not missing_probe:
+                record(
+                    case,
+                    "credit_request",
+                    request,
+                    {"flood_contents_collateral": json.dumps({"pledged": False})},
+                    source="document",
+                )
+            elif contents_amount is not None:
                 record(
                     case,
                     "credit_request",
@@ -91,7 +99,6 @@ def _book(api, close_day, *, contents_amount=None):
                 {
                     "contents_coverage": contents_amount,
                     "flood_contents_building_id": ids["flood_structure"],
-                    "building_allocations": json.dumps({ids["flood_structure"]: "250000.00"}),
                 }
                 if contents_amount is not None
                 else {}
@@ -110,6 +117,7 @@ def _book(api, close_day, *, contents_amount=None):
                     "expiry_date": "2028-03-01",
                     "mortgagee_clause": "Demonstration Farm Credit ACA",
                     "building_coverage": "250000.00",
+                    "building_allocations": json.dumps({ids["flood_structure"]: "250000.00"}),
                     **contents_policy,
                 },
                 source="document",
@@ -128,26 +136,51 @@ def _book(api, close_day, *, contents_amount=None):
                 },
                 source="document",
             )
-            options = case.ok(case.api.get(f"/applications/{app}/deadlines", "u-officer"), "read duties")
-            matches = [item for item in options["insurance_options"] if item["credit_request_id"] == request]
-            if len(matches) != 1:
-                raise ValueError("insurance duty scope changed")
-            case.ok(
-                case.api.post(
-                    f"/applications/{app}/conditions",
-                    {
-                        "condition": "flood_insurance_in_force",
-                        "deadline_id": matches[0]["deadline_id"],
-                        "note": "Synthetic building coverage recorded",
-                    },
-                    "u-officer",
-                ),
-                "record the building insurance condition",
+            if not missing_probe:
+                options = case.ok(case.api.get(f"/applications/{app}/deadlines", "u-officer"), "read duties")
+                matches = [item for item in options["insurance_options"] if item["credit_request_id"] == request]
+                if len(matches) != 1:
+                    raise ValueError("insurance duty scope changed")
+                case.ok(
+                    case.api.post(
+                        f"/applications/{app}/conditions",
+                        {
+                            "condition": "flood_insurance_in_force",
+                            "deadline_id": matches[0]["deadline_id"],
+                            "note": "Synthetic building coverage recorded",
+                        },
+                        "u-officer",
+                    ),
+                    "record the building insurance condition",
+                )
+        elif stage == "after_cd" and missing_probe:
+            app, request = ids["app"], ids["request"]
+            with open_session(database) as runtime:
+                scoped = snapshot(runtime, app, request, "examiner")
+            flood = next(entry for entry in scoped["cases"] if entry["domain"] == "fzd")
+            if "personal_property" in flood.get("case", {}).get("collateral", {}):
+                raise ValueError("missing contents were inferred before the hold")
+            gate = case.ok(case.api.get(f"/applications/{app}/closing", "u-officer"), "inspect missing contents hold")
+            codes = {item["code"] for item in gate["blockers"]}
+            if not {"DL-28_NOT_MET", "G05_INDETERMINATE_DETERMINATION"} <= codes:
+                raise ValueError(f"missing contents did not hold the closing gate: {sorted(codes)}")
+            events = case.ok(case.api.get(f"/applications/{app}/events", "u-officer"), "inspect loan events")["items"]
+            if any(event["event_type"] == "EV-16" for event in events):
+                raise ValueError("missing contents unexpectedly reached consummation")
+            record(
+                case,
+                "credit_request",
+                request,
+                {"flood_contents_collateral": json.dumps({"pledged": False})},
+                source="document",
             )
         elif stage == "before_closing":
             set_clock(case, close_day)
 
-    hp01(Case(Api(str(api.client.base_url)), result), checkpoint=checkpoint, configure_persona=configure)
+    try:
+        hp01(Case(Api(str(api.client.base_url)), result), checkpoint=checkpoint, configure_persona=configure)
+    except CheckFailed as error:
+        raise ValueError(f"flood booking failed: {result.checks[-1].detail}") from error
     if not result.passed or not selected:
         raise ValueError("the designated flood booking did not pass")
     return selected["application"], selected["request"]

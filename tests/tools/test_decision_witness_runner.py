@@ -57,3 +57,22 @@ def test_runner_checks_output_form_and_rejects_invalid_result():
 
 def test_pytest_digest_excludes_elapsed_time():
     assert _result_digest("pytest", "3 passed in 1.25s\n") == _result_digest("pytest", "3 passed in 3.50s\n")
+
+
+def test_d07_rejects_blank_output_line():
+    with pytest.raises(ValueError):
+        _validate_output("d07", "complete ok\n\nmissing ok")
+
+
+def test_runner_records_timeout(monkeypatch):
+    import subprocess
+
+    import verify_rdd_decisions as decisions
+
+    def timed_out(script, timeout):
+        raise subprocess.TimeoutExpired(script, timeout)
+
+    monkeypatch.setattr(decisions, "_run_witness", timed_out)
+    result = decisions.run_witnesses(only=["D02"])
+    assert result[0]["state"] == "failed"
+    assert result[0]["reason"] == "witness_timeout"

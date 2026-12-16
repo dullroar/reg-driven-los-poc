@@ -598,7 +598,15 @@ def hp05(c: Case):
     c.note("The seed's applicant monitoring response below is simulated for this system test.")
     c.ok(
         c.api.post(
-            "/applications/s09-app-1/monitoring", {"party_id": "s09-party-1", "values": {"sex": "female"}}, OFFICER
+            "/applications/s09-app-1/monitoring",
+            {
+                "party_id": "s09-party-1",
+                "values": {
+                    "sex": "female",
+                    "collection_context": json.dumps({"channel": "in_person", "present": True}),
+                },
+            },
+            OFFICER,
         ),
         "record the simulated monitoring response",
     )
