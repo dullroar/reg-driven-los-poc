@@ -30,6 +30,7 @@
     {% if comparison.proof.right %}Evidence {{ comparison.proof.right.document_ref }}, version {{ comparison.proof.right.source_version }}.{% endif %}</li>
 {% else %}<li>No comparisons are available.</li>{% endfor %}</ul>
 {% endif %}
+{% endif %}
 <details aria-label="Domain review states">
   <summary>Domain review states</summary>
   <ul>
@@ -38,23 +39,22 @@
     <li data-domain="{{ domain.key }}">
       <a href="{{ domain.authority_url }}">{{ domain.heading }} · {{ domain.name }}</a>.
       Local: {{ domain.state | words }}.
-      {% set review = response.domains | selectattr("domain", "equalto", domain.key) | first %}
+      {% set review = (response.domains | selectattr("domain", "equalto", domain.key) | first) if response else none %}
       {% if review %}Independent review: {{ review.state | words }}{% if review.reason %} ({{ review.reason | words }}){% endif %}.
       {% else %}Independent review: Not available.{% endif %}
     </li>
     {% endfor %}
   {% else %}
-    {% for domain in response.domains %}
+    {% for domain in (response.domains if response else []) %}
     <li>{{ domain.domain | upper }}: {{ domain.state | words }}{% if domain.reason %} · {{ domain.reason | words }}{% endif %}</li>
     {% endfor %}
   {% endif %}
   </ul>
 </details>
-{% if response.auditor %}
+{% if response and response.auditor %}
 <p>
   {% if directory and directory.auditor %}<a href="{{ directory.auditor.policy_url }}">{{ directory.auditor.name }}</a>
   {% else %}Cross-regime audit{% endif %}: {{ response.auditor.state | words }}.
 </p>
-{% endif %}
 {% endif %}
 {% endblock %}
