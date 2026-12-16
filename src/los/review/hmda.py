@@ -7,6 +7,7 @@ from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from los.clock import INSTITUTION_ZONE
+from los.review.other import scoped_evidence
 from los.review.snapshot import _instant, _ref
 from los.suite_data import read_los_setting
 from los.workflow.events import events_of
@@ -17,6 +18,30 @@ def mortgage_case(rt, application, request, request_ref, now, secret, trid, hpml
     if trid is None or hpml is None:
         return None
     try:
+        if (
+            "consummation_date" not in trid[0]["case"]
+            or hpml[0]["case"].get("closed_end") is not True
+            or hpml[0]["case"].get("secured_by_principal_dwelling") is not True
+            or not scoped_evidence(trid[1], request_ref, ("/consummation_date",), "trid", now)
+            or not scoped_evidence(
+                hpml[1],
+                request_ref,
+                (
+                    "/closed_end",
+                    "/secured_by_principal_dwelling",
+                    "/principal_obligation",
+                    "/rate_set_date",
+                    "/apr",
+                    "/apor",
+                    "/apor_reference/table_date",
+                    "/apor_reference/product",
+                    "/apor_reference/source",
+                ),
+                "hpml",
+                now,
+            )
+        ):
+            return None
         zone = ZoneInfo(INSTITUTION_ZONE)
         origin = rt.store.get("application", application, "action_taken")
         taken = rt.store.get("application", application, "action_taken_date")
@@ -116,7 +141,11 @@ def mortgage_case(rt, application, request, request_ref, now, secret, trid, hpml
                 events[0].recorded_at,
                 unit="date" if field.endswith("date") else "none",
             )
-        if brr is not None and "application_date" in brr[0]["case"]:
+        if (
+            brr is not None
+            and "application_date" in brr[0]["case"]
+            and scoped_evidence(brr[1], request_ref, ("/application_date",), "brr", now)
+        ):
             case["application_date"] = brr[0]["case"]["application_date"]
             source = next(e for e in brr[1] if e["field"] == "/application_date")
             evidence.append({**source, "domain": "hmda", "field": "/application_date", "meaning": "other"})

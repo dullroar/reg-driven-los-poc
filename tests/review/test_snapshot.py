@@ -206,7 +206,8 @@ def test_frozen_register_lineage_is_scoped_in_snapshot(seeded_rt, monkeypatch):
     mapper = hmda.mortgage_case
 
     def selected(_rt, _app, _request, request_ref, _now, secret, _trid, _hpml, _brr):
-        result = mapper(fake, "a", "r", request_ref, test_hmda_mapping.NOW, secret, ({"case": {}}, []), mortgage, None)
+        trid, scoped_mortgage = test_hmda_mapping.scoped_inputs(mortgage, request_ref)
+        result = mapper(fake, "a", "r", request_ref, test_hmda_mapping.NOW, secret, trid, scoped_mortgage, None)
         for item in result[1]:
             item["request_ref"] = request_ref
         return result

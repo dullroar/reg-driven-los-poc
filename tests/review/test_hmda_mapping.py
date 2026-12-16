@@ -76,6 +76,7 @@ def sample(monkeypatch):
         "/closed_end",
         "/secured_by_principal_dwelling",
         "/principal_obligation",
+        "/rate_set_date",
         "/apr",
         "/apor",
         "/apor_reference/table_date",
@@ -85,6 +86,8 @@ def sample(monkeypatch):
     mortgage = (
         {
             "case": {
+                "closed_end": True,
+                "secured_by_principal_dwelling": True,
                 "principal_obligation": Decimal("285000.00"),
                 "rate_set_date": "2027-03-03",
                 "apr": Decimal("9.000"),
@@ -97,8 +100,16 @@ def sample(monkeypatch):
     return rt, facts, locked, mortgage
 
 
+def scoped_inputs(mortgage, request_ref):
+    slot, evidence = mortgage
+    evidence = [{**item, "request_ref": request_ref, "subject_ref": request_ref} for item in evidence]
+    proof = {**evidence[0], "domain": "trid", "field": "/consummation_date", "unit": "date", "event": "consummation"}
+    return ({"case": {"consummation_date": "2027-03-08"}}, [proof]), (slot, evidence)
+
+
 def mapped(rt, mortgage):
-    return hmda.mortgage_case(rt, "a", "r", "ref-r", NOW, b"secret", ({"case": {}}, []), mortgage, None)
+    trid, mortgage = scoped_inputs(mortgage, "ref-r")
+    return hmda.mortgage_case(rt, "a", "r", "ref-r", NOW, b"secret", trid, mortgage, None)
 
 
 def test_booked_case_and_locked_fig_are_bounded(monkeypatch):
@@ -130,9 +141,8 @@ def test_hmda_case_and_evidence_satisfy_wire(seeded_rt, monkeypatch):
     monkeypatch.setenv("RDD_REVIEW_REF_KEY", "synthetic-key-for-this-test-only-123")
     request = snapshot(seeded_rt, "s01-app-1", "s01-cr-1", "examiner", as_of=NOW)
     fake, _, _, mortgage = sample(monkeypatch)
-    case, evidence = hmda.mortgage_case(
-        fake, "a", "r", request["request_ref"], NOW, b"secret", ({"case": {}}, []), mortgage, None
-    )
+    trid, mortgage = scoped_inputs(mortgage, request["request_ref"])
+    case, evidence = hmda.mortgage_case(fake, "a", "r", request["request_ref"], NOW, b"secret", trid, mortgage, None)
     for item in evidence:
         item["request_ref"] = request["request_ref"]
     request["cases"][DOMAINS.index("hmda")] = case
