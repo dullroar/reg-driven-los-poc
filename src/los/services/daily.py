@@ -10,15 +10,18 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date, datetime, time
+from zoneinfo import ZoneInfo
 
 import los.deadlines.conditions  # noqa: F401 - the imports register the deadline functions and the event types
 import los.deadlines.engine  # noqa: F401
 import los.deadlines.notice_clocks  # noqa: F401
 import los.deadlines.trid  # noqa: F401
+from los.clock import INSTITUTION_ZONE
 from los.deadlines.engine import load_rules, mark_missed
-from los.deadlines.notice_clocks import incomplete_notice_proved, warnings
+from los.deadlines.notice_clocks import annual_due_for_year, incomplete_notice_proved, warnings
 from los.runtime import Runtime
 from los.spec import implements
+from los.suite_data import read_los_policy_adoption
 from los.workflow.events import events_of, last_event
 from los.workflow.states import status_of, transition
 from los.workflow.tasks import open_task
@@ -39,6 +42,7 @@ class Summary:
     escalations: list[int] = field(default_factory=list)
     missed_legal: int = 0
     missed_legal_applications: list[str] = field(default_factory=list)
+    hmda_year_policy_review: int = 0
 
 
 def _application_ids(rt: Runtime) -> list[str]:
@@ -139,6 +143,7 @@ def _escalate(rt: Runtime, today: date) -> list[int]:
 def run_daily(rt: Runtime, today: date | None = None) -> Summary:
     """Run the daily job for `today` (default: the clock date) and return what it did."""
     day = today if today is not None else rt.clock.today()
+    hmda_year_policy_review = _year_end(rt, day)
     open_legal = {
         row[0] for row in rt.conn.execute("SELECT deadline_id FROM deadline WHERE status = 'open' AND class = 'M'")
     }
@@ -156,5 +161,68 @@ def run_daily(rt: Runtime, today: date | None = None) -> Summary:
     expired = _expire_counteroffers(rt, day)
     escalations = _escalate(rt, day)
     return Summary(
-        day, missed, closed, expired, escalations, len(newly_missed), sorted({row[1] for row in newly_missed})
+        day,
+        missed,
+        closed,
+        expired,
+        escalations,
+        len(newly_missed),
+        sorted({row[1] for row in newly_missed}),
+        hmda_year_policy_review,
     )
+
+
+def _year_end(rt: Runtime, day: date) -> int:
+    """Record supported synthetic institution-years after actual year end."""
+    now = rt.clock.now()
+    actual_day = now.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+    cutoff = min(day, actual_day)
+    review = 0
+    for row in rt.conn.execute(
+        "SELECT institution_id, reporting_year FROM hmda_year_scope WHERE reporter='reporter' "
+        "AND reporting_year < ? ORDER BY institution_id, reporting_year",
+        (cutoff.year,),
+    ).fetchall():
+        year = row["reporting_year"]
+        if rt.conn.execute(
+            "SELECT 1 FROM hmda_year_event WHERE institution_id=? AND reporting_year=?",
+            (row["institution_id"], year),
+        ).fetchone():
+            continue
+        policies = {
+            "lender.d13.institution_year_job": (
+                "first daily run after year end once per institution-year, effective year end"
+            ),
+            "lender.d13.reporter_scope": (
+                "fictional closed-end supported year and entity; no voluntary low-volume reporting"
+            ),
+        }
+        selected = [
+            read_los_policy_adoption(
+                rt.conn, key, date(year, 12, 31), unit="none", selector="event_date", value_type="text"
+            )
+            for key in policies
+        ]
+        if any(
+            state.status != "before_adoption"
+            and not (state.status == "active" and state.selected is not None and state.selected.value == expected)
+            for state, expected in zip(selected, policies.values(), strict=True)
+        ):
+            review += 1
+            continue
+        due = annual_due_for_year(year, rt=rt)
+        if due is None:
+            review += 1
+            continue
+        rt.conn.execute(
+            "INSERT OR IGNORE INTO hmda_year_event VALUES (?, ?, 'reporting_year_ended', ?, ?, ?, ?)",
+            (
+                row["institution_id"],
+                year,
+                date(year, 12, 31).isoformat(),
+                now.isoformat(),
+                now.isoformat(),
+                due.isoformat(),
+            ),
+        )
+    return review

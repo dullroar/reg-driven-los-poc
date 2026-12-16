@@ -18,14 +18,16 @@ from collections.abc import Mapping
 from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
+from zoneinfo import ZoneInfo
 
+from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
 from los.errors import ControlError, FactError, WorkflowError
 from los.rules import determinations
 from los.runtime import Runtime
 from los.spec import implements
 from los.types import money, new_id
-from los.workflow.events import record_event, register_event_type
+from los.workflow.events import events_of, record_event, register_event_type
 from los.workflow.gates import GateResult, check
 from los.workflow.gates.g05_g07 import fact_value, links_of, loan_request, request_ids  # registers G-05 to G-07
 from los.workflow.states import status_of, transition
@@ -265,7 +267,62 @@ def release_disbursement(rt: Runtime, disbursement_id: str, *, by: str) -> None:
 # -- booking --------------------------------------------------------------------------------------
 
 
-def _set_classification(rt: Runtime, loan_id: str, credit_request_id: str, classification: Mapping[str, Any], by: str):
+def _hvcre_booking_weight(rt: Runtime, loan_id: str, application_id: str) -> Decimal:
+    """Use the checked weight on the actual, authenticated consummation date."""
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_setting
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() == "legacy":
+        found = rt.params.get(HVCRE_RISK_WEIGHT, rt.clock.today())
+        if found is None:
+            raise ControlError("The HVCRE risk weight needs review.", spec_ids=("AR-19",))
+        return Decimal(str(found[0]))
+    if source.binding_status() != "matched":
+        raise ControlError("The HVCRE release needs review.", spec_ids=("AR-19",))
+    fact = rt.store.get("loan", loan_id, "consummated_at")
+    instant = fact.value if fact else None
+    if (
+        not isinstance(instant, datetime)
+        or instant.utcoffset() is None
+        or instant > rt.clock.now()
+        or fact.source != SOURCE
+    ):
+        raise ControlError("The actual HVCRE origination date needs review.", spec_ids=("AR-19",))
+    matches = [
+        event
+        for event in events_of(rt, application_id, CONSUMMATION_EVENT)
+        if event.occurred_at == instant
+        and event.recorded_by == fact.collected_by
+        and event.occurred_at <= event.recorded_at <= rt.clock.now()
+        and event.payload.get("consummation_date") == instant.astimezone(ZoneInfo(INSTITUTION_ZONE)).date().isoformat()
+    ]
+    if len(matches) != 1:
+        raise ControlError("The actual HVCRE origination event needs review.", spec_ids=("AR-19",))
+    day = instant.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+    row = read_los_setting(
+        rt.conn, "hvcre.exposure.risk_weight", day, unit="percent", selector="event_date", value_type="decimal"
+    )
+    if (
+        row is None
+        or row.bundle_id != source.matched_release()
+        or not isinstance(row.value, Decimal)
+        or not row.value.is_finite()
+        or row.value < 0
+    ):
+        raise ControlError("The dated HVCRE risk weight needs review.", spec_ids=("AR-19",))
+    return row.value
+
+
+def _set_classification(
+    rt: Runtime,
+    loan_id: str,
+    credit_request_id: str,
+    classification: Mapping[str, Any],
+    by: str,
+    *,
+    hvcre_weight: Decimal | None = None,
+):
     unknown = sorted(set(classification) - set(CLASSIFICATION_FIELDS))
     if unknown:
         raise FactError(f"The classification has unknown fields: {', '.join(unknown)}.")
@@ -281,8 +338,7 @@ def _set_classification(rt: Runtime, loan_id: str, credit_request_id: str, class
     # AR-19: a loan that is HVCRE has the parameter risk weight. Otherwise the caller gives the value.
     weight: Any = classification.get("risk_weight")
     if determinations.effective_outcome(rt.conn, "AR-19", credit_request_id) == HVCRE:
-        found = rt.params.get(HVCRE_RISK_WEIGHT, rt.clock.today())
-        weight = None if found is None else found[0]
+        weight = hvcre_weight
     if weight not in (None, ""):
         put("risk_weight", Decimal(str(weight)))
     # Copy only fully supported boolean flags from the actual current classification.
@@ -456,6 +512,11 @@ def book(
     if fact_value(rt, "loan", loan_id, "booked_at") is not None:
         raise WorkflowError(f"The loan '{loan_id}' is booked already.")
     now = rt.clock.now()
+    hvcre_weight = (
+        _hvcre_booking_weight(rt, loan_id, application_id)
+        if determinations.effective_outcome(rt.conn, "AR-19", credit_request_id) == HVCRE
+        else None
+    )
     with transaction(rt.conn):
         record_terms(rt, credit_request_id, "booked", booked_terms, by=by)
         current_ybs = determinations.current(rt.conn, "AR-14", credit_request_id)
@@ -463,7 +524,7 @@ def book(
             from los.rules.engine import run_rules
 
             run_rules(rt, application_id, by=by, only=("AR-14", credit_request_id))
-        _set_classification(rt, loan_id, credit_request_id, classification, by)
+        _set_classification(rt, loan_id, credit_request_id, classification, by, hvcre_weight=hvcre_weight)
         _refuse("G-07", check(rt, "G-07", application_id, loan_id=loan_id))
         rt.store.set("loan", loan_id, "booked_at", now, source=SOURCE, collected_by=by)
         write_snapshot(rt, loan_id, by=by)

@@ -11,7 +11,8 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
 
-from los.web.deps import UserDep, date_time, error_context, operate, render
+from los.operations.compliance_review import review_role
+from los.web.deps import UserDep, can_open_independent_review, date_time, error_context, operate, render
 from los.web.missing import facts_in_words
 from los.web.reason_context import enrich_reasons
 from los.web.routes.applications import words
@@ -78,4 +79,46 @@ async def compliance_file_page(request: Request, application_id: str, _user: Use
         "compliance_file/show.html",
         application_id=application_id,
         found=found,
+        can_open_review=can_open_independent_review(request, application_id),
     )
+
+
+@router.get("/applications/{application_id}/credit-requests/{credit_request_id}/compliance-review")
+async def independent_review_page(request: Request, application_id: str, credit_request_id: str, user: UserDep):
+    """Show the authorized view for exactly one credit request."""
+    outcome = operate(
+        request,
+        "compliance_review.get",
+        path={"application_id": application_id, "credit_request_id": credit_request_id},
+    )
+    if not outcome.ok:
+        raise HTTPException(status_code=outcome.status, detail=error_context(outcome)["message"])
+    data = outcome.data
+    role = review_role(user)
+    response = data.get("review") if data.get("availability") == "available" else None
+    if response is not None and (
+        not isinstance(response, dict)
+        or response.get("role") != role
+        or not isinstance(response.get("view"), dict)
+        or response["view"].get("kind") != role
+    ):
+        data = {"availability": "unavailable"}
+        response = None
+    directory = None
+    native = operate(request, "regimes.status", path={"application_id": application_id})
+    if native.ok:
+        directory = native.data.get("suite_directory")
+    page = render(
+        request,
+        "compliance_file/independent_review.html",
+        application_id=application_id,
+        credit_request_id=credit_request_id,
+        availability=data.get("availability", "unavailable"),
+        policy_alignment=data.get("policy_alignment", "not_verified"),
+        response=response,
+        review_role=role,
+        synthetic_march=data.get("scenario") == "march-2027-synthetic",
+        directory=directory,
+    )
+    page.headers["Cache-Control"] = "no-store"
+    return page

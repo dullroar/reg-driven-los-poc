@@ -72,6 +72,24 @@ def schedule_committee(call: Call) -> dict:
 
 
 @operation(
+    "reviews.record_committee_meeting",
+    "POST",
+    "/applications/{application_id}/review/committee/meeting",
+    summary="Record the actual credit review committee meeting",
+    roles=("approver", "compliance"),
+    body={"meeting_date": "Date", "document_id": "Id"},
+)
+def record_committee_meeting(call: Call) -> dict:
+    """Record a dated meeting with a retained source for this review."""
+    application_id = call.path["application_id"]
+    require_application(call, application_id)
+    event = review_service.record_committee_meeting(
+        call.rt, application_id, call.body["meeting_date"], call.body["document_id"], by=call.user["user_id"]
+    )
+    return {"ok": True, "application_id": application_id, "event_id": event.event_id}
+
+
+@operation(
     "reviews.request_evaluation",
     "POST",
     "/applications/{application_id}/review/evaluation",

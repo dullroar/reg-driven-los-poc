@@ -770,6 +770,16 @@ def _derive_apor(
     ):
         return []
     rate_set = terms["rate_set_date"].value
+    from los.controls import checked_dated_policy
+
+    if not checked_dated_policy(
+        rt,
+        "lender.d10.apor_product_date",
+        rate_set,
+        selector="event_date",
+        expected="document comparable product and table date",
+    ):
+        raise FactError("The dated comparable APOR policy needs review.")
     rate_type = "fixed" if terms["rate_type"].value == "fixed" else "adjustable"
     years = _closest_term(rt, rate_type, rate_set, int(request["term_months"].value))
     if years is None:
@@ -783,6 +793,7 @@ def _derive_apor(
         "apor": apor_value,
         "apor_table_date": table_date,
         "apor_term_used": years,
+        "apor_comparable_term_months": int(request["term_months"].value),
         "rate_spread": rate_spread(apr_value, apor_value),
     }
     return _store_derived(rt, "pricing_terms", terms_id, values, by=by)
@@ -826,17 +837,21 @@ class EirAssessment:
 
 def assess_current_eir(rt: Runtime, credit_request_id: str) -> EirAssessment:
     """Read a coherent rate and its components without changing pricing facts."""
-    from los.services.closing_groups import group_cost_shares
+    from los.services.closing_groups import d22_policy, group_cost_shares
 
     group = group_cost_shares(rt, credit_request_id)
     if group.status == "review":
         return EirAssessment("review", None, group.reason, (), (), (), (), group, _terms_id(rt, credit_request_id))
     try:
-        local_stock = tuple(
-            EirComponent(stock_id, Decimal(facts["amount"].value))
+        stock_rows = [
+            (stock_id, rt.store.current("stock_purchase", stock_id))
             for stock_id in _rows(rt, "stock_purchase", credit_request_id)
-            if "amount" in (facts := rt.store.current("stock_purchase", stock_id))
-        )
+        ]
+        if any("amount" not in facts for _, facts in stock_rows):
+            raise ValueError("stock amount is missing")
+        local_stock = tuple(EirComponent(stock_id, Decimal(facts["amount"].value)) for stock_id, facts in stock_rows)
+        if any(not item.amount.is_finite() or item.amount < 0 for item in local_stock):
+            raise ValueError("stock amount is invalid")
         local_origination = tuple(
             EirComponent(fee_id, Decimal(facts["amount"].value))
             for fee_id in _rows(rt, "fee", credit_request_id)
@@ -868,10 +883,63 @@ def assess_current_eir(rt: Runtime, credit_request_id: str) -> EirAssessment:
     if terms_id is None:
         return result("not_available", None, "Pricing terms are not recorded.")
     terms = rt.store.current("pricing_terms", terms_id)
-    if group.status == "not_grouped":
-        fact = terms.get("eir")
-        return result("current", Decimal(fact.value)) if fact else result("not_available", None)
-    if group.status != "resolved":
+    try:
+        dates = [date.fromisoformat(terms["eir"].collected_at[:10])] if "eir" in terms else [rt.clock.today()]
+        for _, facts in stock_rows:
+            if "amount" in facts:
+                dates.append(date.fromisoformat(facts["amount"].collected_at[:10]))
+        for fee_id in _rows(rt, "fee", credit_request_id):
+            fee_facts = rt.store.current("fee", fee_id)
+            if (
+                fee_facts.get("origination_charge_for_eir") is not None
+                and fee_facts["origination_charge_for_eir"].value is True
+            ):
+                dates.extend(
+                    date.fromisoformat(fee_facts[key].collected_at[:10])
+                    for key in ("amount", "origination_charge_for_eir")
+                    if key in fee_facts
+                )
+        if group.group_id:
+            row = rt.conn.execute(
+                "SELECT recorded_at FROM eir_closing_group WHERE group_id=?", (group.group_id,)
+            ).fetchone()
+            dates.append(date.fromisoformat(row[0][:10]))
+        decision_day = max(dates)
+    except (ValueError, TypeError, AttributeError, KeyError):
+        return result("review", None, "D22: The effective interest rate decision date needs review.")
+    policy = d22_policy(rt, decision_day)
+    if policy == "review":
+        return result("review", None, "D22: The dated D22 cost policy needs review.")
+    if policy == "active":
+        if any(
+            not item.amount.is_finite() or item.amount < 0 or item.amount.as_tuple().exponent < -2
+            for item in (*local_stock, *local_origination)
+        ):
+            return result("review", None, "D22: Direct loan costs must reconcile to exact cents.")
+        for fee_id in _rows(rt, "fee", credit_request_id):
+            facts = rt.store.current("fee", fee_id)
+            if (
+                facts.get("origination_charge_for_eir") is not None
+                and facts["origination_charge_for_eir"].value is True
+                and "amount" not in facts
+            ):
+                return result("review", None, "D22: The direct loan cost amount needs review.")
+        stock_related = bool(local_stock or shared_stock)
+        if group.group_id:
+            row = rt.conn.execute(
+                "SELECT snapshot FROM eir_closing_group WHERE group_id=?", (group.group_id,)
+            ).fetchone()
+            try:
+                stock_related = stock_related or any(cost["kind"] == "stock" for cost in json.loads(row[0])["costs"])
+            except (TypeError, KeyError, ValueError):
+                return result("review", None, "D22: The closing group stock scope needs review.")
+        if stock_related:
+            return result(
+                "review",
+                None,
+                "D22: Prior stock holdings need documented review; a new purchase does not establish them.",
+            )
+    if group.status not in ("not_grouped", "resolved"):
         return result("review", None, "The shared closing costs need review.")
     if _outcome(rt, "AR-09", credit_request_id) != "required":
         return result("not_available", None, "An effective interest rate is not established for this credit request.")
@@ -895,6 +963,13 @@ def assess_current_eir(rt: Runtime, credit_request_id: str) -> EirAssessment:
         value = effective_interest_rate(principal, payments, stock, origination, payments_per_year=per_year)
     except (ValueError, TypeError, ArithmeticError):
         return result("review", None, "The effective interest rate inputs need review.")
+    if group.status == "not_grouped":
+        fact = terms.get("eir")
+        if fact is None:
+            return result("not_available", None, "The effective interest rate is not recorded.")
+        if Decimal(fact.value) != value:
+            return result("review", None, "Pricing inputs changed; reprice the effective interest rate.")
+        return result("current", value)
     relevant = {
         "credit_request": (
             credit_request_id,
@@ -947,13 +1022,19 @@ def _derive_eir(
     per_year: int,
     by: str,
 ) -> list[Fact]:
-    stock = Decimal(0)
+    amounts = []
     for stock_id in _rows(rt, "stock_purchase", credit_request_id):
         facts = rt.store.current("stock_purchase", stock_id)
-        if "amount" in facts:
-            stock += Decimal(facts["amount"].value)
-            # The EIR counts this stock, so the notice N-04 must show it as included.
-            _store_derived(rt, "stock_purchase", stock_id, {"included_in_eir": True}, by=by)
+        if "amount" not in facts:
+            return []
+        amount = Decimal(facts["amount"].value)
+        if not amount.is_finite() or amount < 0:
+            return []
+        amounts.append((stock_id, amount))
+    stock = sum((amount for _, amount in amounts), Decimal(0))
+    for stock_id, _ in amounts:
+        # The EIR counts this stock, so the notice N-04 must show it as included.
+        _store_derived(rt, "stock_purchase", stock_id, {"included_in_eir": True}, by=by)
     origination = _fee_total(rt, credit_request_id, "origination_charge_for_eir")
     from los.services.closing_groups import group_cost_shares
 

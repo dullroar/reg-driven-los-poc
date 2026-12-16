@@ -15,3 +15,5 @@ records these later events:
   2027-07-01.
 
 A demonstration should record the receipt of the notice, then the review request, and show the deadlines.
+
+The fictional request uses 2027-03-15 as its planned closing date.

@@ -1,0 +1,332 @@
+# Generated from specs/regimes/auditor.md by scripts/check_regime_spec.py --export auditor. Do not edit.
+regime: auditor
+spec_revision: 3
+rules:
+  AUD-AGENTS:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-thresholds:65479669
+      source: pack-auditor-thresholds
+      cite: 'Auditor pack: expected agents'
+      source_sha256: 35280c8d1d886e7731d65c91a43a41de192d4d9ca8b0c9777fe227953ccf080d
+    - id: pack-auditor-audit-policy:a7f46835
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: A call that failed or a result that cannot be read is a missing result. A failed agent that
+        the pack does not list is also a missing result.
+  AUD-RATE-SPREAD:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:19d14e62
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The rate spread values are rounded to three decimal places, and a value at x.xxx5 is rounded
+        up, away from zero (round half up on the decimal value as it is given).
+  AUD-PRICING-*:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:c31d2300
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The HPML case, the HMDA case and the ATR case must give the same APR and APOR. The HPML case
+        and the HMDA case must give the same APOR table date and APOR product. The table of shared facts
+        names each field. The severity is High.
+  AUD-AMOUNT:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:034fca0b
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The loan amount must be the same in each case that gives it, and the table of shared facts
+        names each field. The severity is Moderate.
+  AUD-DATES-*:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:753a79a1
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy, dates of the same event
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The application date, the consummation date and the decision date must each be the same in
+        each case that gives them, and the table of shared facts names each field. The severity is Moderate.
+    - id: pack-auditor-audit-policy:fc44590c
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy, one date for all regimes
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The institution uses one application date, one consummation date and one decision date for
+        all regimes. This is a more restrictive reading of the institution than the separate definitions
+        in Regulations B, C and Z.
+  AUD-HPML-FLAG:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:a89b3782
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The ATR flag for a higher-priced mortgage loan must agree with the HPML classification when
+        the classification is HPML or Not HPML. The severity is High.
+  AUD-PURPOSE:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:442d8d32
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The purpose of the credit must be the same in each case that gives it, and the table of shared
+        facts and the table of values that agree name each field and each value. The severity is High.
+  AUD-LIEN:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:edcd09e6
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The lien position must be the same in each case that gives it, and the table of shared facts
+        and the table of values that agree name each field and each value. The severity is High.
+  AUD-DWELLING-*:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:6ee6bfdf
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The fact that the credit is secured by a dwelling, and the number of dwelling units, must
+        be the same in each case that gives them, and the table of shared facts and the table of values
+        that agree name each field and each value. The severity is High.
+  AUD-CREDIT-TYPE:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:65e57811
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The fact that the credit is closed-end must be the same in each case that gives it, and the
+        table of shared facts and the table of values that agree name each field and each value. The severity
+        is High.
+  AUD-TERM:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:4b71b1f7
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The loan term in months must be the same in each case that gives it, and the table of shared
+        facts names each field. The severity is Moderate.
+  AUD-BORROWERS:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:2628b586
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The number of borrowers, one or two or more, must be the same in each case that gives it,
+        and the table of shared facts and the table of values that agree name each field and each value.
+        The severity is Moderate.
+  AUD-DECISION:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:312ef5c7
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The credit decision must be the same in each case that gives it, and the table of shared
+        facts and the table of values that agree name each field and each value. The severity is High.
+  AUD-COVERAGE-FLAGS-*:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:63ca0600
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The coverage flags of the HMDA case must agree with the TRID result and the ATR result, and
+        the table of shared facts names each field. The severity is High.
+  AUD-CASE-ID:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:3cf56a75
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: One loan must have one case ID in each case that gives it, and in the loan file. The severity
+        is Low.
+  AUD-DEMOGRAPHICS:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:78c19e3b
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: Monitoring data that the VMI case records as provided or declined must also be in the HMDA
+        register. The severity is High.
+  AUD-OCCUPANCY:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:13c1a8e6
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The principal residence fact must be the same in the VMI, HPML and HMDA cases. The severity
+        is Moderate.
+  AUD-SCOPE:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:9b2d18c7
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The VMI flag for a loan that HMDA reports must agree with the HMDA coverage result. The severity
+        is Moderate.
+  AUD-FARMER-HVCRE:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:a528ed1d
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The farmer status that the ELIG case records must be the same as the bona fide farmer fact
+        of the HVCRE case, and the table of related facts names each field. A check on related facts reads
+        recorded facts only. The severity is Moderate.
+  AUD-FARMER-YBS:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:12d096d9
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: When the ELIG borrower is an individual, the farmer status that the ELIG case records must
+        be the same as the producer fact of each primary obligor of the YBS case, and the table of related
+        facts names each field. A check on related facts reads recorded facts only. The severity is Moderate.
+  AUD-REGZ-COVERAGE:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:ba310091
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The statements of the cases about Regulation Z must agree, and the table of related facts
+        names each field and each classification. A check on related facts reads recorded facts only.
+        The severity is High.
+  AUD-ESIGN-TRID:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:1c17b596
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: When the TRID case records a Loan Estimate or a Closing Disclosure with the delivery method
+        electronic, the E-Sign case must record an electronic record and a consent that is dated on or
+        before the first electronic delivery date and was not withdrawn before it, and the table of related
+        facts names each field. A check on related facts reads recorded facts only. The severity is High.
+  AUD-ESIGN-RESPA:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:27b5c289
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: When the RESPA case records a disclosure as electronic, the E-Sign case must record an electronic
+        record, and the consent facts of the RESPA case and of the E-Sign case must agree, and the table
+        of related facts names each field. A check on related facts reads recorded facts only. The severity
+        is Moderate.
+  AUD-MARITAL:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:6e0fc3c0
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The community property state and the fact of individual unsecured credit must be the same
+        in the ECOA case and in the VMI case, and the table of related facts names each field and each
+        value. A check on related facts reads recorded facts only. The severity is Moderate.
+  AUD-ESCROW:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:7ad42ccd
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The escrow account of the RESPA case must agree with the escrow facts of the FZD case and
+        of the HPML case, and the table of related facts names each field. A check on related facts reads
+        recorded facts only. The severity is Moderate.
+  AUD-NATURAL-PERSON:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:d7e96306
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The natural-person facts of the ATR case, the MLA case and the TRID case must be the same,
+        and the table of related facts names each field. A check on related facts reads recorded facts
+        only. The severity is Moderate.
+  AUD-OPEN-DAYS:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:b68c7c59
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The days on which the creditor is open, and the dates on which it was closed, must be the
+        same in the TRID case and in the HPML case, and the table of related facts names each field. A
+        check on related facts reads recorded facts only. The severity is Low.
+  AUD-LENDER-KIND:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:936afbbc
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: The lender values of the BRR, ELIG, LLIM, TERR and CEV cases must have one lender class in
+        common, and the table of lender classes names each value. A check on related facts reads recorded
+        facts only. The severity is Moderate.
+  AUD-SHARED-GAP-*:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-auditor-audit-policy:c694adfa
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: A fact that is missing in two or more agent results is one shared gap. Two missing facts
+        are one fact when the table of shared facts gives both field paths to one shared fact. The severity
+        is Moderate.
+  AUD-AUTHORITY:
+    basis: institution_policy
+    mark: P
+    authority:
+    - id: pack-auditor-audit-policy:29cc1316
+      source: pack-auditor-audit-policy
+      cite: Institution audit policy
+      source_sha256: 937132dd391617c55f5029fc90d4d7c120fcadd7c55894ddc236aa910aec26c2
+      quote: Each domain record must stay inside its authorities. A record also stays inside its authorities
+        when each authority ID of the record is in the authority table of its pack. The severity is High.

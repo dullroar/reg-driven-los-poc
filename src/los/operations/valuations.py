@@ -5,7 +5,10 @@ Specification Part II section 3.5 (`VALUATION`). An operation here reads the cal
 
 from __future__ import annotations
 
-from los.errors import ControlError
+import json
+import sqlite3
+
+from los.errors import ControlError, FactError
 from los.operations.applications import current_values, decode_values
 from los.operations.registry import Call, NotFound, operation
 from los.reports.worklists import _address_text as address_text
@@ -32,6 +35,23 @@ DESK_RESULT = (
     "independence_attestation",
     "no_target_value_certification",
 )
+
+
+@operation(
+    "valuations.select_hpml_limit",
+    "POST",
+    "/credit-requests/{credit_request_id}/hpml-limit",
+    summary="Select the verified FHFA county limit",
+    roles=("underwriter", "compliance"),
+    body={"collateral_id": "Id"},
+)
+@implements("AR-05")
+def select_hpml_limit(call: Call) -> dict:
+    """Resolve the limit for the linked property and current rate date."""
+    fact_id = valuation_service.record_hpml_limit(
+        call.rt, call.path["credit_request_id"], call.body["collateral_id"], by=call.user["user_id"]
+    )
+    return {"fact_id": fact_id}
 
 
 @operation(
@@ -102,7 +122,7 @@ def order_valuation(call: Call) -> dict:
     "/valuations/{valuation_id}/complete",
     summary="Store the result of a valuation",
     roles=("appraiser", "loan_officer", "customer_service_rep"),
-    body={"facts": "Object"},
+    body={"facts": "Object", "document_id": "Id?"},
 )
 def complete_valuation(call: Call) -> dict:
     """Result: `{"ok": true, "valuation_id"}`. `facts` has the attributes of `valuation` as text (for example
@@ -111,14 +131,51 @@ def complete_valuation(call: Call) -> dict:
     the order completes a valuation of the kind `appraisal` or `valuation`, or one with no kind. Only the loan officer
     and the customer service representative complete the other kinds.
 
+    Optional `document_id` links an application-recorded appraisal report with source, hash and receipt time no later
+    than completion. Its fact versions and the event evidence are preserved. An absent document keeps the prior flow.
+
     422 `invalid_fact` for a valuation of the kind `appraisal` or `valuation`, or with no kind, when `facts` does not
     have `independence_attestation` true, `no_target_value_certification` true and a `credential`."""
     valuation_id = call.path["valuation_id"]
     _exists(call, "valuation", valuation_id)
     facts = decode_values(call, "valuation", call.body["facts"])
     _check_completer(call, valuation_id, facts)
-    valuation_service.complete_valuation(call.rt, valuation_id, facts, by=call.user["user_id"])
+    valuation_service.complete_valuation(
+        call.rt, valuation_id, facts, by=call.user["user_id"], document_id=call.body.get("document_id")
+    )
     return {"ok": True, "valuation_id": valuation_id}
+
+
+@operation(
+    "valuations.revise",
+    "POST",
+    "/valuations/{valuation_id}/revisions",
+    summary="Record a sourced successor to a completed valuation",
+    roles=("appraiser",),
+    body={"facts": "Object", "predecessor_event_id": "Int", "document_id": "Id", "reason": "Text"},
+)
+def revise_valuation(call: Call) -> dict:
+    valuation_id = call.path["valuation_id"]
+    _exists(call, "valuation", valuation_id)
+    facts = decode_values(call, "valuation", call.body["facts"])
+    _check_completer(call, valuation_id, facts)
+    try:
+        events = valuation_service.revise_valuation(
+            call.rt,
+            valuation_id,
+            facts,
+            by=call.user["user_id"],
+            predecessor_event_id=call.body["predecessor_event_id"],
+            document_id=call.body["document_id"],
+            reason=call.body["reason"],
+        )
+    except sqlite3.IntegrityError as error:
+        raise FactError("The valuation version could not be recorded; reload and review it.") from error
+    except sqlite3.OperationalError as error:
+        if "locked" not in str(error).lower() and "busy" not in str(error).lower():
+            raise
+        raise FactError("The valuation is being changed; reload and retry.") from error
+    return {"ok": True, "valuation_id": valuation_id, "event_ids": events}
 
 
 @operation(
@@ -207,6 +264,20 @@ def desk_item(call: Call) -> dict:
     valuation = current_values(call, "valuation", valuation_id)
     found["collateral_facts"] = {key: collateral[key] for key in DESK_COLLATERAL if collateral.get(key) is not None}
     found["result"] = {key: valuation[key] for key in DESK_RESULT if key in valuation} if found["complete"] else {}
+    if found["complete"]:
+        rows = call.rt.conn.execute(
+            "SELECT event_id, facts_json FROM valuation_version WHERE valuation_id = ? ORDER BY event_id",
+            (valuation_id,),
+        ).fetchall()
+        if rows:
+            found["result"]["version_event_id"] = rows[-1]["event_id"]
+            found["result"]["versions"] = [
+                {
+                    "event_id": row["event_id"],
+                    "facts": {k: v for k, v in json.loads(row["facts_json"]).items() if k in DESK_RESULT},
+                }
+                for row in rows
+            ]
     return found
 
 

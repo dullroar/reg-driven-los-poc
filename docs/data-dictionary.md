@@ -330,6 +330,9 @@ One request for a credit facility inside an application.
 | `flood_escrow_payment_status` | Flood escrow payment status | Record | - | Legal requirement | AR-16 | Evidence of days past due prior nonperforming status permanent modification and full cure. |
 | `flood_escrow_transaction_date` | Flood escrow transaction date | Date | - | Legal requirement | AR-16 | The date the loan was made increased extended or renewed. |
 | `home_equity_line` | Home equity line of credit | Bool | - | Legal requirement | 164 | An open-end line secured by a dwelling; a flood escrow exception. |
+| `hpml_escrow_exception_approval` | HPML escrow exception evidence review | Record | - | Legal requirement | AR-05 | Record independent review of an exact assessment version. This record does not grant an exception. |
+| `hpml_escrow_exception_assessment` | HPML escrow exception assessment | Record | - | Legal requirement | AR-05 | Document an explicitly selected exception and its request-scoped source assessment. This record does not establish legal eligibility. |
+| `hpml_limit_evidence` | HPML county limit evidence | Record | - | Derived | AR-05 | Selected FHFA county and unit limit for the rate date. |
 | `hpml_prior_sale_evidence` | HPML prior sale evidence | Record | - | Legal requirement | 133, 134, AR-05 | Documented review of the seller acquisition and consumer agreement. |
 | `hvcre_agricultural_evidence` | HVCRE agricultural exclusion evidence | Record | - | Legal requirement | 140 | Document application and credit request scope, collateral_id, bona_fide_farmer and agricultural_or_aquatic_needs, as_of_date, attested_by and document_id. |
 | `hvcre_capital_evidence` | HVCRE capital evidence | Record | - | Legal requirement | 143 | Documented application and credit request scope; collateral_id and valuation_id; appraisal_for_extension; project_category; lien_basis all_senior_and_subject_liens, current loan_amount, appraised_value and total_liens; as_of_date, attested_by and document_id. The valuation must be the relied-on as-completed appraisal for the project. |
@@ -363,6 +366,8 @@ One request for a credit facility inside an application.
 | `term_months` | Term in months | Int | - | Legal requirement | 024 | The term of the credit. |
 | `transaction_value` | Transaction value | Money | - | Legal requirement | 016 | The value of the real estate-related transaction under 12 CFR 614.4240. Without it the loan amount is used. |
 | `unconditionally_cancellable` | Unconditionally cancellable | Bool | - | Legal requirement | 188 | For the CECL treatment of the commitment off the balance sheet. |
+| `ybs_experience_evidence` | YBS experience evidence | Record | - | Legal requirement | 096 | Record a documented experience date range for one primary natural-person obligor. This observation does not classify the borrower. |
+| `ybs_owner_inventory_evidence` | YBS owner inventory evidence | Record | - | Legal requirement | 096 | Record the documented direct-owner inventory and its exact source versions for a single primary entity obligor. |
 | `ybs_reporting_basis` | YBS reporting basis | Record | - | Legal requirement | 095, 103 | Document filing_year, lending_title, loan_type, record_type, filing_treatment and supporting_document for the applicable filing scope. |
 
 ### Entity `credit_risk_assessment`
@@ -799,6 +804,7 @@ The rate and the pricing terms of a credit request.
 | `adjust_frequency` | Adjustment frequency | Code | `pricing_terms.adjust_frequency` | Legal requirement | 025 | How often the rate adjusts. |
 | `adjustment_factors` | Adjustment factors | Text | - | Legal requirement | 071 | The factors that the lender may take into account (12 CFR 617.7130(b)(5)). |
 | `apor` | APOR | Rate | - | Derived | 051 | From the published table, for the comparable transaction. |
+| `apor_comparable_term_months` | APOR comparison term | Int | - | Derived | AR-05 | The priced term in months used to select the comparable APOR product. |
 | `apor_table_date` | APOR table date | Date | - | Derived | 051 | The date of the APOR table that was used. |
 | `apor_term_used` | APOR term used | Int | - | Derived | 051 | The term in years of the comparable transaction. |
 | `apr` | APR | Rate | - | Derived | 050 | Derived under Regulation Z when AR-03 applies. |
@@ -1471,6 +1477,39 @@ SQL file: `src/los/db/schema/51_hmda_completion.sql`. It is a `STRICT` table.
 - Trigger `hmda_submission_no_delete` (delete): HMDA submission evidence is immutable
 - Trigger `hmda_submission_no_update` (update): HMDA submission evidence is immutable
 
+### Table `hmda_originator_correction`
+
+Reviewed originator correction and retained evidence.
+
+SQL file: `src/los/db/schema/73_hmda_originator_correction.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `correction_id` | TEXT | `PRIMARY KEY` | Correction id. |
+| `application_id` | TEXT | `NOT NULL REFERENCES application(id)` | Application id. |
+| `credit_request_id` | TEXT | `NOT NULL REFERENCES credit_request(id)` | Credit request id. |
+| `quarter` | TEXT | `NOT NULL` | Quarter. |
+| `action_date` | TEXT | `NOT NULL` | Action date. |
+| `action_fact_id` | INTEGER | `NOT NULL REFERENCES fact(fact_id)` | Exact action date fact version. |
+| `prior_involvement_id` | TEXT | `NOT NULL REFERENCES mortgage_originator_involvement(id)` | Prior involvement id. |
+| `prior_basis_fact_id` | INTEGER | `NOT NULL REFERENCES fact(fact_id)` | Prior basis fact id. |
+| `successor_involvement_id` | TEXT | `NOT NULL REFERENCES mortgage_originator_involvement(id)` | Successor involvement id. |
+| `successor_basis_fact_id` | INTEGER | `NOT NULL REFERENCES fact(fact_id)` | Successor basis fact id. |
+| `prior_versions` | TEXT | `NOT NULL CHECK(json_valid(prior_versions))` | Prior involvement fact version IDs. |
+| `successor_versions` | TEXT | `NOT NULL CHECK(json_valid(successor_versions))` | Successor involvement fact version IDs. |
+| `source` | TEXT | `NOT NULL CHECK(length(trim(source)) > 0)` | Source. |
+| `reason` | TEXT | `NOT NULL CHECK(length(trim(reason)) > 0)` | Reason. |
+| `reviewer` | TEXT | `NOT NULL` | Reviewer. |
+| `reviewed_at` | TEXT | `NOT NULL` | Reviewed at. |
+| `disposition` | TEXT | `NOT NULL CHECK(disposition IN ('applied', 'pending_locked'))` | Disposition. |
+| `original_row` | TEXT | `NOT NULL CHECK(json_valid(original_row))` | Original row. |
+| `original_lineage` | TEXT | `NOT NULL CHECK(json_valid(original_lineage))` | Original lineage. |
+
+- Table constraint: `UNIQUE(prior_involvement_id, prior_basis_fact_id)`
+- Table constraint: `UNIQUE(successor_involvement_id)`
+- Trigger `hmda_originator_correction_no_delete` (delete): immutable correction
+- Trigger `hmda_originator_correction_no_update` (update): immutable correction
+
 ### Table `hmda_quarter_lock`
 
 A quarter of the HMDA register that is locked and does not change.
@@ -1545,6 +1584,69 @@ SQL file: `src/los/db/schema/51_hmda_completion.sql`. It is a `STRICT` table.
 - Trigger `hmda_row_completion_no_delete` (delete): HMDA row evidence is immutable
 - Trigger `hmda_row_completion_no_update` (update): HMDA row evidence is immutable
 
+### Table `hmda_year_event`
+
+Synthetic institution-year event record.
+
+SQL file: `src/los/db/schema/72_hmda_year_end.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `institution_id` | TEXT | `NOT NULL` | Institution id. |
+| `reporting_year` | INTEGER | `NOT NULL` | Reporting year. |
+| `event_type` | TEXT | `NOT NULL CHECK (event_type = 'reporting_year_ended')` | Event type. |
+| `effective_date` | TEXT | `NOT NULL` | Effective date. |
+| `occurred_at` | TEXT | `NOT NULL` | Occurred at. |
+| `recorded_at` | TEXT | `NOT NULL` | Recorded at. |
+| `due_date` | TEXT | `NOT NULL` | Due date. |
+
+- Table constraint: `PRIMARY KEY (institution_id, reporting_year)`
+- Table constraint: `FOREIGN KEY (institution_id, reporting_year) REFERENCES hmda_year_scope(institution_id, reporting_year)`
+- Trigger `hmda_year_event_no_delete` (delete): immutable event
+- Trigger `hmda_year_event_no_update` (update): immutable event
+
+### Table `hmda_year_scope`
+
+Synthetic institution-year scope record.
+
+SQL file: `src/los/db/schema/72_hmda_year_end.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `institution_id` | TEXT | `NOT NULL REFERENCES originating_institution(id)` | Institution id. |
+| `reporting_year` | INTEGER | `NOT NULL CHECK (reporting_year BETWEEN 1900 AND 9998)` | Reporting year. |
+| `reporter` | TEXT | `NOT NULL CHECK (reporter IN ('reporter', 'nonreporter', 'unknown'))` | Reporter. |
+| `evidence` | TEXT | `NOT NULL CHECK (length(trim(evidence)) > 0)` | Evidence. |
+| `recorded_at` | TEXT | `NOT NULL` | Recorded at. |
+| `recorded_by` | TEXT | `NOT NULL` | Recorded by. |
+
+- Table constraint: `PRIMARY KEY (institution_id, reporting_year)`
+- Trigger `hmda_year_scope_no_delete` (delete): immutable scope
+- Trigger `hmda_year_scope_no_update` (update): immutable scope
+
+### Table `hmda_year_submission`
+
+Synthetic institution-year submission record.
+
+SQL file: `src/los/db/schema/72_hmda_year_end.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `institution_id` | TEXT | `NOT NULL` | Institution id. |
+| `reporting_year` | INTEGER | `NOT NULL` | Reporting year. |
+| `submitted_at` | TEXT | `NOT NULL` | Submitted at. |
+| `issuing_agency` | TEXT | `NOT NULL` | Issuing agency. |
+| `acknowledgment` | TEXT | `NOT NULL` | Acknowledgment. |
+| `certifier` | TEXT | `NOT NULL` | Certifier. |
+| `supporting_document` | TEXT | `NOT NULL` | Supporting document. |
+| `recorded_at` | TEXT | `NOT NULL` | Recorded at. |
+| `recorded_by` | TEXT | `NOT NULL` | Recorded by. |
+
+- Table constraint: `PRIMARY KEY (institution_id, reporting_year)`
+- Table constraint: `FOREIGN KEY (institution_id, reporting_year) REFERENCES hmda_year_event(institution_id, reporting_year)`
+- Trigger `hmda_year_submission_no_delete` (delete): immutable submission
+- Trigger `hmda_year_submission_no_update` (update): immutable submission
+
 ### Table `interface_batch`
 
 The record count, the control total and the status of each batch for another system.
@@ -1575,6 +1677,7 @@ SQL file: `src/los/db/schema/48_closing.sql`. It is a `STRICT` table.
 
 - Trigger `origination_snapshot_no_delete` (delete): an origination snapshot is never deleted (103)
 - Trigger `origination_snapshot_no_update` (update): an origination snapshot is never changed (103)
+- Trigger `rdd_snapshot_capture` (insert): see the SQL file
 
 ### Table `parameter`
 
@@ -1620,6 +1723,66 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `status` | TEXT | `NOT NULL DEFAULT 'proposed' CHECK (status IN ('proposed', 'approved'))` | The status of the change: proposed or approved. |
 
 - Table constraint: `CHECK (approved_by IS NULL OR approved_by <> proposed_by)`
+
+### Table `rdd_binding`
+
+The release selected for this database.
+
+SQL file: `src/los/db/schema/60_rdd_history.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `singleton` | INTEGER | `PRIMARY KEY CHECK (singleton = 1)` | The single binding key. |
+| `bundle_id` | TEXT | `NOT NULL REFERENCES rdd_release(bundle_id)` | Selected release identity. |
+
+### Table `rdd_determination_history`
+
+Immutable release and exact read evidence for a determination.
+
+SQL file: `src/los/db/schema/60_rdd_history.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `determination_id` | INTEGER | `PRIMARY KEY REFERENCES determination(determination_id)` | Determination identifier. |
+| `bundle_id` | TEXT | `REFERENCES rdd_release(bundle_id)` | Release identity or null when unavailable. |
+| `reads_json` | TEXT | `NOT NULL CHECK (json_valid(reads_json))` | Selected dated parameter rows as JSON. |
+| `status` | TEXT | `NOT NULL CHECK (status IN ('matched', 'divergent', 'checkout_mismatch', 'unavailable'))` | Match status at evaluation time. |
+
+- Trigger `rdd_determination_no_delete` (delete): determination history is immutable
+- Trigger `rdd_determination_no_replace` (insert): determination history is immutable
+- Trigger `rdd_determination_no_update` (update): determination history is immutable
+
+### Table `rdd_release`
+
+Verified release identities and projected parameter rows.
+
+SQL file: `src/los/db/schema/60_rdd_history.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `bundle_id` | TEXT | `PRIMARY KEY` | Content identity of the release. |
+| `lock_json` | TEXT | `NOT NULL CHECK (json_valid(lock_json))` | Verified release lock as JSON. |
+| `parameters_json` | TEXT | `NOT NULL CHECK (json_valid(parameters_json))` | Projected parameter rows as JSON. |
+
+- Trigger `rdd_release_no_delete` (delete): release history is immutable
+- Trigger `rdd_release_no_replace` (insert): release history is immutable
+- Trigger `rdd_release_no_update` (update): release history is immutable
+
+### Table `rdd_snapshot_history`
+
+Immutable provenance captured with a booked snapshot.
+
+SQL file: `src/los/db/schema/60_rdd_history.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `loan_id` | TEXT | `PRIMARY KEY REFERENCES origination_snapshot(loan_id)` | Loan identifier. |
+| `bundle_id` | TEXT | `REFERENCES rdd_release(bundle_id)` | Database release binding at booking or null when unavailable. |
+| `evidence_json` | TEXT | `NOT NULL CHECK (json_valid(evidence_json))` | Determination provenance captured at booking. |
+
+- Trigger `rdd_snapshot_no_delete` (delete): snapshot history is immutable
+- Trigger `rdd_snapshot_no_replace` (insert): snapshot history is immutable
+- Trigger `rdd_snapshot_no_update` (update): snapshot history is immutable
 
 ### Table `role_task_request`
 
@@ -1692,6 +1855,47 @@ SQL file: `src/los/db/schema/20_parameters.sql`. It is a `STRICT` table.
 | `state_fips` | TEXT | `NOT NULL` | The FIPS code of the state. |
 | `county_fips` | TEXT | `PRIMARY KEY CHECK (county_fips <> '')` | The FIPS code of the county. |
 | `county_name` | TEXT | `NOT NULL DEFAULT ''` | The name of the county. |
+
+### Table `valuation_revision_review`
+
+Independent underwriting review of a revised valuation.
+
+SQL file: `src/los/db/schema/63_valuation_versions.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `event_id` | INTEGER | `PRIMARY KEY REFERENCES valuation_version(event_id)` | The reviewed valuation version event. |
+| `reviewer` | TEXT | `NOT NULL` | The underwriter or approver who reviewed the version. |
+| `reviewed_at` | TEXT | `NOT NULL` | The time the review was recorded. |
+
+- Trigger `valuation_revision_review_no_delete` (delete): valuation revision reviews are immutable
+- Trigger `valuation_revision_review_no_update` (update): valuation revision reviews are immutable
+
+### Table `valuation_version`
+
+Immutable source and fact snapshots for each evidenced valuation version.
+
+SQL file: `src/los/db/schema/63_valuation_versions.sql`. It is a `STRICT` table.
+
+| Column | Type | Constraints | Description |
+| --- | --- | --- | --- |
+| `event_id` | INTEGER | `PRIMARY KEY REFERENCES event(event_id)` | The exact completion event of this version. |
+| `valuation_id` | TEXT | `NOT NULL` | The valuation order. |
+| `application_id` | TEXT | `NOT NULL` | The application that received the version. |
+| `predecessor_event_id` | INTEGER | `REFERENCES valuation_version(event_id)` | The predecessor completion event when revised. |
+| `request_ids` | TEXT | `NOT NULL CHECK (json_valid(request_ids) AND json_type(request_ids) = 'array')` | The affected credit requests at completion. |
+| `facts_json` | TEXT | `NOT NULL CHECK (json_valid(facts_json) AND json_type(facts_json) = 'object')` | The recorded valuation values at completion. |
+| `fact_versions_json` | TEXT | `NOT NULL CHECK (json_valid(fact_versions_json) AND json_type(fact_versions_json) = 'object')` | The fact versions recorded at completion. |
+| `document_id` | TEXT | - | The supporting revision document when known. |
+| `document_versions_json` | TEXT | `NOT NULL CHECK (json_valid(document_versions_json))` | The supporting document fact versions. |
+| `reason` | TEXT | `NOT NULL` | The reason for the revision. |
+| `author` | TEXT | `NOT NULL` | The user who issued the version. |
+| `recorded_at` | TEXT | `NOT NULL` | The time the version was recorded. |
+| `materiality` | TEXT | `NOT NULL CHECK (materiality IN ('original', 'material', 'review'))` | Observed material change or unresolved review. |
+
+- Table constraint: `UNIQUE (application_id, valuation_id, predecessor_event_id)`
+- Trigger `valuation_version_no_delete` (delete): valuation versions are immutable
+- Trigger `valuation_version_no_update` (update): valuation versions are immutable
 
 ## Code sets
 

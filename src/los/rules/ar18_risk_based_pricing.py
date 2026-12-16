@@ -53,6 +53,82 @@ CITES = ("12 CFR 1022.72(a)", "12 CFR 1022.73(c)(1)", "12 CFR 1022.74(d)")
 @rule("AR-18", subject="credit_request", depends_on=("AR-01",), outcomes=OUTCOMES, version="2")
 @implements("AR-18", "076", "174", "175")
 def risk_based_pricing(ctx: RuleContext, credit_request_id: str) -> Result:
+    result = _risk_based_pricing(ctx, credit_request_id)
+    if ctx.binding_status() == "legacy" or result.outcome not in (NOTICE_REQUIRED, SCORE_DISCLOSURE_EXCEPTION):
+        return result
+    route_key = (
+        "lender.d18.residential_score_route"
+        if result.outcome == SCORE_DISCLOSURE_EXCEPTION
+        else "lender.d18.other_notice_route"
+    )
+    keys = (
+        route_key,
+        "lender.d18.each_consumer_delivery",
+        "lender.d18.report_score_use_separate",
+        "lender.d18.no_assumed_proxy",
+    )
+    rows = [ctx.setting(key, unit="none", selector="event_date", value_type="text") for key in keys]
+    legal = ctx.setting("fcra.risk_pricing.notice_timing", unit="none", selector="event_date", value_type="object")
+    missing = list(result.missing_facts)
+    bundle = ctx.matched_release()
+    expected = {
+        "lender.d18.residential_score_route": "document qualification per consumer",
+        "lender.d18.other_notice_route": "ordinary risk-based pricing notice for other supported transactions",
+        "lender.d18.each_consumer_delivery": "evidence of delivery to each consumer",
+        "lender.d18.report_score_use_separate": "record report and score use separately",
+        "lender.d18.no_assumed_proxy": "no assumed cutoff proxy or prescreen",
+    }
+    for key, row in zip(keys, rows, strict=True):
+        if row is None or not bundle or row.bundle_id != bundle or row.value != expected[key]:
+            missing.append(f"setting:{key}:verified_dated_row")
+    legal_matched = (
+        legal is not None
+        and bundle is not None
+        and legal.bundle_id == bundle
+        and legal.value
+        == {
+            "closed_end_latest": "before_consummation",
+            "earliest": "approval_communicated",
+            "open_end_latest": "before_first_transaction",
+            "separate_cases": "account_review_and_contemporaneous_purchase",
+        }
+    )
+    if not legal_matched:
+        missing.append("setting:fcra.risk_pricing.notice_timing:verified_dated_row")
+    details = {
+        **result.details,
+        "proposed_route_only": True,
+        "delivery_status": "not_established",
+        "policy_status": "review"
+        if any(f"setting:{key}:verified_dated_row" in missing for key in keys)
+        else "selected",
+        "legal_timing_status": "selected" if legal_matched else "review",
+        "setting_evidence": [
+            {
+                "key": x.key,
+                "row_id": x.row_id,
+                "bundle_id": x.bundle_id,
+                "as_of": x.as_of,
+                "source": x.source,
+                "selector": x.selector,
+                "unit": x.unit,
+                "start": x.start,
+                "end": x.end,
+            }
+            for x in ctx.setting_reads
+        ],
+    }
+    return Result(
+        result.outcome,
+        details=details,
+        rationale=result.rationale
+        + " The proposed route does not establish delivery or resolve the dated timing source.",
+        cites=result.cites,
+        missing_facts=tuple(dict.fromkeys(missing)),
+    )
+
+
+def _risk_based_pricing(ctx: RuleContext, credit_request_id: str) -> Result:
     primary_purpose = ctx.outcome("AR-01", credit_request_id)
     if primary_purpose.outcome in ("agricultural", "business_commercial"):
         return Result(

@@ -11,6 +11,7 @@ gate: exact command that proves this step is complete
 # fallback: the agent to use if the first agent cannot do the step
 # run: the command that a script step runs
 # tier: light
+# test_level: regression  # Use this or full when the step needs a broader check.
 # acceptance_controls: [check-id-1, check-id-2]
 #   Use IDs from the catalog: python3 -m deterministic_controls list
 claimed_by: ""

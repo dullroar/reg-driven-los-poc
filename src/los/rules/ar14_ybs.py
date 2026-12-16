@@ -31,7 +31,7 @@ of each primary obligor. AR-10 is a dependency for the order of the engine only.
 """
 
 from datetime import date, datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from los.clock import INSTITUTION_ZONE
@@ -62,6 +62,8 @@ class InvalidLoanDate(Exception):
 @rule("AR-14", subject="credit_request", depends_on=("AR-01", "AR-10"), version="4", outcomes=OUTCOMES)
 @implements("AR-14", "095", "096", "097", "098", "099", "100", "101", "102")
 def ybs(ctx: RuleContext, credit_request_id: str) -> Result:
+    if ctx.binding_status() == "review":
+        raise MissingFact("setting", "binding", "matched_release")
     try:
         application_id = ctx.parent("credit_request", credit_request_id, "application")
         transaction_date = _transaction_date(ctx, credit_request_id)
@@ -92,7 +94,7 @@ def ybs(ctx: RuleContext, credit_request_id: str) -> Result:
             cites=CITES,
         )
     try:
-        return _flags(ctx, obligors, farmer_obligors, transaction_date)
+        return _flags(ctx, credit_request_id, obligors, farmer_obligors, transaction_date)
     except InvalidChronology as error:
         return Result(
             INDETERMINATE,
@@ -161,12 +163,150 @@ def _is_farmer(ctx: RuleContext, party_id: str) -> bool:
     return False
 
 
-def _flags(ctx: RuleContext, obligors: list[str], farmer_obligors: list[str], transaction_date: date) -> Result:
-    dated = RuleContext(ctx._source, transaction_date)
+def _flags(
+    ctx: RuleContext, request_id: str, obligors: list[str], farmer_obligors: list[str], transaction_date: date
+) -> Result:
+    dated = ctx.dated(transaction_date)
     try:
-        return _dated_flags(ctx, dated, obligors, farmer_obligors, transaction_date)
+        result = _dated_flags(ctx, dated, obligors, farmer_obligors, transaction_date)
+        if ctx.binding_status() == "matched":
+            result.details["d06_review"] = _d06_review(dated)
+        if ctx.binding_status() == "matched" and any(
+            ctx.fact("party", party_id, "party_kind") != "individual" for party_id in obligors
+        ):
+            result.details["d07_review"] = _d07_review(dated, obligors, request_id)
+        return result
     finally:
         ctx.params_read.update(dated.params_read)
+
+
+_D06_POLICIES = {
+    "exception_review": "review exceptional year and missing evidence",
+    "new_operation_projection": (
+        "Require a documented projection and independent approval for new or abnormal operations."
+    ),
+    "normal_year_assessment": (
+        "Require signed normal-year assessment using completed-year records available at origination."
+    ),
+    "origination_measurement": "Use the actual origination date and retain booked classification.",
+    "unique_normal_income": "deduplicate normal annual gross cash farm income",
+}
+
+
+def _d06_review(ctx: RuleContext) -> dict:
+    """Hold external normal-year evidence without changing YBS flags."""
+    bundle = ctx.matched_release()
+    missing = []
+    before = 0
+    for name, expected in _D06_POLICIES.items():
+        key = f"lender.d06.{name}"
+        adoption = ctx.policy_adoption(key, unit="none", selector="origination_date", value_type="text")
+        if adoption.status == "before_adoption" and bundle and adoption.bundle_id == bundle:
+            before += 1
+            continue
+        row = adoption.selected
+        if not (
+            adoption.status == "active"
+            and bundle
+            and adoption.bundle_id == bundle
+            and row is not None
+            and row.bundle_id == bundle
+            and row.value == expected
+        ):
+            missing.append(f"setting:{key}:verified_dated_row")
+    if before == len(_D06_POLICIES):
+        return {"status": "before_adoption", "missing_facts": []}
+    missing.extend(
+        (
+            "ybs:signed_normal_year_assessment",
+            "ybs:unique_income_reconciliation",
+            "ybs:new_or_abnormal_operation_projection_review",
+        )
+    )
+    return {"status": "review_required", "missing_facts": missing}
+
+
+_D07_POLICIES = {
+    "natural_person_limit": ("count", "integer", None),
+    "control_votes": ("percent", "decimal", None),
+    "material_owner": ("percent", "decimal", None),
+    "one_owner_method": ("none", "text", "one material owner for Young and Beginning"),
+    "entity_income": ("none", "text", "sole entity income"),
+    "complete_owners": ("none", "text", "complete inventory and beneficial ownership evidence"),
+    "active_producer": ("none", "text", "The qualifying material owner is an active producer."),
+    "complex_structure_review": (
+        "none",
+        "text",
+        "Refer trusts successors ambiguous control overlap and mixed structures for specialist review.",
+    ),
+    "no_credit_denial": ("none", "text", "This routing screen does not deny credit or decide Part 613 eligibility."),
+}
+
+
+def _d07_review(ctx: RuleContext, obligors: list[str], request_id: str) -> dict:
+    """Report dated entity policy and evidence needs without granting clearance."""
+    bundle = ctx.matched_release()
+    missing = []
+    values = {}
+    before = 0
+    for name, (unit, value_type, expected) in _D07_POLICIES.items():
+        key = f"lender.d07.{name}"
+        adoption = ctx.policy_adoption(key, unit=unit, selector="origination_date", value_type=value_type)
+        if adoption.status == "before_adoption" and bundle and adoption.bundle_id == bundle:
+            before += 1
+            continue
+        row = ctx.setting(key, unit=unit, selector="origination_date", value_type=value_type)
+        if row is None or not bundle or row.bundle_id != bundle or (expected is not None and row.value != expected):
+            missing.append(f"setting:{key}:verified_dated_row")
+        else:
+            values[name] = row.value
+    if before == len(_D07_POLICIES):
+        return {"status": "before_adoption", "missing_facts": []}
+    inventory = ctx.verified_ybs_owner_inventory(request_id) if len(values) == len(_D07_POLICIES) else None
+    candidate = None
+    if inventory is not None:
+        subject, owners = inventory
+        if subject in obligors:
+            candidate = _d07_numeric_candidate(owners, values)
+    if candidate is None:
+        missing.extend(
+            f"party:{party}:complete_owner_inventory_and_complex_structure_review"
+            for party in obligors
+            if ctx.fact("party", party, "party_kind") != "individual"
+        )
+    return {
+        "status": "review_required",
+        "missing_facts": missing,
+        "candidate": candidate,
+        "inventory_status": "verified" if candidate is not None else "review_required",
+        "selected_thresholds": {
+            key: str(values[key])
+            for key in ("natural_person_limit", "control_votes", "material_owner")
+            if key in values
+        },
+    }
+
+
+def _d07_numeric_candidate(owners: list, values: dict) -> dict | None:
+    """Calculate only a provisional routing candidate from verified direct owners."""
+    try:
+        limit = values["natural_person_limit"]
+        votes = Decimal(values["control_votes"])
+        material = Decimal(values["material_owner"])
+        if (
+            type(limit) is not int
+            or limit < 1
+            or not (votes.is_finite() and material.is_finite())
+            or not (0 <= votes <= 100 and 0 <= material <= 100)
+        ):
+            return None
+        qualifying = [item for item in owners if item[2] and item[1] * 100 >= material]
+        return {
+            "closely_held": sum(sorted((item[0] * 100 for item in owners), reverse=True)[:limit], Decimal(0)) > votes,
+            "material_active_producer": bool(qualifying),
+        }
+    except (KeyError, TypeError, ValueError, ArithmeticError):
+        return None
 
 
 def _dated_flags(
@@ -188,12 +328,37 @@ def _dated_flags(
             raise InvalidChronology(f"party:{party_id}:year_began_farming")
         ages.append(_age(born, transaction_date))
         years_farming.append(transaction_date.year - began)
-    young = bool(ages) and min(ages) <= dated.param("ybs_young_max_age")
-    beginning = bool(years_farming) and min(years_farming) <= dated.param("ybs_beginning_max_years")
+    binding = dated.binding_status()
+    if binding == "review":
+        raise MissingFact("setting", "binding", "matched_release")
+    if binding == "legacy":
+        young_limit = dated.param("ybs_young_max_age")
+        beginning_limit = dated.param("ybs_beginning_max_years")
+        income_limit = dated.param("ybs_small_max_income")
+    else:
+        selected = []
+        for key, unit, kind in (
+            ("policy.native.ybs_young_max_age", "year", "integer"),
+            ("policy.native.ybs_beginning_max_years", "year", "integer"),
+            ("policy.native.ybs_small_max_income", "USD", "decimal"),
+        ):
+            row = dated.setting(key, unit=unit, selector="origination_date", value_type=kind)
+            if row is None:
+                raise MissingFact("setting", key, "verified_dated_row")
+            selected.append(row)
+        young_limit, beginning_limit, income_limit = (row.value for row in selected)
+        if young_limit < 0 or beginning_limit < 0 or income_limit <= 0:
+            raise MissingFact("setting", "ybs.thresholds", "supported_values")
+    young = bool(ages) and min(ages) <= young_limit
+    beginning = bool(years_farming) and min(years_farming) <= beginning_limit
 
     # Do not deduct receipts without a common source ID (f02-review-rules-fca-shared-farm-income).
-    aggregate = sum((_gross_cash_farm_income(ctx, party_id) for party_id in obligors), Decimal(0))
-    income_limit = dated.param("ybs_small_max_income")
+    income_values = [
+        _gross_cash_farm_income(ctx, party_id, transaction_date if binding == "matched" else None)
+        for party_id in obligors
+    ]
+    aggregate = sum((value for value, _ in income_values), Decimal(0))
+    undated_proxy = any(proxy for _, proxy in income_values)
     eligible_small = any(
         ctx.fact("party", party_id, "party_kind") == "individual" or ctx.fact("party", party_id, "closely_held") == "Y"
         for party_id in farmer_obligors
@@ -203,6 +368,66 @@ def _dated_flags(
         raise HistoricEntityPolicyReview
 
     outcome = YBS if (young or beginning or small) else NOT_YBS
+    if binding == "matched":
+        guidance = dated.setting(
+            "ybs.fca.small_income_guidance", unit="none", selector="origination_date", value_type="object"
+        )
+        guidance_amount = None
+        if guidance is not None and isinstance(guidance.value, dict):
+            value = guidance.value
+            if value.get("measure") == "gross_cash_farm_income" and value.get("operator") == "lt":
+                try:
+                    amount = Decimal(value["amount_usd"])
+                    if amount.is_finite() and amount > 0:
+                        guidance_amount = amount
+                except (KeyError, TypeError, ValueError, InvalidOperation):
+                    pass
+        guidance_matches = guidance_amount is not None
+        return Result(
+            outcome,
+            details={
+                "scope_status": "included",
+                "small_income_guidance": "matched" if guidance_matches else "review_required",
+                "small_income_guidance_row": guidance.row_id if guidance is not None else None,
+                "local_threshold_matches_guidance": guidance_matches and income_limit == guidance_amount,
+                "transaction_date": transaction_date.isoformat(),
+                "young": young,
+                "beginning": beginning,
+                "small": small,
+                "aggregate_income": str(aggregate),
+                "qualifying_party_ids": sorted(tested),
+                "primary_obligor_party_ids": sorted(obligors),
+                "joined_evidence_status": "review_required",
+                "joined_evidence_missing": [
+                    "ybs:normal_year_and_source_identity:verified",
+                    "ybs:experience_start_date:verified",
+                    *(["ybs:completed_year_period:verified"] if undated_proxy else []),
+                ],
+                "candidate_young": young,
+                "candidate_beginning": beginning,
+                "candidate_small": small,
+                "candidate_income": str(aggregate),
+                "experience_basis": "calendar_year_approximation",
+                "income_basis": (
+                    "sole_undated_statement_unverified_proxy"
+                    if undated_proxy
+                    else "latest_period_end_not_after_origination_unverified_normal_year"
+                ),
+                "income_completed_year_evidence": "review_required" if undated_proxy else "selected_dated_statement",
+                "settings": [
+                    {
+                        key: getattr(row, key)
+                        for key in ("bundle_id", "key", "row_id", "source", "as_of", "start", "end", "unit", "selector")
+                    }
+                    for row in selected + ([guidance] if guidance is not None else [])
+                ],
+            },
+            rationale=(
+                "The candidate flags are a local screen. Precise experience and signed normal-year "
+                "source evidence need review."
+            ),
+            cites=CITES,
+        )
     return Result(
         outcome,
         details={
@@ -304,13 +529,28 @@ def _influential_owners(ctx: RuleContext, entity_id: str, on: date) -> list[str]
     return owners
 
 
-def _gross_cash_farm_income(ctx: RuleContext, party_id: str) -> Decimal:
-    """Return the income from the newest statement that can carry income."""
+def _gross_cash_farm_income(ctx: RuleContext, party_id: str, on: date | None = None) -> tuple[Decimal, bool]:
+    """Return income and whether it is a sole undated local proxy."""
     statements = [
         statement_id
         for statement_id in ctx.children("party", party_id, "financial_statement")
         if ctx.fact("financial_statement", statement_id, "statement_type", default=None) != "balance_sheet"
     ]
+    undated_proxy = False
+    if on is not None:
+        all_statements = statements
+        statements = [
+            statement_id
+            for statement_id in all_statements
+            if (end := ctx.fact("financial_statement", statement_id, "period_end", default=None)) is not None
+            and isinstance(end, date)
+            and end <= on
+        ]
+        if not statements and len(all_statements) == 1:
+            only = all_statements[0]
+            if ctx.fact("financial_statement", only, "period_end", default=None) is None:
+                statements = [only]
+                undated_proxy = True
     if not statements:
         raise MissingFact("party", party_id, "financial_statement")
     newest = statements[0]
@@ -321,7 +561,7 @@ def _gross_cash_farm_income(ctx: RuleContext, party_id: str) -> Decimal:
             period_end = ctx.fact("financial_statement", statement_id, "period_end")
             if period_end > newest_end:
                 newest, newest_end = statement_id, period_end
-    return ctx.fact("financial_statement", newest, "gross_cash_farm_income")
+    return ctx.fact("financial_statement", newest, "gross_cash_farm_income"), undated_proxy
 
 
 def _age(born: date, on: date) -> int:

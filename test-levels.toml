@@ -1,0 +1,71 @@
+schema_version = 1
+
+[levels.regression]
+# Exercise the shared catalog and review boundary between groups of steps.
+commands = ["python3 scripts/dev.py test tests/test_catalog.py tests/review"]
+timeout_minutes = 15
+
+[levels.full]
+# The test and context workflows are required. The context shim uses the
+# same pinned controls and ci profile as the hosted controls command.
+commands = [
+  "python3 scripts/secret_guard.py --tracked",
+  "python3 scripts/plan_preflight.py --all",
+  "python3 scripts/check_context.py",
+  "python3 scripts/dev.py sync",
+  "LOS_TEST_JUNIT_DIR=.pytest_cache/test-levels python3 scripts/dev.py check",
+  "python3 scripts/spec_sync.py check",
+  "python3 scripts/check_catalog.py",
+  "python3 scripts/check_parameters.py",
+  "python3 scripts/check_rule_reads.py",
+  "python3 scripts/check_issues.py",
+  "python3 scripts/trace.py coverage --strict",
+  "python3 scripts/trace.py reqs --strict",
+  "python3 scripts/check_api_parity.py",
+  "python3 scripts/dev.py run -- python scripts/gen_api_docs.py --check",
+  "python3 scripts/gen_data_dictionary.py --check",
+  "python3 scripts/dev.py run -- python tools/capture_screens.py --check",
+  "python3 scripts/dev.py los init-db --db var/ci.sqlite3",
+  "python3 scripts/dev.py los load --db var/ci.sqlite3",
+]
+timeout_minutes = 90
+exclusive = true
+ids = "junit:.pytest_cache/test-levels/*.xml"
+ci_workflow = ".github/workflows/test.yml"
+ci_only = [
+  'python3 scripts/secret_guard.py --range "$BASE_SHA..$HEAD_SHA"',
+  '''
+python3 -m venv "$RUNNER_TEMP/controls-venv"
+. "$RUNNER_TEMP/controls-venv/bin/activate"
+sh scripts/controls-requirements.txt
+echo "$RUNNER_TEMP/controls-venv/bin" >> "$GITHUB_PATH"''',
+]
+
+[[escalate]]
+reason = "shared fixtures and discovery define which tests run and what data they use"
+paths = [
+  "tests/conftest.py",
+  "tests/**/conftest.py",
+  "tests/fixtures/**",
+  "tests/api/*fixture*.py",
+  "scripts/dev.py",
+  "pyproject.toml",
+  "uv.lock",
+]
+level = "full"
+compare_ids = true
+
+[[escalate]]
+reason = "security controls and test infrastructure protect every step"
+paths = [
+  ".github/workflows/**",
+  "controls.toml",
+  "scripts/check_ci.py",
+  "scripts/check_context.py",
+  "scripts/controls-requirements.txt",
+  "scripts/install_hooks.sh",
+  "scripts/plan_preflight.py",
+  "scripts/secret_guard.py",
+  "tests/tools/test_levels_parity.py",
+]
+level = "full"

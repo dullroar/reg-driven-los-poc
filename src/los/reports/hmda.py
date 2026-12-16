@@ -30,7 +30,7 @@ from los.errors import ControlError, FactError, RestrictedError, WorkflowError
 from los.facts import Fact
 from los.reports import hmda_fig_property_values, hmda_fig_rows, hmda_fig_term_values, hmda_transmittal
 from los.reports.hmda_fig_format import render_guide
-from los.reports.hmda_fig_layout import Guide, load_guide
+from los.reports.hmda_fig_layout import Guide, load_scoped_guide, supported_year
 from los.reports.hmda_fig_monitoring import WITHHELD as WITHHELD
 from los.reports.hmda_fig_validation import validate_fig
 from los.reports.hmda_register_evidence import Evidence
@@ -680,6 +680,45 @@ def preview_quarter(
     return rows
 
 
+def rebuild_request(rt: Runtime, quarter: str, request_id: str, *, by: str, user_roles: Iterable[str]) -> dict:
+    """Replace only the specified open row and its lineage; retain other rows and completion history."""
+    quarter_bounds(quarter)
+    if is_locked(rt, quarter):
+        raise ControlError(f"The quarter {quarter} is locked.", spec_ids=("G-08",))
+    if monitoring.READ_ROLE not in tuple(user_roles):
+        raise RestrictedError("Only compliance can rebuild a register row.", spec_ids=("MI-2",))
+    matches = [(app, req) for app, req in final_actions(rt, quarter) if req == request_id]
+    if len(matches) != 1:
+        raise WorkflowError("The exact reportable request and final action are required.")
+    application_id, _ = matches[0]
+    item = next(x for x in classify_final_actions(rt, quarter) if x.credit_request_id == request_id)
+    if item.assessment != "consistent":
+        raise WorkflowError("The final action is not established consistently.")
+    evidence = Evidence()
+    row = build_row(rt, request_id, by=by, user_roles=user_roles, evidence=evidence)
+    problems = validate_row(row)
+    with transaction(rt.conn):
+        rt.conn.execute("DELETE FROM hmda_register_row WHERE credit_request_id=? AND quarter=?", (request_id, quarter))
+        rt.conn.execute(
+            'INSERT INTO hmda_register_row (application_id, credit_request_id, quarter, "row", '
+            "validated, problems, built_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (
+                application_id,
+                request_id,
+                quarter,
+                json.dumps(row, sort_keys=True, default=str),
+                0 if problems else 1,
+                json.dumps(problems),
+                rt.clock.now().isoformat(),
+            ),
+        )
+        rt.conn.execute(
+            "INSERT INTO hmda_register_lineage VALUES (?, ?, ?)",
+            (request_id, quarter, json.dumps(evidence.source(), sort_keys=True)),
+        )
+    return row
+
+
 def _store_quarter(
     rt: Runtime,
     quarter: str,
@@ -795,17 +834,19 @@ def deferred_reasons(path: Path | None = None) -> dict[str, str]:
 @implements("080")
 def lar_text(rt: Runtime, year: str, rows: list[dict[str, Any]], *, withheld: bool) -> tuple[str, list[dict]]:
     """Return draft FIG text and field gaps without guessing another year's layout."""
-    guide = load_guide(rt.reference_dir, year)
+    guide = load_scoped_guide(rt, year)
     return _render(rt, guide, rows, withheld=withheld)
 
 
-def _render(rt: Runtime, guide: Guide | None, rows: list[dict[str, Any]], *, withheld: bool) -> tuple[str, list[dict]]:
+def _render(
+    rt: Runtime, guide: Guide | None, rows: list[dict[str, Any]], *, withheld: bool, include_demo_identity: bool = False
+) -> tuple[str, list[dict]]:
     if guide is None:
         return "", []
     return render_guide(
         guide,
         load_layout(rt.reference_dir),
-        hmda_transmittal.profile(rt, str(guide.year)),
+        hmda_transmittal.profile(rt, str(guide.year), include_demo_identity=include_demo_identity),
         rows,
         deferred_reasons(),
         withheld=withheld,
@@ -854,8 +895,8 @@ def lar_file(rt: Runtime, year: str, *, by: str, user_roles: Iterable[str], draf
         source = apply_cost_fields(rt, row, date(int(year), 12, 31), disclosure_not_required=disclosure_not_required)
         if source:
             cost_field_sources.append({"credit_request_id": row["credit_request_id"], **source})
-    guide = load_guide(rt.reference_dir, year)
-    content, gaps = _render(rt, guide, rows, withheld=not allowed)
+    guide = load_scoped_guide(rt, year)
+    content, gaps = _render(rt, guide, rows, withheld=not allowed, include_demo_identity=draft)
     # The configured transmittal LEI is not independent filing registration evidence.
     # The Farm Credit demonstration has no independently established exemption election.
     validation = (
@@ -867,7 +908,13 @@ def lar_file(rt: Runtime, year: str, *, by: str, user_roles: Iterable[str], draf
     rejected = bool(gaps or validation["findings"])
     is_draft = bool(draft or open_quarters or not allowed or not guide or pending or rejected)
     review = (
-        "unsupported_year" if not guide else "edits_pending" if pending else "checks_failed" if rejected else "checked"
+        ("source_unavailable" if supported_year(year) else "unsupported_year")
+        if not guide
+        else "edits_pending"
+        if pending
+        else "checks_failed"
+        if rejected
+        else "checked"
     )
     return {
         "year": year,

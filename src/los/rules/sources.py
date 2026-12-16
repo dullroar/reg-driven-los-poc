@@ -11,6 +11,7 @@ import json
 import sqlite3
 from collections.abc import Sequence
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -53,6 +54,87 @@ class DatabaseSource:
     def _check(self, entity: str) -> None:
         if self.catalog.entity(entity).restricted:
             raise RestrictedError(f"The entity '{entity}' holds restricted data. No rule reads it (MI-2).")
+
+    def matched_release(self) -> str | None:
+        from los.params import release_evidence
+
+        bundle, status, _ = release_evidence(self.conn, [])
+        return bundle if status == "matched" else None
+
+    def binding_status(self) -> str:
+        """A missing binding is historical; an existing unverifiable binding requires review."""
+        try:
+            if self.conn.execute("SELECT 1 FROM rdd_binding WHERE singleton = 1").fetchone() is None:
+                return "legacy"
+            return "matched" if self.matched_release() else "review"
+        except (sqlite3.Error, OSError, ValueError, TypeError, KeyError):
+            return "review"
+
+    def setting(self, key: str, as_of: date, *, unit: str, selector: str, value_type: str):
+        """Return the dated row only from the release bound to this database."""
+        from los.suite_data import read_los_setting
+
+        return read_los_setting(self.conn, key, as_of, unit=unit, selector=selector, value_type=value_type)
+
+    def approved_local_parameter(self, name: str, as_of: date, baseline):
+        """Check the local IC-7 version against the bound release and approval record."""
+        from los.suite_data import select_approved_local_parameter
+
+        return select_approved_local_parameter(
+            self.conn, name=name, as_of=as_of, baseline=baseline, observed_at=self.params.clock.now()
+        )
+
+    def policy_adoption(self, key: str, as_of: date, *, unit: str, selector: str, value_type: str):
+        """Return a checked adoption state for one LOS lender-policy schedule."""
+        from los.suite_data import read_los_policy_adoption
+
+        return read_los_policy_adoption(self.conn, key, as_of, unit=unit, selector=selector, value_type=value_type)
+
+    def national_baseline_status(self, name: str, rate_date: date, read: dict) -> str:
+        """Compare the selected annual row and source with the bound release."""
+        from los.params import release_evidence
+
+        if self.conn.execute("SELECT 1 FROM rdd_binding WHERE singleton = 1").fetchone() is None:
+            return "legacy"
+        try:
+            table, year, key = name.split(".")
+            if (
+                table != "conforming_limit"
+                or key != "baseline_1_unit"
+                or year != str(rate_date.year)
+                or read.get("as_of") != rate_date.isoformat()
+            ):
+                return "review"
+            _, status, evidence = release_evidence(self.conn, [read])
+            if status != "matched" or len(evidence) != 1:
+                return "review"
+            local, released = evidence[0]["local"], evidence[0]["release"]
+            fields = ("table_name", "year", "key", "value", "source")
+            if not local or not released or any(str(local[field]) != str(released[field]) for field in fields):
+                return "review"
+            return "matched"
+        except (KeyError, TypeError, ValueError):
+            return "review"
+
+    def hpml_apor_matches(self, rate_type, months, rate_date, term, table_date, apor) -> bool:
+        rows = self.conn.execute(
+            "SELECT DISTINCT term_years FROM apor WHERE rate_type = ? AND table_date <= ?",
+            (rate_type, rate_date.isoformat()),
+        ).fetchall()
+        if not rows or type(months) is not int or months <= 0:
+            return False
+        closest = min((row[0] for row in rows), key=lambda t: (abs(12 * t - months), -t))
+        row = self.conn.execute(
+            "SELECT apor, table_date FROM apor WHERE rate_type = ? AND term_years = ? AND table_date <= ? "
+            "ORDER BY table_date DESC LIMIT 1",
+            (rate_type, closest, rate_date.isoformat()),
+        ).fetchone()
+        try:
+            return bool(
+                row and term == closest and table_date.isoformat() == row[1] and Decimal(str(apor)) == Decimal(row[0])
+            )
+        except (InvalidOperation, TypeError, ValueError):
+            return False
 
     def fact(self, entity: str, entity_id: str, attribute: str) -> tuple[Any, str] | None:
         self._check(entity)
@@ -208,6 +290,83 @@ class DatabaseSource:
             except (ValueError, TypeError, AttributeError):
                 continue
         return False
+
+    def verified_ybs_owner_inventory(self, request_id: str, as_of: date):
+        """Reuse the document and booked-event verification for YBS reporting."""
+        from types import SimpleNamespace
+
+        from los.services.ybs_owners import verified_owner_inventory
+
+        application = self.parent("credit_request", request_id, "application")
+        if application is None:
+            return None
+        rt = SimpleNamespace(conn=self.conn, store=self.facts, params=self.params, clock=self.params.clock)
+        try:
+            now = self.params.clock.now()
+            result = verified_owner_inventory(rt, application, request_id, now)
+            if result is None or result[4].value.astimezone(ZoneInfo("America/Chicago")).date() != as_of:
+                return None
+            subject, fact, owners, _, _, _ = result
+            flags = fact.value
+            if flags.get("complete") is not True or any(
+                flags.get(key) is not False for key in ("ambiguous_control", "overlap", "mixed_structure")
+            ):
+                return None
+            return subject, [(owner[1], owner[2], owner[3]) for owner in owners.values()]
+        except (sqlite3.Error, ValueError, TypeError, KeyError, AttributeError):
+            return None
+
+    def flood_order_evidence(self, request_id: str, building_id: str, form_id: str, as_of: date) -> dict | None:
+        """Use the completion service's read-only verifier for this request and building."""
+        from types import SimpleNamespace
+
+        from los.deadlines.flood_duties import active_duties
+        from los.services.flood_completion import current_order_evidence
+
+        if type(as_of) is not date or not all(isinstance(x, str) and x for x in (request_id, building_id, form_id)):
+            return None
+        app = self.parent("credit_request", request_id, "application")
+        if app is None:
+            return None
+        rt = SimpleNamespace(conn=self.conn, store=self.facts, params=self.params, clock=self.params.clock)
+        try:
+            duties = [
+                d
+                for d in active_duties(rt, app)
+                if d.rule_id == "DL-26" and d.request_id == request_id and d.building_id == building_id
+            ]
+            if len(duties) != 1:
+                return None
+            rows = self.conn.execute(
+                "SELECT deadline_id FROM deadline WHERE application_id=? AND class='M' "
+                "AND deadline_rule_id='DL-26' AND trigger_event_id=? AND subject_id=?",
+                (app, duties[0].trigger.event_id, request_id),
+            ).fetchall()
+            if len(rows) != 1:
+                return None
+            evidence = current_order_evidence(rt, app, rows[0]["deadline_id"])
+            if not evidence or evidence["flood_determination_id"] != form_id:
+                return None
+            recorded = datetime.fromisoformat(evidence["recorded_at"])
+            if recorded.tzinfo is None or recorded.astimezone(ZoneInfo("America/Chicago")).date() > as_of:
+                return None
+            return evidence
+        except (sqlite3.Error, ValueError, TypeError, KeyError, AttributeError):
+            return None
+
+    def flood_completion_date(self, request_id: str, building_id: str, form_id: str, as_of: date) -> date | None:
+        from types import SimpleNamespace
+
+        from los.services.flood_completion import current_completion_date
+
+        app = self.parent("credit_request", request_id, "application")
+        if app is None:
+            return None
+        rt = SimpleNamespace(conn=self.conn, store=self.facts, params=self.params, clock=self.params.clock)
+        try:
+            return current_completion_date(rt, app, request_id, building_id, form_id, as_of)
+        except (sqlite3.Error, ValueError, TypeError, KeyError, AttributeError):
+            return None
 
     def children(self, parent_entity: str, parent_id: str, child_entity: str) -> Sequence[str]:
         self._check(parent_entity)

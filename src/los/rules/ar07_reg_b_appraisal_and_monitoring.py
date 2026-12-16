@@ -17,8 +17,11 @@ collateral that the rule needs (`details["dwelling_reg_b"]`); `occupancy` of a c
 `amount` and `property_improved_or_acquired` of each `purpose_allocation` row.
 """
 
+from datetime import datetime
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
+from los.clock import INSTITUTION_ZONE
 from los.rules.base import INDETERMINATE, Result, RuleContext, rule
 from los.spec import implements
 
@@ -42,6 +45,48 @@ class _Undecided(Exception):
 @rule("AR-07", subject="credit_request", depends_on=("AR-01", "AR-02"), outcomes=OUTCOMES)
 @implements("AR-07", "064", "065", "121")
 def reg_b_appraisal_and_monitoring(ctx: RuleContext, credit_request_id: str) -> Result:
+    result = _reg_b_appraisal_and_monitoring(ctx, credit_request_id)
+    if ctx.binding_status() != "matched":
+        return result
+    expected = {
+        "lender.d23.lawful_marital_basis": "document lawful basis before inquiry for individual unsecured credit",
+        "lender.d23.marital_terms": "married unmarried separated",
+        "lender.d23.no_narrative_answers": "true",
+        "lender.d23.uncertain_inquiry_review": (
+            "Escalate uncertain inquiries and disputed scope without inventing an answer."
+        ),
+        "lender.d23.voluntary_response": "true",
+    }
+    states = []
+    missing = list(result.missing_facts)
+    for key, value in expected.items():
+        adoption = ctx.policy_adoption(key, unit="none", selector="event_date", value_type="text")
+        if adoption.status == "before_adoption" and adoption.bundle_id == ctx.matched_release():
+            states.append("before_adoption")
+        elif (
+            adoption.status == "active"
+            and adoption.bundle_id == ctx.matched_release()
+            and adoption.selected is not None
+            and adoption.selected.value == value
+        ):
+            states.append("active")
+        else:
+            states.append("review")
+            missing.append(f"setting:{key}:verified_dated_policy")
+    if states == ["before_adoption"] * len(expected):
+        return result
+    details = dict(result.details)
+    details["d23_policy_status"] = "selected" if states == ["active"] * len(expected) else "review"
+    details["marital_inquiry"] = "review_lawful_basis_before_inquiry"
+    details["marital_terms"] = ("married", "unmarried", "separated")
+    details["monitoring_response"] = "voluntary_no_narrative"
+    details["uncertain_inquiry"] = "specialist_review"
+    return Result(
+        result.outcome, details=details, rationale=result.rationale, cites=result.cites, missing_facts=tuple(missing)
+    )
+
+
+def _reg_b_appraisal_and_monitoring(ctx: RuleContext, credit_request_id: str) -> Result:
     dwelling_flags: dict[str, bool] = {}
     linked: set[str] = set()
     first_lien_dwellings: set[str] = set()
@@ -54,13 +99,17 @@ def reg_b_appraisal_and_monitoring(ctx: RuleContext, credit_request_id: str) -> 
             ):
                 first_lien_dwellings.add(collateral_id)
 
-        # Monitoring needs a dwelling that secures the credit. With no collateral, no row can qualify.
+    except _Undecided as undecided:
+        return Result(INDETERMINATE, rationale=undecided.reason, cites=CITES, missing_facts=(undecided.reference,))
+
+    monitoring_issue = None
+    try:
         monitoring_required = bool(linked) and _primarily_buys_or_refinances_residence(
             ctx, credit_request_id, linked, dwelling_flags
         )
     except _Undecided as undecided:
-        return Result(INDETERMINATE, rationale=undecided.reason, cites=CITES, missing_facts=(undecided.reference,))
-
+        monitoring_required = None
+        monitoring_issue = undecided
     copies_required = bool(first_lien_dwellings)
     details = {
         "appraisal_copies_required": copies_required,
@@ -69,7 +118,43 @@ def reg_b_appraisal_and_monitoring(ctx: RuleContext, credit_request_id: str) -> 
     }
     rationale = _rationale(copies_required, monitoring_required, sorted(first_lien_dwellings))
     outcome = APPLIES if copies_required or monitoring_required else DOES_NOT_APPLY
-    return Result(outcome, details=details, rationale=rationale, cites=CITES)
+    if monitoring_issue and not copies_required:
+        outcome = INDETERMINATE
+    missing = (monitoring_issue.reference,) if monitoring_issue else ()
+    if copies_required and ctx.binding_status() != "legacy":
+        selected = ctx.setting(
+            "ecoa.valuation_copy_requirements", unit="none", selector="event_date", value_type="object"
+        )
+        expected = {
+            "delivery": (
+                "promptly on completion or three business days before consummation or account opening "
+                "whichever is earlier"
+            ),
+            "notice_business_days": "3",
+            "waived_no_closing_days": "30",
+            "waived_no_closing_trigger": "creditor determines consummation or account opening will not occur",
+            "waiver": "timing waiver subject to paragraph (a)(1), including clerical revision exception",
+        }
+        if (
+            selected is None
+            or ctx.binding_status() != "matched"
+            or selected.bundle_id != ctx.matched_release()
+            or selected.value != expected
+        ):
+            missing += ("setting:ecoa.valuation_copy_requirements:verified_dated_row",)
+            details["valuation_timing_source"] = "review"
+        else:
+            details["valuation_timing_source"] = "selected"
+            details["valuation_timing_evidence"] = {
+                "row_id": selected.row_id,
+                "bundle_id": selected.bundle_id,
+                "source": selected.source,
+                "as_of": selected.as_of,
+            }
+            details["notice_calendar"] = "creditor_open_business_days"
+            details["delivery_calendar"] = "specific_business_days"
+        rationale += " The timing source does not establish delivery or waiver."
+    return Result(outcome, details=details, rationale=rationale, cites=CITES, missing_facts=missing)
 
 
 def _is_reg_b_dwelling(ctx: RuleContext, collateral_id: str, cache: dict[str, bool]) -> bool:
@@ -104,7 +189,7 @@ def _primarily_buys_or_refinances_residence(
         amount = ctx.fact("purpose_allocation", allocation_id, "amount")
         total += amount
         if use_of_proceeds in PURCHASE_OR_REFINANCE and _is_secured_principal_residence(
-            ctx, allocation_id, linked, cache
+            ctx, credit_request_id, allocation_id, linked, cache
         ):
             qualifying += amount
     # "Primarily" means more than half, as in AR-01. Exactly half does not qualify.
@@ -112,13 +197,49 @@ def _primarily_buys_or_refinances_residence(
 
 
 def _is_secured_principal_residence(
-    ctx: RuleContext, allocation_id: str, linked: set[str], cache: dict[str, bool]
+    ctx: RuleContext, credit_request_id: str, allocation_id: str, linked: set[str], cache: dict[str, bool]
 ) -> bool:
     """True when the property of the row secures the credit, is a dwelling and is the principal residence."""
     property_id = ctx.fact("purpose_allocation", allocation_id, "property_improved_or_acquired")
     if property_id not in linked:
         return False  # The property does not secure this credit.
-    if not _is_reg_b_dwelling(ctx, property_id, cache):
+    if ctx.binding_status() == "legacy":
+        dwelling = _is_reg_b_dwelling(ctx, property_id, cache)
+    else:
+        application = ctx.parent("credit_request", credit_request_id, "application")
+        received = ctx.fact("application", application, "received_at", default=None)
+        if not isinstance(received, datetime) or received.tzinfo is None or received.utcoffset() is None:
+            raise _Undecided(f"application:{application}:received_at", "The monitoring application date needs review.")
+        application_date = received.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+        if application_date > ctx.as_of:
+            raise _Undecided(
+                f"application:{application}:received_at", "The monitoring application date is in the future."
+            )
+        selected = ctx.setting(
+            "vmi.dwelling.maximum_units",
+            unit="count",
+            selector="application_date",
+            value_type="integer",
+            as_of=application_date,
+        )
+        if (
+            selected is None
+            or ctx.binding_status() != "matched"
+            or selected.bundle_id != ctx.matched_release()
+            or type(selected.value) is not int
+            or selected.value <= 0
+        ):
+            raise _Undecided(
+                "setting:vmi.dwelling.maximum_units:verified_dated_row",
+                "The monitoring dwelling scope needs a verified source.",
+            )
+        units = ctx.fact("collateral", property_id, "residential_units", default=None)
+        if type(units) is not int or units < 0:
+            raise _Undecided(
+                f"collateral:{property_id}:residential_units", "The monitoring dwelling unit count needs review."
+            )
+        dwelling = 1 <= units <= selected.value
+    if not dwelling:
         return False
     return ctx.fact("collateral", property_id, "occupancy") == "principal_residence"
 
@@ -131,7 +252,9 @@ def _rationale(copies_required: bool, monitoring_required: bool, first_lien_ids:
         )
     else:
         copies = "No first lien on a dwelling secures the credit, so the appraisal copy rule does not apply."
-    if monitoring_required:
+    if monitoring_required is None:
+        monitoring = "Monitoring scope needs review."
+    elif monitoring_required:
         monitoring = (
             "More than half of the proceeds buys or refinances the principal residence that secures the credit, "
             "so monitoring information is requested."

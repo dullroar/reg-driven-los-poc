@@ -1,0 +1,6 @@
+spec_id,title,trigger,stops_on,applies_when,method,days,calendar,obligation_class,cite,part_i
+DL-35,Provide the written homeownership counseling list,respa_counseling_information_received,respa_counseling_list_provided,AR-20=covered,function,3,BD-G,M,12 CFR 1024.20,227
+DL-36,Regulation X booklet,respa_x_documentary_occurrence,respa_x_documentary_provision,,function,,,M,12 CFR 1024.6,228
+DL-37,Regulation X good faith estimate,respa_x_documentary_occurrence,respa_x_documentary_provision,,function,,,M,12 CFR 1024.7,228
+DL-38,Regulation X settlement statement,respa_x_documentary_occurrence,respa_x_documentary_provision,,function,,,M,12 CFR 1024.8; 12 CFR 1024.10,228
+DL-39,Provide affiliated business disclosure,respa_referral_attested,respa_referral_delivery_attested,AR-20=covered,function,,,M,12 CFR 1024.15(b)(1),229

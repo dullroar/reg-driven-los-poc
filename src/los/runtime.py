@@ -84,7 +84,11 @@ def runtime_for(conn: sqlite3.Connection, catalog: Catalog, clock: Clock, refere
         clock=clock,
         store=FactStore(conn, catalog, clock),
         params=Params(conn, clock),
-        calendars=Calendars.from_reference(reference),
+        calendars=Calendars.from_reference(
+            reference,
+            conn=conn if reference.resolve() == DEFAULT_REFERENCE.resolve() else None,
+            as_of=clock.today,
+        ),
         reference_dir=reference,
     )
 

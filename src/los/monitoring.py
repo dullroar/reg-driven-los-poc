@@ -172,6 +172,36 @@ def _write_scope_reason(
 ) -> str:
     if not request.requested:
         return f"No rule requests monitoring information for this application ({request.basis})."
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_policy_adoption
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() != "legacy":
+        if source.binding_status() != "matched":
+            return "The dated monitoring inquiry policy needs review."
+        policy = read_los_policy_adoption(
+            rt.conn,
+            "lender.d23.inquiry_context",
+            rt.clock.today(),
+            unit="none",
+            selector="event_date",
+            value_type="text",
+        )
+        if policy.bundle_id != source.matched_release() or policy.status not in ("active", "before_adoption"):
+            return "The dated monitoring inquiry policy needs review."
+        if policy.status == "active":
+            if (
+                policy.selected is None
+                or policy.selected.value != "written inquiry context channel presence refusal and source per applicant"
+            ):
+                return "The dated monitoring inquiry policy needs review."
+            context = values.get("collection_context")
+            if (
+                not isinstance(context, dict)
+                or not isinstance(context.get("channel"), str)
+                or type(context.get("present")) is not bool
+            ):
+                return "Record the inquiry channel and presence for this applicant."
     marital_decline = values.get("applicant_declined")
     if "marital_status" in values or (isinstance(marital_decline, dict) and "marital_status" in marital_decline):
         findings = [determinations.current(rt.conn, "AR-07", item) for item in _credit_requests(rt, application_id)]
@@ -293,6 +323,41 @@ def _authorize_read(
         raise RestrictedError(
             f"Only the role '{READ_ROLE}' reads monitoring information. The attempt is logged.", spec_ids=("MI-2",)
         )
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_policy_adoption
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    binding = source.binding_status()
+    permitted = binding == "legacy"
+    if binding == "matched":
+        policy = read_los_policy_adoption(
+            rt.conn,
+            "lender.d23.restricted_monitoring",
+            rt.clock.today(),
+            unit="none",
+            selector="event_date",
+            value_type="text",
+        )
+        permitted = policy.bundle_id == source.matched_release() and (
+            policy.status == "before_adoption"
+            or (
+                policy.status == "active"
+                and policy.selected is not None
+                and policy.selected.value == "only existing authorized route; log access"
+            )
+        )
+    if not permitted:
+        _log(
+            rt,
+            action="read",
+            application_id=application_id,
+            party_id=party_id,
+            by=by,
+            user_roles=roles,
+            allowed=False,
+            reason="The dated restricted monitoring policy needs review.",
+        )
+        raise RestrictedError("The dated restricted monitoring policy needs review.", spec_ids=("MI-2",))
     _log(
         rt,
         action="read",

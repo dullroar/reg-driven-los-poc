@@ -241,15 +241,428 @@ def _count(rt: Runtime, rule: DeadlineRule, start: date) -> int:
     return int(found[0])
 
 
+def dated_reg_b_calendar(rt: Runtime, day: date, *, notice: bool, application_id: str) -> str | None:
+    """Select adopted Reg B calendar, or preserve legacy behavior before adoption."""
+    from los.rules import determinations
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_policy_adoption, read_los_setting
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() == "legacy":
+        return REG_B
+    if source.binding_status() != "matched":
+        return None
+    requests = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ?", (application_id,)).fetchall()
+    current = [determinations.current(rt.conn, "AR-07", row[0]) for row in requests]
+    scoped = [item for item in current if item is not None and item.details.get("appraisal_copies_required") is True]
+    statuses = [item.details.get("valuation_timing_source") for item in scoped]
+    if not statuses or all(status is None for status in statuses):
+        return REG_B
+    if any(status != "selected" for status in statuses):
+        return None
+    for item in scoped:
+        evidence = item.details.get("valuation_timing_evidence")
+        if (
+            not isinstance(evidence, dict)
+            or evidence.get("bundle_id") != source.matched_release()
+            or not evidence.get("row_id")
+            or not evidence.get("source")
+        ):
+            return None
+    legal = read_los_setting(
+        rt.conn, "ecoa.valuation_copy_requirements", day, unit="none", selector="event_date", value_type="object"
+    )
+    if legal is None or legal.bundle_id != source.matched_release() or legal.value.get("notice_business_days") != "3":
+        return None
+    keys = {
+        "lender.d19.creditor_open_days": "Monday through Friday",
+        "lender.d19.holidays_closures": "exclude observed holidays and dated office closures",
+        "lender.d19.precise_calendar_separate": "precise business days and calendar days separate",
+    }
+    adoption = [
+        read_los_policy_adoption(rt.conn, key, day, unit="none", selector="event_date", value_type="text")
+        for key in keys
+    ]
+    if all(row.status == "before_adoption" and row.bundle_id == source.matched_release() for row in adoption):
+        return REG_B
+    if not all(
+        row.status == "active"
+        and row.selected is not None
+        and row.selected.bundle_id == source.matched_release()
+        and row.selected.value == expected
+        for row, expected in zip(adoption, keys.values(), strict=True)
+    ):
+        return None
+    return BD_G if notice else BD_P
+
+
+def _trid_loan_estimate_count(rt: Runtime, day: date) -> int | None:
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_setting
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() == "legacy":
+        return 3
+    selected = read_los_setting(
+        rt.conn, "trid.loan_estimate_timing", day, unit="none", selector="event_date", value_type="object"
+    )
+    if (
+        source.binding_status() != "matched"
+        or selected is None
+        or selected.bundle_id != source.matched_release()
+        or selected.value.get("act") != "deliver_or_place_in_mail"
+        or selected.value.get("application_calendar") != "creditor_open_for_substantially_all_business"
+    ):
+        return None
+    try:
+        count = int(selected.value["application_notice_business_days"])
+        return count if count > 0 else None
+    except (TypeError, ValueError, KeyError):
+        return None
+
+
+TRID_CLOCK_REVIEW = "TRID dated clock needs review"
+
+_TRID_CLOCKS = {
+    "DL-04": (
+        "deadline.dl_04.row_4",
+        "business days",
+        "sufficient information establishing a permissible revision reason",
+        "Applies when revised estimate is used for good-faith analysis; revised Closing Disclosure "
+        "can be used subject to timing.",
+    ),
+    "DL-04 receipt": (
+        "deadline.dl_04_receipt.row_5",
+        "business days",
+        "receipt before consummation",
+        "Revised Loan Estimate cannot be provided on or after Closing Disclosure; receipt presumption is separate.",
+    ),
+    "DL-05": (
+        "deadline.dl_05.row_6",
+        "business days",
+        "consumer receipt before consummation",
+        "Exceptions and the business-day definition remain material.",
+    ),
+    "DL-06": (
+        "deadline.dl_06.row_7",
+        "business days",
+        "consumer receipt before consummation",
+        "Only listed inaccurate APR, product or added prepayment penalty changes restart the wait.",
+    ),
+    "DL-07a": (
+        "deadline.dl_07a.row_8",
+        "calendar days",
+        "consummation",
+        "Refund excess and deliver or mail correction; keep both acts distinct.",
+    ),
+    "DL-07b": (
+        "deadline.dl_07b.row_9",
+        "days",
+        "receipt of sufficient information about qualifying event",
+        "Event must occur during 30 days after consummation and change amount actually paid.",
+    ),
+    "DL-11": (
+        "deadline.dl_11.row_8",
+        "days",
+        "request for reasons",
+        "Applicant must request within 60 days of notification; oral and written confirmation duties differ.",
+    ),
+    "DL-15": (
+        "deadline.dl_15.row_16",
+        "business days",
+        "application receipt or later determination of HPML subject to appraisal rules",
+        "The later-determination legal trigger is distinct from the native EV-03 fallback.",
+    ),
+    "DL-16 waiting": (
+        "deadline.dl_16_waiting.row_18",
+        "business days",
+        "before consummation",
+        "Determine applicable legal definition of business day independently of native BD-G label.",
+    ),
+    "DL-19": (
+        "deadline.dl_19.row_21",
+        "days",
+        "applicant receives lender notice",
+        "Source text describes notice of applicant request deadline; actual receipt evidence matters.",
+    ),
+    "DL-20": (
+        "deadline.dl_20.row_22",
+        "days",
+        "before committee meeting",
+        "Native trigger is scheduling, but due date is relative to the meeting; "
+        "do not substitute days after scheduling.",
+    ),
+    "DL-21": (
+        "deadline.dl_21.row_23",
+        "days",
+        "after the meeting",
+        "Native scheduling trigger must not replace the actual meeting date; written notice must be prompt.",
+    ),
+    "DL-09": (
+        "deadline.dl_09.row_4",
+        "days",
+        "receipt of incomplete application",
+        "Only matters applicant can complete; notice of action or incompleteness is an alternative.",
+    ),
+    "DL-16 not closed": (
+        "deadline.dl_16_not_closed.row_19",
+        "days",
+        "creditor determination no consummation",
+        "Confirm native event is the actual determination event.",
+    ),
+    "DL-22": (
+        "deadline.dl_22.row_24",
+        "days",
+        "request for independent collateral evaluation",
+        "Three approved independent evaluators; other appraisal standards apply.",
+    ),
+    "DL-23": (
+        "deadline.dl_23.row_25",
+        "days",
+        "receipt of approved evaluator names",
+        "Written contract for services; completion within reasonable time.",
+    ),
+}
+
+
+def checked_trid_clock(rt: Runtime, native_id: str, day: date, legacy: int) -> int | None:
+    """Read only the named clock without changing its event or applicability."""
+    import re
+
+    from los.rdd_continuity import load_continuity_overlay
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import _CONTINUITY_DIGEST, _TRUSTED_CONTINUITY_ROOT, read_los_setting
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() == "legacy":
+        return legacy
+    if source.binding_status() != "matched":
+        return None
+    key, unit, event, condition = _TRID_CLOCKS[native_id]
+    row = read_los_setting(rt.conn, key, day, unit="none", selector="event_date", value_type="object")
+    historical = False
+    if row is None:
+        # A checked continuation has an explicit first date. Authenticate both
+        # its catalog and the underlying projection before retaining an older
+        # native calculation; a damaged or missing current source stays review.
+        try:
+            decisions = [
+                item
+                for item in load_continuity_overlay(_TRUSTED_CONTINUITY_ROOT, expected_digest=_CONTINUITY_DIGEST)
+                if item["key"] == key
+            ]
+            first = min(date.fromisoformat(item["effective_start"]) for item in decisions)
+            if day < first:
+                row = read_los_setting(rt.conn, key, first, unit="none", selector="event_date", value_type="object")
+                historical = True
+        except (OSError, ValueError, KeyError):
+            return None
+    if row is None or row.bundle_id != source.matched_release() or not isinstance(row.value, dict):
+        return None
+    data = row.value
+    if data.get("native_id") != native_id or data.get("legal_event") != event or data.get("condition") != condition:
+        return None
+    clock = data.get("clock")
+    match = re.fullmatch(r"([1-9][0-9]*) " + re.escape(unit), clock) if isinstance(clock, str) else None
+    return (legacy if historical else int(match.group(1))) if match else None
+
+
+_QUALITATIVE_CLOCKS = {
+    "deadline.dl_09a.row_5": (
+        "DL-09a",
+        "reasonable period",
+        "notice specifies missing information",
+        "The regulation does not set one numeric period; a fixed number requires separate policy.",
+    ),
+    "deadline.dl_09a.row_6": (
+        "DL-09a",
+        "reasonable period",
+        "notice specifies missing information",
+        "This is the alternate native trigger for the same duty; avoid double-counting.",
+    ),
+    "deadline.dl_16.row_17": (
+        "DL-16",
+        "3 business days or 30 days",
+        "before consummation or after determination no consummation",
+        "Subject to appraisal rule and exceptions; a Regulation B waiver does not itself waive this duty.",
+    ),
+    "deadline.dl_18.row_20": (
+        "DL-18",
+        "prompt",
+        "decision on application",
+        "Source does not supply a fixed number; lender target is separate from legal promptness.",
+    ),
+}
+
+
+def checked_qualitative_clock(rt: Runtime, key: str, day: date) -> bool:
+    """Check a nonnumeric duty without inventing a legal numeric period."""
+    from los.rdd_continuity import load_continuity_overlay
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import _CONTINUITY_DIGEST, _TRUSTED_CONTINUITY_ROOT, read_los_setting
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() == "legacy":
+        return True
+    if source.binding_status() != "matched":
+        return False
+    row = read_los_setting(rt.conn, key, day, unit="none", selector="event_date", value_type="object")
+    if row is None:
+        try:
+            decisions = load_continuity_overlay(_TRUSTED_CONTINUITY_ROOT, expected_digest=_CONTINUITY_DIGEST)
+            first = min(date.fromisoformat(item["effective_start"]) for item in decisions if item["key"] == key)
+            if day < first:
+                row = read_los_setting(rt.conn, key, first, unit="none", selector="event_date", value_type="object")
+        except (OSError, ValueError, KeyError):
+            return False
+    if row is None or row.bundle_id != source.matched_release() or not isinstance(row.value, dict):
+        return False
+    native, clock, event, condition = _QUALITATIVE_CLOCKS[key]
+    return all(
+        row.value.get(name) == expected
+        for name, expected in (
+            ("native_id", native),
+            ("clock", clock),
+            ("legal_event", event),
+            ("condition", condition),
+        )
+    )
+
+
+def checked_presumed_receipt(rt: Runtime, sent: date) -> date | None:
+    """Select the TRID non-personal delivery presumption at the delivery date."""
+    from los.rdd_continuity import load_continuity_overlay
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import _CONTINUITY_DIGEST, _TRUSTED_CONTINUITY_ROOT, read_los_setting
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() == "legacy":
+        return add_days(sent, 3, BD_P, rt.calendars)
+    if source.binding_status() != "matched":
+        return None
+    key = "trid.presumed_receipt.after_mailing"
+    row = read_los_setting(rt.conn, key, sent, unit="business_day", selector="event_date", value_type="integer")
+    historical = False
+    if row is None:
+        try:
+            decisions = load_continuity_overlay(_TRUSTED_CONTINUITY_ROOT, expected_digest=_CONTINUITY_DIGEST)
+            first = min(date.fromisoformat(item["effective_start"]) for item in decisions if item["key"] == key)
+            if sent < first:
+                row = read_los_setting(
+                    rt.conn, key, first, unit="business_day", selector="event_date", value_type="integer"
+                )
+                historical = True
+        except (OSError, ValueError, KeyError):
+            return None
+    if row is None or row.bundle_id != source.matched_release() or type(row.value) is not int or row.value <= 0:
+        return None
+    return add_days(sent, 3 if historical else row.value, BD_P, rt.calendars)
+
+
+def creditor_nonconsummation_proved(rt: Runtime, trigger: Event) -> bool:
+    """Verify a denial decision and its exact linked final-action transition."""
+    if trigger.event_type != "will_not_consummate" or trigger.payload.get("final_action") != "denied":
+        return False
+    events = events_of(rt, trigger.application_id)
+    if trigger not in events:
+        return False
+    transitions = [event for event in events if event.event_id == trigger.payload.get("source_transition_event_id")]
+    if len(transitions) != 1:
+        return False
+    transition = transitions[0]
+    if (
+        transition.payload.get("to") != "denied"
+        or transition.event_id >= trigger.event_id
+        or transition.occurred_at != trigger.occurred_at
+        or not transition.recorded_by
+        or transition.recorded_by != trigger.recorded_by
+    ):
+        return False
+    candidates = [
+        event
+        for event in events
+        if event.event_type == "EV-10"
+        and event.payload.get("decision") == "deny"
+        and event.payload.get("state") == "denied"
+        and event.recorded_by == transition.recorded_by
+        and event.event_id < transition.event_id
+        and event.occurred_at <= transition.occurred_at
+        and transition.payload.get("reason") == f"credit decision {event.payload.get('decision_id')}: deny"
+    ]
+    if len(candidates) != 1:
+        return False
+    decision = candidates[0]
+    decision_id = decision.payload.get("decision_id")
+    if not isinstance(decision_id, str) or not decision_id:
+        return False
+    row = rt.conn.execute(
+        "SELECT application_id, created_by FROM credit_decision WHERE id=?", (decision_id,)
+    ).fetchone()
+    if row is None or row["application_id"] != trigger.application_id or row["created_by"] != decision.recorded_by:
+        return False
+    facts = {
+        name: rt.store.get("credit_decision", decision_id, name) for name in ("decision", "decided_at", "decided_by")
+    }
+    return bool(
+        all(facts.values())
+        and facts["decision"].value == "deny"
+        and facts["decided_at"].value == decision.occurred_at
+        and facts["decided_by"].value == [decision.recorded_by]
+        and all(fact.collected_by == decision.recorded_by for fact in facts.values())
+    )
+
+
 def _arithmetic(rt: Runtime, rule: DeadlineRule, trigger: Event) -> Computed | None:
     if rule.method == "condition":
         return Computed(None, rule.title)
     start = event_day(trigger)
     count = _count(rt, rule, start)
+    if rule.spec_id == "DL-01":
+        count = _trid_loan_estimate_count(rt, start)
+        if count is None:
+            return None
+    if rule.spec_id in {"DL-09", "DL-16 not closed", "DL-22", "DL-23"}:
+        count = checked_trid_clock(rt, rule.spec_id, start, count)
+        if count is None:
+            return Computed(None, "Dated deadline clock needs review")
+    if rule.spec_id in {"DL-05", "DL-07a"}:
+        source_day = start
+        if rule.spec_id == "DL-07a" and trigger.event_type == "tolerance_cure_occurrence":
+            closing = next(
+                (
+                    event
+                    for event in events_of(rt, trigger.application_id, "EV-16")
+                    if event.event_id == trigger.payload.get("consummation_event_id")
+                ),
+                None,
+            )
+            if closing is None:
+                return None
+            source_day = event_day(closing)
+        count = checked_trid_clock(rt, rule.spec_id, source_day, count)
+        if count is None:
+            return Computed(None, TRID_CLOCK_REVIEW)
     if rule.calendar == REG_B:
         direction = WAITING if rule.method == NOT_BEFORE else DEADLINE
-        return Computed(reg_b_business_days(start, count, direction, rt.calendars))
-    return Computed(add_days(start, count, rule.calendar, rt.calendars))
+        calendar = dated_reg_b_calendar(
+            rt, start, notice=rule.spec_id == "DL-13", application_id=trigger.application_id
+        )
+        if calendar is None:
+            return None
+        return Computed(
+            reg_b_business_days(start, count, direction, rt.calendars)
+            if calendar == REG_B
+            else add_days(start, count, calendar, rt.calendars)
+        )
+    due = add_days(start, count, rule.calendar, rt.calendars)
+    if rule.spec_id == "DL-16 not closed":
+        note = (
+            "Creditor denial determination"
+            if creditor_nonconsummation_proved(rt, trigger)
+            else ("Native projection; creditor determination needs review")
+        )
+        return Computed(due, note)
+    return Computed(due)
 
 
 def compute(rt: Runtime, application_id: str, rule: DeadlineRule, trigger: Event) -> Computed | None:
@@ -473,6 +886,27 @@ def sync(rt: Runtime, application_id: str) -> None:
             if rule.spec_id in SCORE_RULES.values() or (scoped_flood and rule.spec_id in ("DL-26", "DL-27", "DL-28")):
                 continue
             triggers = events_of(rt, application_id, rule.trigger)
+            if rule.spec_id == "DL-15":
+                from los.deadlines.notice_clocks import hpml_later_trigger
+
+                existing = rt.conn.execute(
+                    "SELECT trigger_event_id FROM deadline WHERE application_id = ? AND deadline_rule_id = 'DL-15' "
+                    "AND status != 'not_applicable' LIMIT 1",
+                    (application_id,),
+                ).fetchone()
+                if existing is None:
+                    triggers = [hpml_later_trigger(rt, application_id, trigger) or trigger for trigger in triggers]
+                else:
+                    saved = next(
+                        (
+                            event
+                            for event in events_of(rt, application_id, "determinations_changed")
+                            if event.event_id == existing[0]
+                        ),
+                        None,
+                    )
+                    if saved is not None:
+                        triggers = [saved]
             if rule.spec_id == "DL-07a":
                 from los.workflow.closing import TOLERANCE_OCCURRENCE
 
@@ -704,7 +1138,17 @@ def stop_events(rt: Runtime, application_id: str, rule: DeadlineRule, *, as_of: 
         return [completed] if completed else []
     stops = [event for event_type in rule.stops_on.split() for event in events_of(rt, application_id, event_type)]
     if rule.spec_id == "DL-25":
-        stops = [e for e in stops if e.payload.get("method") != "oral"]
+        from los.deadlines.rdd_rights import policy, written_send
+
+        stops = [
+            e
+            for e in stops
+            if e.payload.get("method") != "oral"
+            and (
+                policy(rt, event_day(e)) == "historical"
+                or (policy(rt, event_day(e)) == "active" and written_send(rt, application_id, e))
+            )
+        ]
     if rule.spec_id == "DL-16":
         stops = [e for e in stops if copy_receipt_day(rt, e) is not None]
     if rule.spec_id in ("DL-09", "DL-08", "DL-08 regime b", "DL-12", "DL-18"):
@@ -781,8 +1225,13 @@ def copy_receipt_day(rt: Runtime, event: Event, *, hpml: bool = True) -> date | 
     if actual is not None and actual < sent:
         actual = None
     if payload.get("method") == "us_mail":
+        calendar = BD_G if hpml else dated_reg_b_calendar(rt, sent, notice=False, application_id=event.application_id)
+        if calendar is None:
+            return actual
         presumed = (
-            add_days(sent, 3, BD_G, rt.calendars) if hpml else reg_b_business_days(sent, 3, WAITING, rt.calendars)
+            reg_b_business_days(sent, 3, WAITING, rt.calendars)
+            if calendar == REG_B
+            else add_days(sent, 3, calendar, rt.calendars)
         )
         return min(actual, presumed) if actual else presumed
     if payload.get("method") == "in_person":
@@ -960,7 +1409,7 @@ def _sync_one(
         ("subject_id", _subject_of(application_id, trigger)) if use_subject else ("trigger_event_id", trigger.event_id)
     )
     existing = rt.conn.execute(
-        "SELECT deadline_id, status, due_at, satisfied_by_event_id, trigger_event_id FROM deadline"
+        "SELECT deadline_id, status, due_at, satisfied_by_event_id, trigger_event_id, note FROM deadline"
         " WHERE application_id = ? AND deadline_rule_id = ?"
         f" AND {column} = ? AND class = ? ORDER BY deadline_id DESC LIMIT 1",
         (application_id, rule.spec_id, value, rule.obligation_class),
@@ -987,16 +1436,36 @@ def _sync_one(
         if rule.spec_id in WITHDRAWABLE and rule.spec_id not in CLOSING_ONLY
         else None
     )
-    refresh = state_rule or rule.spec_id in ("DL-04", "DL-04 receipt")
+    refresh = state_rule or rule.spec_id in _TRID_CLOCKS or rule.spec_id == "DL-31"
     can_invalidate = rule.spec_id in ("DL-04", "DL-09", "DL-10") or rule.spec_id in ALL_COPIES_RULES
     if rule.spec_id == "DL-25" and existing is not None and existing["status"] == "met":
         oral_completion = any(
             event.event_id == existing["satisfied_by_event_id"] and event.payload.get("method") == "oral"
             for event in events_of(rt, application_id, "notice_sent:N-05")
         )
-        can_invalidate = oral_completion and _consummation(rt, application_id) is None
+        from los.deadlines.rdd_rights import policy, written_send
+
+        recorded = next(
+            (
+                event
+                for event in events_of(rt, application_id, "notice_sent:N-05")
+                if event.event_id == existing["satisfied_by_event_id"]
+            ),
+            None,
+        )
+        invalid_current = (
+            recorded is not None
+            and policy(rt, event_day(recorded)) != "historical"
+            and not written_send(rt, application_id, recorded)
+        )
+        can_invalidate = (oral_completion or invalid_current) and _consummation(rt, application_id) is None
     result = compute(rt, application_id, rule, trigger) if holds and (existing is None or refresh) else None
     due = old_due or (result.due_at if result is not None else parse_day(existing["due_at"]) if existing else None)
+    source_review = result is not None and result.note in (TRID_CLOCK_REVIEW, "HMDA register dated clock needs review")
+    if source_review and (rule.spec_id == "DL-31" or _consummation(rt, application_id) is None):
+        can_invalidate = True
+    if source_review and rule.spec_id == "DL-31":
+        due = None
     withdrawn = closing_duty_ended(rt, application_id, rule.spec_id, state=file_lifecycle) or (
         withdrawal is not None
         and (stop is None or event_order(withdrawal) < event_order(stop))
@@ -1030,7 +1499,9 @@ def _sync_one(
         and add_days(event_day(stop), 7, BD_P, rt.calendars) > event_day(closed)
     )
     missed = cutoff_missed or late or early or ended or list_short_wait
-    satisfied = stop.event_id if stop and not cutoff_missed and not early and not withdrawn else None
+    satisfied = (
+        stop.event_id if stop and not cutoff_missed and not early and not withdrawn and not source_review else None
+    )
     if existing is not None:
         status = existing["status"]
         if (
@@ -1042,6 +1513,7 @@ def _sync_one(
         new = status
         if (
             status in ("open", "not_applicable")
+            or (status == "missed" and source_review and rule.spec_id == "DL-31")
             or (rule.spec_id == "DL-03" and status == "met" and list_short_wait)
             or (can_invalidate and status == "met")
             or (
@@ -1063,11 +1535,16 @@ def _sync_one(
                 "UPDATE deadline SET status = ?, satisfied_by_event_id = ? WHERE deadline_id = ?",
                 (new, evidence, existing["deadline_id"]),
             )
-        if refresh and result is not None and status in ("open", "not_applicable"):
+        if (
+            refresh
+            and result is not None
+            and (status in ("open", "not_applicable") or source_review and rule.spec_id == "DL-31")
+        ):
             due_at = due.isoformat() if due else None
-            if due_at != existing["due_at"]:
+            if due_at != existing["due_at"] or result.note != existing["note"]:
                 rt.conn.execute(
-                    "UPDATE deadline SET due_at = ? WHERE deadline_id = ?", (due_at, existing["deadline_id"])
+                    "UPDATE deadline SET due_at = ?, note = ? WHERE deadline_id = ?",
+                    (due_at, result.note, existing["deadline_id"]),
                 )
         return
     if result is None:

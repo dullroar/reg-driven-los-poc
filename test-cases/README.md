@@ -35,6 +35,8 @@ The runner needs `uv`, because it starts the API through `python3 scripts/dev.py
 
 The cases run in the order of the catalog, on one database. HP-05 reads the loan that HP-01 booked. The other cases make their own applications.
 
+For a fresh local system-test database, the runner adds fictional 30-year fixed APOR observations of 6.550 on July 5 and October 4, 2027, carrying forward the native March fixture solely for the dated Q3 and Q4 scenarios. They are not market observations. When using `--url`, the operator supplies the server and its reference data; the runner does not add these observations.
+
 ## How to test again after a fix
 
 1. Run the cases that the finding names, for example `python3 test-cases/run.py --only EC-13`.

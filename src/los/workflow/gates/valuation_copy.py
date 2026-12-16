@@ -3,7 +3,7 @@
 from datetime import date
 
 from los.calendars import BD_G, WAITING, add_days, reg_b_business_days
-from los.deadlines.engine import copy_receipt_day, event_day
+from los.deadlines.engine import REG_B, checked_trid_clock, copy_receipt_day, dated_reg_b_calendar, event_day
 from los.deadlines.valuation_evidence import _copy_recipients, eligible_valuation_applicants
 from los.runtime import Runtime
 from los.workflow.events import events_of
@@ -41,15 +41,30 @@ def valuation_copy_assessment(
         )
 
     def wait_until(day):
-        return add_days(day, 3, BD_G, rt.calendars) if hpml else reg_b_business_days(day, 3, WAITING, rt.calendars)
+        count = checked_trid_clock(rt, "DL-16 waiting", day, 3) if hpml else 3
+        if count is None:
+            return None
+        calendar = BD_G if hpml else dated_reg_b_calendar(rt, day, notice=False, application_id=application_id)
+        if calendar is None:
+            return None
+        return (
+            reg_b_business_days(day, count, WAITING, rt.calendars)
+            if calendar == REG_B
+            else add_days(day, count, calendar, rt.calendars)
+        )
 
     def timely(day):
-        return wait_until(day) <= closing
+        wait = wait_until(day)
+        return wait is not None and wait <= closing
 
     pending = []
 
     for all_versions in grouped.values():
         current = max(all_versions, key=lambda e: (e.occurred_at, e.event_id))
+        version_row = rt.conn.execute(
+            "SELECT predecessor_event_id FROM valuation_version WHERE event_id = ?", (current.event_id,)
+        ).fetchone()
+        revised = version_row is not None and version_row[0] is not None
         satisfied = False
         dates = []
         for party in eligible:
@@ -59,7 +74,10 @@ def valuation_copy_assessment(
                 received = receipt(copy)
                 if received is None or event_day(copy) > closing:
                     continue
-                dates.append(wait_until(received))
+                waiting = wait_until(received)
+                if waiting is None:
+                    return False, "The dated valuation copy calendar needs review.", None
+                dates.append(waiting)
                 if timely(received):
                     satisfied = True
                     break
@@ -73,7 +91,7 @@ def valuation_copy_assessment(
                         and p.get("form") in ("oral", "written")
                         and str(p.get("evidence") or "").strip()
                         and event_day(waiver) <= closing
-                        and p.get("version_event_id") in (None, current.event_id)
+                        and p.get("version_event_id") in ((current.event_id,) if revised else (None, current.event_id))
                     ):
                         continue
                     if timely(event_day(waiver)):
@@ -85,7 +103,8 @@ def valuation_copy_assessment(
                     prior_id = copy.payload.get("prior_version_event_id")
                     prior = next((v for v in all_versions if v.event_id == prior_id), None)
                     if (
-                        prior
+                        not revised
+                        and prior
                         and p.get("version_event_id") == current.event_id
                         and (waiver.occurred_at, waiver.event_id) >= (current.occurred_at, current.event_id)
                         and (prior.occurred_at, prior.event_id) < (current.occurred_at, current.event_id)

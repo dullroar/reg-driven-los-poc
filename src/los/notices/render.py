@@ -22,6 +22,7 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 from los.errors import ControlError, FactError
 from los.rules import determinations
 from los.runtime import Runtime
+from los.services.institution import institution_name
 from los.spec import implements
 
 TEMPLATE_DIR = Path(__file__).resolve().parent / "templates"
@@ -80,10 +81,38 @@ def render(notice_id: str, data: dict[str, Any]) -> Rendered:
 
 
 def _param(rt: Runtime, name: str) -> Any:
+    if name == "ecoa_agency_name_address":
+        from los.rules.sources import DatabaseSource
+        from los.suite_data import read_los_setting
+
+        source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+        if source.binding_status() != "legacy":
+            selected = read_los_setting(
+                rt.conn,
+                "policy.native." + name,
+                rt.clock.now().date(),
+                unit="none",
+                selector="effective_date",
+                value_type="text",
+            )
+            if (
+                selected is None
+                or source.binding_status() != "matched"
+                or selected.bundle_id != source.matched_release()
+            ):
+                raise ControlError(f"The parameter '{name}' has no verified dated value.")
+            return selected.value
     found = rt.params.get(name, rt.clock.now().date())
     if found is None:
         raise ControlError(f"The parameter '{name}' is not set. The notice needs it.")
     return found[0]
+
+
+def _creditor_name(rt: Runtime) -> str:
+    name = institution_name(rt)
+    if name is None:
+        raise ControlError("The parameter 'institution_name' has no verified dated value.")
+    return name
 
 
 def _fact(rt: Runtime, entity: str, entity_id: str, attribute: str) -> Any:
@@ -133,14 +162,50 @@ def _fictional(name: Any) -> str:
     return text if "(fictional)" in text else f"{text} (fictional)"
 
 
-def _key_factors(raw: Any) -> list[str]:
+def _key_factors(raw: Any, ordinary_maximum: int = 4, inquiry_maximum: int = 5) -> list[str]:
     """Keep up to four factors plus the inquiries factor when present."""
     factors = [str(item) for item in (raw if isinstance(raw, list) else [raw])]
     inquiries = next((item for item in factors if "inquir" in item.lower()), None)
     if inquiries is None:
-        return factors[:4]
-    chosen = factors[:5]
-    return chosen if inquiries in chosen else [*factors[:4], inquiries]
+        return factors[:ordinary_maximum]
+    chosen = factors[:inquiry_maximum]
+    return chosen if inquiries in chosen else [*factors[: inquiry_maximum - 1], inquiries]
+
+
+def _fcra_notice_sources(rt: Runtime) -> tuple[int, int]:
+    """Check distinct information and score-factor sources for a matched release."""
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_setting
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() == "legacy":
+        return 4, 5
+    rows = [
+        read_los_setting(rt.conn, key, rt.clock.today(), unit="none", selector="event_date", value_type="object")
+        for key in ("fcra.information_request.timing", "fcra.credit_score.maximum_key_factors")
+    ]
+    if source.binding_status() != "matched" or any(
+        row is None or row.bundle_id != source.matched_release() for row in rows
+    ):
+        raise ControlError("The notice needs verified dated FCRA sources.")
+    timing, factors = (row.value for row in rows)
+    if timing != {
+        "affiliate_disclosure_days": "30",
+        "affiliate_disclosure_start": "request_receipt",
+        "affiliate_request_days": "60",
+        "affiliate_start": "notice_transmission",
+        "third_party_disclosure": "reasonable_period",
+        "third_party_request_days": "60",
+        "third_party_start": "consumer_learns_of_action",
+    }:
+        raise ControlError("The notice needs reviewed information-request timing.")
+    try:
+        ordinary, inquiry = int(factors["ordinary_maximum"]), int(factors["maximum_with_enquiries"])
+        if not 0 < ordinary <= inquiry <= 5:
+            raise ValueError
+    except (KeyError, ValueError, TypeError):
+        raise ControlError("The notice needs a valid score-factor limit.") from None
+    return ordinary, inquiry
 
 
 @implements("173")
@@ -167,6 +232,7 @@ def _consumer_report_content(
     report_ids, score_ids = _used_for_notice(decision_id, current.details)
     if outcome != CONTENT_REQUIRED:
         return None
+    ordinary_maximum, inquiry_maximum = _fcra_notice_sources(rt)
     reports = []
     for report_id in report_ids:
         report = rt.conn.execute("SELECT party_id FROM credit_report WHERE id = ?", (report_id,)).fetchone()
@@ -189,7 +255,7 @@ def _consumer_report_content(
                     "range_low": _fact(rt, "credit_score", sid, "range_low"),
                     "range_high": _fact(rt, "credit_score", sid, "range_high"),
                     "score_date": _fact(rt, "credit_score", sid, "score_date").isoformat(),
-                    "key_factors": _key_factors(factors),
+                    "key_factors": _key_factors(factors, ordinary_maximum, inquiry_maximum),
                 }
             )
         reports.append(
@@ -232,12 +298,18 @@ def notice_of_action_data(
         reasons = _ranked_reasons(rt, _fact(rt, "credit_decision", decision_id, "adverse_reasons"))
         if not reasons:
             raise FactError("An adverse decision needs at least one principal reason (N-01).", spec_ids=("N-R1",))
+    from los.deadlines.engine import checked_trid_clock
+
+    legacy_days = int(_param(rt, "review_request_days"))
+    review_days = checked_trid_clock(rt, "DL-19", rt.clock.today(), legacy_days)
+    if review_days is None:
+        raise ControlError("The dated review request clock needs review.", spec_ids=("DL-19",))
     return {
         "action_statement": _ACTION_STATEMENTS[decision],
-        "creditor_name": _param(rt, "institution_name"),
+        "creditor_name": _creditor_name(rt),
         "creditor_address": _param(rt, "institution_address"),
         "ecoa_agency_name_address": _param(rt, "ecoa_agency_name_address"),
-        "review_request_days": _param(rt, "review_request_days"),
+        "review_request_days": review_days,
         "reasons": reasons,
         "consumer_report": (
             _consumer_report_content(rt, application_id, decision_id, recipient, recipients)
@@ -247,20 +319,41 @@ def notice_of_action_data(
     }
 
 
+def incomplete_cure_days(rt: Runtime, day) -> int:
+    """Select the institution's cure period for the date of the written notice."""
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_setting
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() == "legacy":
+        found = rt.params.get("incomplete_cure_days", day)
+        value = int(found[0]) if found else None
+    elif source.binding_status() == "matched":
+        row = read_los_setting(
+            rt.conn, "policy.native.incomplete_cure_days", day, unit="day", selector="event_date", value_type="integer"
+        )
+        value = row.value if row else None
+    else:
+        value = None
+    if type(value) is not int or value <= 0:
+        raise FactError("The dated incompleteness cure period needs review.", spec_ids=("N-02",))
+    return value
+
+
 @implements("N-02")
-def incomplete_notice_data(rt: Runtime, items_needed: list[str]) -> dict[str, Any]:
+def incomplete_notice_data(rt: Runtime, items_needed: list[str], *, as_of=None) -> dict[str, Any]:
     """Build the data of N-02: the information needed and the period (parameter `incomplete_cure_days`)."""
     items = [item.strip() for item in items_needed if item and item.strip()]
     if not items:
         raise FactError("A notice of incompleteness lists the information needed.", spec_ids=("N-02",))
     return {
-        "creditor_name": _param(rt, "institution_name"),
+        "creditor_name": _creditor_name(rt),
         "items_needed": items,
-        "cure_days": _param(rt, "incomplete_cure_days"),
+        "cure_days": incomplete_cure_days(rt, as_of or rt.clock.today()),
     }
 
 
 @implements("N-03")
 def appraisal_notice_data(rt: Runtime) -> dict[str, Any]:
     """Build the data of N-03."""
-    return {"creditor_name": _param(rt, "institution_name")}
+    return {"creditor_name": _creditor_name(rt)}

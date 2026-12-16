@@ -99,12 +99,25 @@ class Operation:
     body: dict[str, str]
     handler: Callable[[Call], Any]
     read_only_allowed: bool = False
+    unavailable_role_review: str = ""
 
 
 # The registry. A test can add an operation and remove it again.
 REGISTRY: dict[str, Operation] = {}
 _MODULES_LOADED = False
 _MODULES_LOCK = threading.RLock()
+
+
+def unavailable_role_review(message: str) -> Callable[[Callable[[Call], Any]], Callable[[Call], Any]]:
+    """Declare a fail-closed policy-review response for a native candidate role."""
+    if not isinstance(message, str) or not message.strip():
+        raise ValueError("A policy-review reason is required.")
+
+    def mark(handler: Callable[[Call], Any]) -> Callable[[Call], Any]:
+        handler.__dict__["_unavailable_role_review"] = message
+        return handler
+
+    return mark
 
 
 def operation(
@@ -124,7 +137,16 @@ def operation(
 
     def register(handler: Callable[[Call], Any]) -> Callable[[Call], Any]:
         REGISTRY[name] = Operation(
-            name, method, path, summary, tuple(roles), public, dict(body or {}), handler, name in READ_ONLY_POSTS
+            name,
+            method,
+            path,
+            summary,
+            tuple(roles),
+            public,
+            dict(body or {}),
+            handler,
+            name in READ_ONLY_POSTS,
+            getattr(handler, "_unavailable_role_review", ""),
         )
         return handler
 
@@ -328,6 +350,32 @@ def call_operation(
     if op is None:
         return error_outcome(404, "not_found", f"there is no operation {name}")
     user = load_user(session, user_id)
+    if user is not None:
+        from los.db.loader import LoadError, checked_role_catalog
+
+        try:
+            catalog = checked_role_catalog(session.conn, session.clock.today())
+        except LoadError:
+            if op.unavailable_role_review and op.method == "POST" and not op.public and op.roles:
+                native = {row["role"] for row in session.conn.execute("SELECT role FROM app_role WHERE read_only=0")}
+                if set(user["roles"]) & set(op.roles) & native:
+                    return error_outcome(409, "workflow", op.unavailable_role_review)
+            return error_outcome(403, "role", "The dated role catalog needs review.")
+        if catalog is not None:
+            user = {**user, "roles": [role for role in user["roles"] if role in catalog]}
+            if not user["roles"] and not op.public:
+                return error_outcome(403, "role", "No current dated role is available.")
+            native_read_only = {
+                row["role"] for row in session.conn.execute("SELECT role FROM app_role WHERE read_only=1")
+            }
+            granting_roles = [role for role in user["roles"] if not op.roles or role in op.roles]
+            if (
+                op.method == "POST"
+                and not op.read_only_allowed
+                and granting_roles
+                and all(catalog[role] or role in native_read_only for role in granting_roles)
+            ):
+                return error_outcome(403, "role", "Your dated role can only read.")
     if user is None and not op.public:
         return error_outcome(401, "no_user", "name a known user in the header X-LOS-User")
     if user is not None and op.method == "POST" and not op.read_only_allowed and _reads_only(session, user["roles"]):

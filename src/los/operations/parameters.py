@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from los.errors import FactError
 from los.operations.registry import Call, NotFound, operation
+from los.params import release_evidence
 
 _VERSION_KEYS = (
     "parameter_version_id",
@@ -74,7 +75,8 @@ def parameter_history(call: Call) -> dict:
     """Result: `{"parameter", "versions": [{"parameter_version_id", "value", "type", "unit", "effective_from",
     "effective_to", "mark", "source", "decision", "approved_by", "approved_at"}], "changes": [{"change_id",
     "new_value", "effective_from", "proposed_by", "proposed_at", "approved_by", "approved_at", "source",
-    "status"}]}`. The versions are oldest first. 404 for an unknown parameter."""
+    "status"}], "release": {"bundle_id", "status", "reads"}}`. The release section compares today's selected
+    row with the database binding. The versions are oldest first. 404 for an unknown parameter."""
     name = call.path["name"]
     # read model
     rows = call.rt.conn.execute(
@@ -82,7 +84,16 @@ def parameter_history(call: Call) -> dict:
     ).fetchall()
     if not rows:
         raise NotFound(f"there is no parameter {name}")
-    return {"parameter": name, "versions": [_version(row) for row in rows], "changes": _pending(call, name)}
+    today = call.rt.clock.today().isoformat()
+    selected = call.rt.params.get(name, today)
+    version = str(selected[1]) if selected is not None else None
+    bundle, status, reads = release_evidence(call.rt.conn, [{"name": name, "as_of": today, "version": version}])
+    return {
+        "parameter": name,
+        "versions": [_version(row) for row in rows],
+        "changes": _pending(call, name),
+        "release": {"bundle_id": bundle, "status": status, "reads": reads},
+    }
 
 
 @operation(

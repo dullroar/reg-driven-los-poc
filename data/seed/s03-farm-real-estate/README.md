@@ -29,3 +29,5 @@ the transaction value and runs the rules again. The system test case EC-05 prove
 
 A demonstration should change `transaction_value` and show how AR-13 follows. To show the result at 250000.01
 with no exemption, first set `depends_on_real_estate_rental` to `Y`. This change needs a reason.
+
+The fictional request uses 2027-03-15 as its planned closing date.

@@ -1,0 +1,607 @@
+# Generated from specs/regimes/trid.md by scripts/check_regime_spec.py --export trid. Do not edit.
+regime: trid
+spec_revision: 4
+rules:
+  TRID-APPLICATION-WINDOW:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:626847de
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 1(d)(5)-1.i
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: for which the creditor or mortgage broker receives an application on or after October 3,
+        2015 (the effective date)
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:ce507184
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 1(d)(5)-2.i
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: compliance with the amendments to this part effective on October 10, 2017 (the 2017 TILA-RESPA
+        Amendments) is mandatory with respect to transactions for which a creditor or mortgage broker
+        received an application on or after October 1, 2018.
+  TRID-CREDITOR-OPEN-DAYS:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-trid-thresholds:36b219ca
+      source: pack-trid-thresholds
+      cite: TRID pack thresholds.yaml, authority_note
+      source_sha256: 463da2bb5859d4055c3b1a7fee4be2374d6d9730756e843427af30af1dbf25f3
+      quote: The default creditor open days are institution policy and are used only when the case does
+        not supply creditor_open_days.
+  TRID-HOLIDAY-CALENDAR:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-trid-calendar:2cf20260
+      source: pack-trid-calendar
+      cite: TRID pack calendar.yaml, authority_note
+      source_sha256: c6815f5b33e31c727215a6bdae6346b4cf05c7d1e7bbedba188b60420b3f0c1c
+      quote: Holidays are taken on their own calendar date; a holiday on a Saturday is NOT moved to the
+        observed Friday. That reading is an engineering interpretation awaiting compliance review.
+  TRID-SCOPE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1026-3-2026-12-10:84f207b0
+      source: ecfr-12-cfr-1026-3-2026-12-10
+      cite: 12 CFR 1026.3(a)(1)
+      source_sha256: 0f84dc75bf434b13716984b51b2bc879d56d7f940f7db1a024d62f6089bb6c80
+      issue_date: '2026-12-10'
+      quote: An extension of credit primarily for a business, commercial or agricultural purpose.
+    - id: ecfr-12-cfr-1026-3-2026-12-10:3803933e
+      source: ecfr-12-cfr-1026-3-2026-12-10
+      cite: 12 CFR 1026.3(a)(2)
+      source_sha256: 0f84dc75bf434b13716984b51b2bc879d56d7f940f7db1a024d62f6089bb6c80
+      issue_date: '2026-12-10'
+      quote: An extension of credit to other than a natural person, including credit to government agencies
+        or instrumentalities.
+    - id: ecfr-12-cfr-1026-3-2026-12-10:eccc97a7
+      source: ecfr-12-cfr-1026-3-2026-12-10
+      cite: 12 CFR 1026.3(h)
+      source_sha256: 0f84dc75bf434b13716984b51b2bc879d56d7f940f7db1a024d62f6089bb6c80
+      issue_date: '2026-12-10'
+      quote: 'The special disclosure requirements in § 1026.19(g) and, unless the creditor chooses to
+        provide the disclosures described in § 1026.19(e) and (f), in § 1026.19(e) and (f) do not apply
+        to a transaction that satisfies all of the following criteria:'
+    - id: ecfr-12-cfr-1026-2-2026-10-07:c189e123
+      source: ecfr-12-cfr-1026-2-2026-10-07
+      cite: 12 CFR 1026.2(a)(11)
+      source_sha256: 1c945d2eb7e2d7a9306a39a3aee99e639714d0be3ae91ac22090988ea0581b7e
+      issue_date: '2026-10-07'
+      quote: Consumer means a cardholder or natural person to whom consumer credit is offered or extended.
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:6a3cb3cf
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 2(a)(11)-3
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: Credit extended to trusts established for tax or estate planning purposes or to land trusts,
+        as described in comment 3(a)-10, is considered to be extended to a natural person for purposes
+        of the definition of consumer.
+    - id: ecfr-12-cfr-1026-19-2026-10-07:3a24b1db
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(e)(1)(i)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: In a closed-end consumer credit transaction secured by real property or a cooperative unit,
+        other than a reverse mortgage subject to § 1026.33, the creditor shall provide the consumer with
+        good faith estimates of the disclosures in § 1026.37.
+    - id: ecfr-12-cfr-1026-19-2026-10-07:d13c6f67
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(f)(1)(i)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: In a transaction subject to paragraph (e)(1)(i) of this section, the creditor shall provide
+        the consumer with the disclosures required under § 1026.38 reflecting the actual terms of the
+        transaction.
+    - id: ecfr-12-cfr-1026-2-2026-10-07:87279ae3
+      source: ecfr-12-cfr-1026-2-2026-10-07
+      cite: 12 CFR 1026.2(a)(12)
+      source_sha256: 1c945d2eb7e2d7a9306a39a3aee99e639714d0be3ae91ac22090988ea0581b7e
+      issue_date: '2026-10-07'
+      quote: means credit offered or extended to a consumer primarily for personal, family, or household
+        purposes.
+  TRID-LE-3DAY:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:625d63a4
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 2(a)(6)-1
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: Activities that indicate that the creditor is open for substantially all of its business
+        functions include the availability of personnel to make loan disbursements, to open new accounts,
+        and to handle credit transaction inquiries.
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:18001272
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 2(a)(6)-2
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: A more precise rule for what is a business day (all calendar days except Sundays and the
+        Federal legal holidays specified in 5 U.S.C. 6103(a)) applies when the right of rescission, the
+        receipt of disclosures for certain dwelling- or real estate-secured mortgage transactions under
+        §§ 1026.19(a)(1)(ii), 1026.19(a)(2), 1026.19(e)(1)(iii)(B), 1026.19(e)(1)(iv), 1026.19(e)(2)(i)(A),
+        1026.19(e)(4)(ii), 1026.19(f)(1)(ii), 1026.19(f)(1)(iii), 1026.20(e)(5), 1026.31(c), or the receipt
+        of disclosures for private education loans under § 1026.46(d)(4) is involved.
+    - id: ecfr-12-cfr-1026-19-2026-10-07:faed49a9
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(e)(1)(iii)(A)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: The creditor shall deliver or place in the mail the disclosures required under paragraph
+        (e)(1)(i) of this section not later than the third business day after the creditor receives the
+        consumer's application, as defined in § 1026.2(a)(3).
+    - id: ecfr-12-cfr-1026-2-2026-10-07:3de19631
+      source: ecfr-12-cfr-1026-2-2026-10-07
+      cite: 12 CFR 1026.2(a)(3)(ii)
+      source_sha256: 1c945d2eb7e2d7a9306a39a3aee99e639714d0be3ae91ac22090988ea0581b7e
+      issue_date: '2026-10-07'
+      quote: an application consists of the submission of the consumer's name, the consumer's income,
+        the consumer's social security number to obtain a credit report, the property address, an estimate
+        of the value of the property, and the mortgage loan amount sought.
+    - id: ecfr-12-cfr-1026-2-2026-10-07:78e0b299
+      source: ecfr-12-cfr-1026-2-2026-10-07
+      cite: 12 CFR 1026.2(a)(6)
+      source_sha256: 1c945d2eb7e2d7a9306a39a3aee99e639714d0be3ae91ac22090988ea0581b7e
+      issue_date: '2026-10-07'
+      quote: means a day on which the creditor's offices are open to the public for carrying on substantially
+        all of its business functions.
+  TRID-LE-7DAY:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1026-19-2026-10-07:8734d1db
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(e)(1)(iii)(B)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: the creditor shall deliver or place in the mail the disclosures required under paragraph
+        (e)(1)(i) of this section not later than the seventh business day before consummation of the transaction.
+    - id: ecfr-12-cfr-1026-19-2026-10-07:5d3a1b77
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(e)(1)(iii)(C)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: For a transaction secured by a consumer's interest in a timeshare plan described in 11 U.S.C.
+        101(53D), paragraph (e)(1)(iii)(B) of this section does not apply.
+    - id: ecfr-12-cfr-1026-19-2026-10-07:ade3e8ba
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(e)(1)(iv)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: the consumer is considered to have received the disclosures three business days after they
+        are delivered or placed in the mail.
+    - id: ecfr-12-cfr-1026-19-2026-10-07:72651842
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(e)(1)(v)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: the consumer may modify or waive the seven-business-day waiting period for early disclosures
+        required under paragraph (e)(1)(iii)(B) of this section, after receiving the disclosures required
+        under paragraph (e)(1)(i) of this section.
+    - id: ecfr-12-cfr-1026-2-2026-10-07:a02bde37
+      source: ecfr-12-cfr-1026-2-2026-10-07
+      cite: 12 CFR 1026.2(a)(6)
+      source_sha256: 1c945d2eb7e2d7a9306a39a3aee99e639714d0be3ae91ac22090988ea0581b7e
+      issue_date: '2026-10-07'
+      quote: the term means all calendar days except Sundays and the legal public holidays specified in
+        5 U.S.C. 6103(a)
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:43889670
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(e)(1)(iv)-2
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: The creditor may, alternatively, rely on evidence that the consumer received the emailed
+        disclosures earlier. For example, if the creditor emails the disclosures at 1 p.m. on Tuesday,
+        the consumer emails the creditor with an acknowledgement of receipt of the disclosures at 5 p.m.
+        on the same day, the creditor could demonstrate that the disclosures were received on the same
+        day.
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:d9be7903
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(f)(1)(ii)-2
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: provided the requirements of § 1026.38(t)(3)(iii) relating to disclosures in electronic form
+        are satisfied and assuming that each weekday is a business day, and provided that the creditor
+        obtains evidence that the consumer received the emailed disclosures on Monday.
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:babb234a
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(f)(1)(iii)-1
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: The creditor may, alternatively, rely on evidence that the consumer received the disclosures
+        earlier than three business days after mailing.
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:d62160b9
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(f)(1)(iii)-2
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: The creditor may, alternatively, rely on evidence that the consumer received the emailed
+        disclosures earlier after delivery.
+  TRID-CD-3DAY:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1026-19-2026-10-07:9596fec0
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(f)(1)(ii)(A)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: the creditor shall ensure that the consumer receives the disclosures required under paragraph
+        (f)(1)(i) of this section no later than three business days before consummation.
+    - id: ecfr-12-cfr-1026-19-2026-10-07:b6f408a1
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(f)(1)(ii)(B)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: For transactions secured by a consumer's interest in a timeshare plan described in 11 U.S.C.
+        101(53D), the creditor shall ensure that the consumer receives the disclosures required under
+        paragraph (f)(1)(i) of this section no later than consummation.
+    - id: ecfr-12-cfr-1026-19-2026-10-07:36a88825
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(f)(1)(iii)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: If any disclosures required under paragraph (f)(1)(i) of this section are not provided to
+        the consumer in person, the consumer is considered to have received the disclosures three business
+        days after they are delivered or placed in the mail.
+    - id: ecfr-12-cfr-1026-19-2026-10-07:21b656c0
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(f)(1)(iv)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: the consumer may modify or waive the three-business-day waiting period under paragraph (f)(1)(ii)(A)
+        or (f)(2)(ii) of this section, after receiving the disclosures required under paragraph (f)(1)(i)
+        of this section.
+    - id: ecfr-12-cfr-1026-2-2026-10-07:a02bde37
+      source: ecfr-12-cfr-1026-2-2026-10-07
+      cite: 12 CFR 1026.2(a)(6)
+      source_sha256: 1c945d2eb7e2d7a9306a39a3aee99e639714d0be3ae91ac22090988ea0581b7e
+      issue_date: '2026-10-07'
+      quote: the term means all calendar days except Sundays and the legal public holidays specified in
+        5 U.S.C. 6103(a)
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:43889670
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(e)(1)(iv)-2
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: The creditor may, alternatively, rely on evidence that the consumer received the emailed
+        disclosures earlier. For example, if the creditor emails the disclosures at 1 p.m. on Tuesday,
+        the consumer emails the creditor with an acknowledgement of receipt of the disclosures at 5 p.m.
+        on the same day, the creditor could demonstrate that the disclosures were received on the same
+        day.
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:d9be7903
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(f)(1)(ii)-2
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: provided the requirements of § 1026.38(t)(3)(iii) relating to disclosures in electronic form
+        are satisfied and assuming that each weekday is a business day, and provided that the creditor
+        obtains evidence that the consumer received the emailed disclosures on Monday.
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:babb234a
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(f)(1)(iii)-1
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: The creditor may, alternatively, rely on evidence that the consumer received the disclosures
+        earlier than three business days after mailing.
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:d62160b9
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(f)(1)(iii)-2
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: The creditor may, alternatively, rely on evidence that the consumer received the emailed
+        disclosures earlier after delivery.
+  TRID-CD-REVISED-3DAY:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1026-19-2026-10-07:990fe46d
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(f)(2)(ii)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: 'the creditor shall ensure that the consumer receives corrected disclosures containing all
+        changed terms in accordance with the requirements of paragraph (f)(1)(ii)(A) of this section:'
+    - id: ecfr-12-cfr-1026-19-2026-10-07:53586bda
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(f)(2)(ii)(A)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: The annual percentage rate disclosed under § 1026.38(o)(4) becomes inaccurate, as defined
+        in § 1026.22.
+    - id: ecfr-12-cfr-1026-19-2026-10-07:c5a6f7cf
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(f)(2)(ii)(B)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: The loan product is changed, causing the information disclosed under § 1026.38(a)(5)(iii)
+        to become inaccurate.
+    - id: ecfr-12-cfr-1026-19-2026-10-07:ef274375
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(f)(2)(ii)(C)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: A prepayment penalty is added, causing the statement regarding a prepayment penalty required
+        under § 1026.38(b) to become inaccurate.
+    - id: ecfr-12-cfr-1026-19-2026-10-07:21b656c0
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(f)(1)(iv)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: the consumer may modify or waive the three-business-day waiting period under paragraph (f)(1)(ii)(A)
+        or (f)(2)(ii) of this section, after receiving the disclosures required under paragraph (f)(1)(i)
+        of this section.
+    - id: ecfr-12-cfr-1026-19-2026-10-07:9596fec0
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(f)(1)(ii)(A)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: the creditor shall ensure that the consumer receives the disclosures required under paragraph
+        (f)(1)(i) of this section no later than three business days before consummation.
+    - id: ecfr-12-cfr-1026-19-2026-10-07:36a88825
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(f)(1)(iii)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: If any disclosures required under paragraph (f)(1)(i) of this section are not provided to
+        the consumer in person, the consumer is considered to have received the disclosures three business
+        days after they are delivered or placed in the mail.
+    - id: ecfr-12-cfr-1026-2-2026-10-07:a02bde37
+      source: ecfr-12-cfr-1026-2-2026-10-07
+      cite: 12 CFR 1026.2(a)(6)
+      source_sha256: 1c945d2eb7e2d7a9306a39a3aee99e639714d0be3ae91ac22090988ea0581b7e
+      issue_date: '2026-10-07'
+      quote: the term means all calendar days except Sundays and the legal public holidays specified in
+        5 U.S.C. 6103(a)
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:43889670
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(e)(1)(iv)-2
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: The creditor may, alternatively, rely on evidence that the consumer received the emailed
+        disclosures earlier. For example, if the creditor emails the disclosures at 1 p.m. on Tuesday,
+        the consumer emails the creditor with an acknowledgement of receipt of the disclosures at 5 p.m.
+        on the same day, the creditor could demonstrate that the disclosures were received on the same
+        day.
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:d9be7903
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(f)(1)(ii)-2
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: provided the requirements of § 1026.38(t)(3)(iii) relating to disclosures in electronic form
+        are satisfied and assuming that each weekday is a business day, and provided that the creditor
+        obtains evidence that the consumer received the emailed disclosures on Monday.
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:babb234a
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(f)(1)(iii)-1
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: The creditor may, alternatively, rely on evidence that the consumer received the disclosures
+        earlier than three business days after mailing.
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:d62160b9
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(f)(1)(iii)-2
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: The creditor may, alternatively, rely on evidence that the consumer received the emailed
+        disclosures earlier after delivery.
+  TRID-CD-CORRECTED:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1026-19-2026-10-07:71f7570a
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(f)(2)(i)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: the creditor shall provide corrected disclosures reflecting any changed terms to the consumer
+        so that the consumer receives the corrected disclosures at or before consummation.
+    - id: ecfr-12-cfr-1026-19-2026-10-07:36a88825
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(f)(1)(iii)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: If any disclosures required under paragraph (f)(1)(i) of this section are not provided to
+        the consumer in person, the consumer is considered to have received the disclosures three business
+        days after they are delivered or placed in the mail.
+    - id: ecfr-12-cfr-1026-2-2026-10-07:a02bde37
+      source: ecfr-12-cfr-1026-2-2026-10-07
+      cite: 12 CFR 1026.2(a)(6)
+      source_sha256: 1c945d2eb7e2d7a9306a39a3aee99e639714d0be3ae91ac22090988ea0581b7e
+      issue_date: '2026-10-07'
+      quote: the term means all calendar days except Sundays and the legal public holidays specified in
+        5 U.S.C. 6103(a)
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:43889670
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(e)(1)(iv)-2
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: The creditor may, alternatively, rely on evidence that the consumer received the emailed
+        disclosures earlier. For example, if the creditor emails the disclosures at 1 p.m. on Tuesday,
+        the consumer emails the creditor with an acknowledgement of receipt of the disclosures at 5 p.m.
+        on the same day, the creditor could demonstrate that the disclosures were received on the same
+        day.
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:d9be7903
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(f)(1)(ii)-2
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: provided the requirements of § 1026.38(t)(3)(iii) relating to disclosures in electronic form
+        are satisfied and assuming that each weekday is a business day, and provided that the creditor
+        obtains evidence that the consumer received the emailed disclosures on Monday.
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:babb234a
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(f)(1)(iii)-1
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: The creditor may, alternatively, rely on evidence that the consumer received the disclosures
+        earlier than three business days after mailing.
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:d62160b9
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(f)(1)(iii)-2
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: The creditor may, alternatively, rely on evidence that the consumer received the emailed
+        disclosures earlier after delivery.
+  TRID-TOLERANCE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1026-19-2026-10-07:e9006fd0
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(e)(3)(i)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: An estimated closing cost disclosed pursuant to paragraph (e) of this section is in good
+        faith if the charge paid by or imposed on the consumer does not exceed the amount originally disclosed
+        under paragraph (e)(1)(i) of this section
+    - id: ecfr-12-cfr-1026-19-2026-10-07:460d9984
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(e)(3)(ii)(A)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: The aggregate amount of charges for third-party services and recording fees paid by or imposed
+        on the consumer does not exceed the aggregate amount of such charges disclosed under paragraph
+        (e)(1)(i) of this section by more than 10 percent;
+    - id: ecfr-12-cfr-1026-19-2026-10-07:f58c2a2a
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(e)(3)(ii)(B)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: The charge for the third-party service is not paid to the creditor or an affiliate of the
+        creditor; and
+    - id: ecfr-12-cfr-1026-19-2026-10-07:7a62b781
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(e)(3)(ii)(C)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: The creditor permits the consumer to shop for the third-party service, consistent with paragraph
+        (e)(1)(vi) of this section.
+    - id: ecfr-12-cfr-1026-19-2026-10-07:5aaca912
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(e)(3)(iii)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: An estimate of any of the charges specified in this paragraph (e)(3)(iii) is in good faith
+        if it is consistent with the best information reasonably available to the creditor at the time
+        it is disclosed
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:0c7d2f7f
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(e)(3)(i)-5
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: The actual total amount of lender credits, whether specific or non-specific, provided by
+        the creditor that is less than the estimated
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:45efd92a
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(e)(3)(i)-6
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: the total amount of lender credits, whether specific or non-specific, actually provided to
+        the consumer is compared to the amount of the
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:bd3f265b
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(e)(3)(ii)-5
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: the aggregate amount of estimated charges must reflect charges for services that are actually
+        performed.
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:75b42eca
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(e)(3)(iii)-1
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: must be consistent with the best information reasonably available to the creditor at the
+        time the disclosures are provided.
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:878242db
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(e)(3)(iii)-4
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: to be bona fide, charges must be lawful and for services that are actually performed.
+    - id: ecfr-12-cfr-1026-19-2026-10-07:f7eff27d
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(e)(3)(iv)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: 'a creditor may use a revised estimate of a charge instead of the estimate of the charge
+        originally disclosed under paragraph (e)(1)(i) of this section if the revision is due to any of
+        the following reasons:'
+    - id: ecfr-12-cfr-1026-19-2026-10-07:2d648278
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(e)(3)(iv)(A)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: Changed circumstances cause the estimated charges to increase or, in the case of estimated
+        charges identified in paragraph (e)(3)(ii) of this section, cause the aggregate amount of such
+        charges to increase by more than 10 percent.
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:b9772d8a
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(e)(3)(iv)-3
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: the creditor must be able to show compliance with § 1026.19(e) by documenting the original
+        estimate of the cost at issue, explaining the reason for revision and how it affected settlement
+        costs, showing that the corrected disclosure increased the estimate only to the extent that the
+        reason for revision actually increased the cost, and showing that the timing requirements of §
+        1026.19(e)(4) were satisfied.
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:27f67139
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(e)(3)(iv)-1
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: the creditor may use a revised estimate of a charge instead of the amount originally disclosed
+        under § 1026.19(e)(1)(i) if the revision is due to one of the reasons set forth in § 1026.19(e)(3)(iv)(A)
+        through (F).
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:c66514a6
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 19(e)(3)(iv)(D)-1
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: the actual points and lender credits are compared to the revised points and lender credits
+        for the purpose of determining good faith under § 1026.19(e)(3)(i).
+    - id: fr-82-37656:ace1dc5b
+      source: fr-82-37656
+      cite: 82 FR 37656 (2017-08-11), final rule, amendments to the integrated mortgage disclosures, at
+        37682
+      source_sha256: 49e131ca7f16b2c0b85e9220ab0d06b9a5f5058584371085c80e42b701b514a3
+      quote: the creditor is not required to use the decreased estimate for purposes of determining good
+        faith
+    - id: ecfr-12-cfr-1026-19-2026-10-07:a9ccd216
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(e)(4)(i)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: the creditor shall provide a revised version of the disclosures required under paragraph
+        (e)(1)(i) of this section or the disclosures required under paragraph (f)(1)(i) of this section
+        (including any corrected disclosures provided under paragraph (f)(2)(i) or (ii) of this section)
+        reflecting the revised estimate within three business days of receiving information sufficient
+        to establish that one of the reasons for revision provided under paragraphs (e)(3)(iv)(A) through
+        (F) of this section applies.
+    - id: ecfr-12-cfr-1026-19-2026-10-07:530254e3
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(e)(4)(ii)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: The consumer must receive any revised version of the disclosures required under paragraph
+        (e)(1)(i) of this section not later than four business days prior to consummation.
+    - id: ecfr-12-cfr-1026-19-2026-10-07:8b06d0f8
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(f)(2)(v)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: the creditor complies with paragraph (e)(1)(i) of this section if the creditor refunds the
+        excess to the consumer no later than 60 days after consummation, and the creditor complies with
+        paragraph (f)(1)(i) of this section if the creditor delivers or places in the mail corrected disclosures
+        that reflect such refund no later than 60 days after consummation.
+    - id: ecfr-12-cfr-1026-19-2026-10-07:62472d69
+      source: ecfr-12-cfr-1026-19-2026-10-07
+      cite: 12 CFR 1026.19(e)(3)(ii)
+      source_sha256: 1ea2722bfcf9006857f8e7ae37121b1f8215064cc634f8be37f9b500b1dcf081
+      issue_date: '2026-10-07'
+      quote: '(ii) Limited increases permitted for certain charges. An estimate of a charge for a third-party
+        service or a recording fee is in good faith if:'

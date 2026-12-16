@@ -2,7 +2,7 @@
 id: a16-valuation-revision-authoring
 spec_ids: ["016", "054", "EV-08", "DL-14a", "IC-2"]
 kind: gap
-status: deferred
+status: open
 ---
 ## What the specification says
 
@@ -22,4 +22,4 @@ Define how the assigned evaluator records a truly revised appraisal, its documen
 
 ## Resolution
 
-Deferred. Cycle 4 uses live HTTP to check the ordinary waiver boundary and the independent HPML copy obligation. The controlled valuation-copy tests supply actual distinct event versions and verify the clerical evidence requirements separately. This does not prove that the current API can author and deliver a later revised appraisal from start to finish. No permission or evidence check is relaxed.
+The assigned independent evaluator can issue a sourced successor with a reason, request scope and immutable snapshots. A new version reopens copy and underwriting review. Earlier unversioned completions are retained and held for review. Typed successors do not qualify for the narrow clerical timing exception because an independently authorized classification of calculations is not yet available; a caller assertion is insufficient. The historical exception remains available for historical event evidence. The source document record stores a source and content hash; this operation does not ingest or authenticate document bytes.

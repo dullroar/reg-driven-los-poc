@@ -1,6 +1,7 @@
 """B07 credit evidence cases: HTTP only, fictional facts and independent outcomes."""
 
 import copy
+import json
 from decimal import Decimal
 
 from cases import case, rc05, record_ybs_scope
@@ -430,7 +431,17 @@ def _originator_q4_lock(c, involvement):
     c.need(outcomes(c, app).get("AR-08") == "reportable", "Q4 application is actually HMDA reportable")
     for party in ids["parties"]:
         c.ok(
-            c.api.post(f"/applications/{app}/monitoring", {"party_id": party, "values": {"sex": "female"}}, OFFICER),
+            c.api.post(
+                f"/applications/{app}/monitoring",
+                {
+                    "party_id": party,
+                    "values": {
+                        "sex": "female",
+                        "collection_context": json.dumps({"channel": "in_person", "present": True}),
+                    },
+                },
+                OFFICER,
+            ),
             "record fictional monitoring response",
         )
     denial_profile = copy.deepcopy(d.VOSS)
@@ -439,7 +450,13 @@ def _originator_q4_lock(c, involvement):
     c.ok(
         c.api.post(
             f"/applications/{denied['app']}/monitoring",
-            {"party_id": denied["primary"], "values": {"sex": "female"}},
+            {
+                "party_id": denied["primary"],
+                "values": {
+                    "sex": "female",
+                    "collection_context": json.dumps({"channel": "in_person", "present": True}),
+                },
+            },
             OFFICER,
         ),
         "record the denied applicant's fictional monitoring response",

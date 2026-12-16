@@ -40,9 +40,13 @@ def links_of(page: str) -> set[str]:
     return {html_text.unescape(url) for url in re.findall(r'<a [^>]*href="(/[^"#]*)', page)}
 
 
-def check_links(client: TestClient, page: str) -> None:
+def check_links(client: TestClient, page: str, *, seen: set[str] | None = None) -> None:
     for link in links_of(page):
+        if seen is not None and link in seen:
+            continue
         assert client.get(link).status_code != 403, link
+        if seen is not None:
+            seen.add(link)
 
 
 def form_actions(page: str) -> list[str]:
@@ -52,19 +56,40 @@ def form_actions(page: str) -> list[str]:
 
 def read_all(client: TestClient, base: str) -> dict[str, str]:
     """Open each page of the area, each determination and the preview of each notice."""
+    seen: set[str] = set()
     pages = {name: check_page(client, f"{base}/{name}") for name in PAGES}
     for page in pages.values():
-        check_links(client, page)
+        check_links(client, page, seen=seen)
     for link in sorted(links_of(pages["determinations"])):
         if re.fullmatch(rf"{base}/determinations/\d+", link):
             pages[link] = check_page(client, link)
-            check_links(client, pages[link])
+            check_links(client, pages[link], seen=seen)
     for link in links_of(pages["notices"]):
         if link.endswith("/preview"):
             preview = client.get(link)
             assert preview.status_code != 500, link
             check(preview)
     return pages
+
+
+def test_link_checks_are_deduplicated_per_read_without_hiding_denials():
+    class Client:
+        def __init__(self):
+            self.calls = []
+
+        def get(self, url):
+            self.calls.append(url)
+            return type("Response", (), {"status_code": 403 if url == "/denied" else 200})()
+
+    client = Client()
+    seen = set()
+    check_links(client, '<a href="/same">one</a>', seen=seen)
+    check_links(client, '<a href="/same">two</a><a href="/other">three</a>', seen=seen)
+    assert sorted(client.calls) == ["/other", "/same"]
+    check_links(client, '<a href="/same">another role</a>', seen=set())
+    assert client.calls.count("/same") == 2
+    with pytest.raises(AssertionError, match="/denied"):
+        check_links(client, '<a href="/denied">denied</a>', seen=seen)
 
 
 @pytest.fixture

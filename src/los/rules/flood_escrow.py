@@ -32,7 +32,36 @@ class Assessment:
 
 def _lender_exception(ctx: RuleContext, transaction: date) -> bool | str:
     try:
-        profile = json.loads(ctx.param("flood_escrow_lender_profile"))
+        threshold = Decimal("1000000000")
+        if ctx.binding_status() != "legacy":
+            profile_row = ctx.setting(
+                "policy.native.flood_escrow_lender_profile",
+                unit="none",
+                selector="effective_date",
+                value_type="text",
+                as_of=transaction,
+            )
+            cutoff_row = ctx.setting(
+                "fzd.flood_escrow.small_institution_assets",
+                unit="USD",
+                selector="event_date",
+                value_type="decimal",
+                as_of=transaction,
+            )
+            if (
+                profile_row is None
+                or cutoff_row is None
+                or ctx.binding_status() != "matched"
+                or profile_row.bundle_id != ctx.matched_release()
+                or cutoff_row.bundle_id != ctx.matched_release()
+            ):
+                return UNKNOWN
+            threshold = cutoff_row.value
+            if not isinstance(threshold, Decimal) or not threshold.is_finite() or threshold <= 0:
+                return UNKNOWN
+            profile = json.loads(profile_row.value)
+        else:
+            profile = json.loads(ctx.param("flood_escrow_lender_profile"))
         if not isinstance(profile, dict) or type(profile.get("claim")) is not bool:
             return UNKNOWN
         if not profile["claim"]:
@@ -51,7 +80,7 @@ def _lender_exception(ctx: RuleContext, transaction: date) -> bool | str:
                 amounts.append(amount if amount.is_finite() and amount >= 0 else None)
             except (KeyError, TypeError, ValueError, InvalidOperation):
                 amounts.append(None)
-        if any(amount is not None and amount < Decimal("1000000000") for amount in amounts):
+        if any(amount is not None and amount < threshold for amount in amounts):
             return True
         if any(amount is None for amount in amounts):
             return UNKNOWN
@@ -59,7 +88,7 @@ def _lender_exception(ctx: RuleContext, transaction: date) -> bool | str:
             prior = Decimal(str(assets[str(transaction.year - 3)]))
             if not prior.is_finite() or prior < 0:
                 return UNKNOWN
-            return prior < Decimal("1000000000")
+            return prior < threshold
         return False
     except (KeyError, TypeError, ValueError, InvalidOperation, MissingFact):
         return UNKNOWN
@@ -127,6 +156,33 @@ def assess_escrow(
         transaction = ctx.as_of
     if type(transaction) is not date:
         transaction = None
+    if ctx.binding_status() != "legacy":
+        applicability = (
+            ctx.setting(
+                "fzd.flood_escrow.applicability",
+                unit="none",
+                selector="event_date",
+                value_type="object",
+                as_of=transaction,
+            )
+            if transaction is not None
+            else None
+        )
+        expected = {
+            "activities": "made, increased, extended or renewed",
+            "activity_on_or_after": "2016-01-01",
+            "collateral": "residential improved real estate or mobile home",
+            "exceptions": "paragraphs (a)(2) and (c)",
+        }
+        if (
+            applicability is None
+            or ctx.binding_status() != "matched"
+            or applicability.bundle_id != ctx.matched_release()
+            or applicability.value != expected
+        ):
+            return Assessment(
+                UNKNOWN, UNKNOWN, False, [], ("setting:fzd.flood_escrow.applicability:verified_dated_row",)
+            )
     if transaction is not None and transaction < date(2016, 1, 1):
         return Assessment(UNKNOWN, UNKNOWN, False, [], ("flood_escrow:historic_transaction",))
     lender = _lender_exception(ctx, transaction) if transaction else UNKNOWN

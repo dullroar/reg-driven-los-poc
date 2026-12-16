@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from los.clock import FixedClock
+from los.db.loader import LoadError, checked_role_catalog
+from los.errors import FactError
 from los.operations.registry import Call, all_operations, operation
+from los.services.institution import institution_name
 
 
 @operation("system.health", "GET", "/health", summary="Check that the service and its database work", public=True)
@@ -16,9 +19,8 @@ def health(call: Call) -> dict:
 @operation("system.about", "GET", "/about", summary="Institution name and the time of the clock", public=True)
 def about(call: Call) -> dict:
     """Result: `{"institution_name": text, "now": ISO timestamp, "clock_is_fixed": bool}`."""
-    found = call.rt.params.get("institution_name", call.rt.clock.today())
     return {
-        "institution_name": found[0] if found else "",
+        "institution_name": institution_name(call.rt) or "",
         "now": call.rt.clock.now(),
         "clock_is_fixed": isinstance(call.rt.clock, FixedClock),
     }
@@ -27,17 +29,38 @@ def about(call: Call) -> dict:
 @operation("system.roles", "GET", "/roles", summary="List the system roles with their labels", public=True)
 def roles(call: Call) -> dict:
     """Result: `{"items": [{"role", "label", "description", "read_only": bool}]}`, in the order of the role file."""
-    # read model
-    rows = call.rt.conn.execute("SELECT role, label, description, read_only FROM app_role ORDER BY sort_order, role")
+    rows = list(
+        call.rt.conn.execute("SELECT role, label, description, read_only FROM app_role ORDER BY sort_order, role")
+    )
+    try:
+        catalog = checked_role_catalog(call.rt.conn, call.rt.clock.today(), include_details=True)
+    except LoadError as error:
+        raise FactError(str(error)) from None
+    if catalog is None:
+        return {
+            "items": [
+                {
+                    "role": row["role"],
+                    "label": row["label"],
+                    "description": row["description"],
+                    "read_only": bool(row["read_only"]),
+                }
+                for row in rows
+            ]
+        }
+    native = {row["role"]: row for row in rows}
+    ordered = sorted(
+        (row for role, row in catalog.items() if role in native), key=lambda row: (int(row["sort_order"]), row["role"])
+    )
     return {
         "items": [
             {
                 "role": row["role"],
                 "label": row["label"],
                 "description": row["description"],
-                "read_only": bool(row["read_only"]),
+                "read_only": bool(native[row["role"]]["read_only"]) or row["read_only"] == "Y",
             }
-            for row in rows
+            for row in ordered
         ]
     }
 

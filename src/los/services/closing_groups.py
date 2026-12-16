@@ -12,6 +12,7 @@ from typing import Any, Literal
 from los.calc.eir import allocate
 from los.db.connection import transaction
 from los.errors import FactError
+from los.rules.sources import DatabaseSource
 from los.runtime import Runtime
 from los.types import new_id
 
@@ -55,6 +56,58 @@ def _amount(value: Any) -> Decimal:
         return amount.quantize(Decimal("0.01"))
     except (InvalidOperation, ValueError):
         raise FactError("Cost amounts must be nonnegative whole cents.") from None
+
+
+def _allocation_policy(rt: Runtime) -> tuple[Any, int] | None:
+    day = rt.clock.today()
+    policy = rt.params.get("eir_allocation_method", day)
+    if policy is None:
+        return None
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    binding = source.binding_status()
+    if binding == "legacy":
+        return policy
+    if binding != "matched":
+        return None
+    released = source.setting(
+        "policy.native.eir_allocation_method", day, unit="none", selector="effective_date", value_type="text"
+    )
+    return policy if released is not None and released.value == policy[0] else None
+
+
+def d22_policy(rt: Runtime, day: date) -> str:
+    """Return the dated D22 decision without inventing prior holdings."""
+    from los.suite_data import read_los_policy_adoption
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() == "legacy":
+        return "legacy"
+    if source.binding_status() != "matched":
+        return "review"
+    expected = {
+        "lender.d22.direct_cost_allocation": "direct per loan",
+        "lender.d22.old_new_stock": "record separately",
+        "lender.d22.cent_reconciliation": "reconcile cents before issue",
+        "lender.d22.missing_holdings_review": "review missing prior holdings",
+        "lender.d22.zero_purchase_not_no_holdings": (
+            "No new stock purchase does not establish no prior holdings or risk disclosure."
+        ),
+    }
+    rows = [
+        read_los_policy_adoption(rt.conn, key, day, unit="none", selector="event_date", value_type="text")
+        for key in expected
+    ]
+    if all(row.status == "before_adoption" and row.bundle_id == source.matched_release() for row in rows):
+        return "legacy"
+    if all(
+        row.status == "active"
+        and row.selected is not None
+        and row.selected.bundle_id == source.matched_release()
+        and row.selected.value == value
+        for row, value in zip(rows, expected.values(), strict=True)
+    ):
+        return "active"
+    return "review"
 
 
 def _principal(rt: Runtime, request_id: str):
@@ -127,7 +180,9 @@ def _record_group(
     borrower_versions = _borrower_versions(rt, application_id, borrower_party_id)
     if borrower_versions is None:
         raise FactError("Select an applicant who signs the note for this application.")
-    policy = rt.params.get("eir_allocation_method", rt.clock.today())
+    if d22_policy(rt, rt.clock.today()) == "review":
+        raise FactError("The dated D22 allocation decision needs review.")
+    policy = _allocation_policy(rt)
     if policy is None or policy[0] != "pro_rata_by_principal":
         raise FactError("The current EIR allocation policy is unavailable or unsupported.")
     normalized = []
@@ -313,7 +368,7 @@ def group_cost_shares(rt: Runtime, credit_request_id: str) -> GroupShares:
             return GroupShares(
                 "review", reason="The recorded borrower no longer signs for this application.", group_id=group_id
             )
-        policy = rt.params.get("eir_allocation_method", rt.clock.today())
+        policy = _allocation_policy(rt)
         if policy is None or policy[0] != snapshot["policy_method"] or policy[1] != row["policy_version_id"]:
             return GroupShares("review", reason="Allocation policy changed; recertify the group.", group_id=group_id)
         try:
@@ -325,6 +380,22 @@ def group_cost_shares(rt: Runtime, credit_request_id: str) -> GroupShares:
                     )
         except FactError:
             return GroupShares("review", reason="A group principal is missing; recertify the group.", group_id=group_id)
+        try:
+            recorded_day = date.fromisoformat(row["recorded_at"][:10])
+            decision = d22_policy(rt, recorded_day)
+            if decision == "review":
+                return GroupShares("review", reason="D22: The dated cost decision needs review.", group_id=group_id)
+            if decision == "active":
+                members = {member["credit_request_id"] for member in snapshot["members"]}
+                for cost in snapshot["costs"]:
+                    amount = _amount(cost["amount"])
+                    allocations = cost["shares"]
+                    if not isinstance(allocations, dict) or not set(allocations) <= members:
+                        raise ValueError
+                    if sum((_amount(value) for value in allocations.values()), Decimal(0)) != amount:
+                        raise ValueError
+        except (KeyError, TypeError, ValueError, FactError):
+            return GroupShares("review", reason="D22: Shared costs do not reconcile to exact cents.", group_id=group_id)
         shares = tuple(
             CostShare(
                 group_id,

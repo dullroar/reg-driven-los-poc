@@ -1,0 +1,8 @@
+spec_name,where_it_went,reason
+addresses,entity address,"A list of records with a child entity in architecture section 6. The columns are attributes of address."
+structures,entity structure,"A list of records with a child entity in architecture section 6. The columns are attributes of structure."
+prior_liens,entity prior_lien,"A list of records with a child entity in architecture section 6. The columns are attributes of prior_lien."
+income_lines,entity income_line,"A list of records with a child entity in architecture section 6. The columns are attributes of income_line."
+repayment_sources,entity repayment_source,"A list of records with a child entity in architecture section 6. The columns are attributes of repayment_source."
+scores,entity credit_score,"A list of records with a child entity in architecture section 6. The columns are attributes of credit_score."
+policy,entity insurance_policy,"Section 3.12 gives the policy as one Record. The catalog splits it into the attributes of the entity insurance_policy."

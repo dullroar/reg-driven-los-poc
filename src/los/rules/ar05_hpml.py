@@ -29,10 +29,10 @@ annual tables `conforming_limit` and `hpml_appraisal_exemption`.
 """
 
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from los.rules.base import INDETERMINATE, UNKNOWN, MissingFact, Result, RuleContext, rule
+from los.rules.base import INDETERMINATE, UNKNOWN, DictSource, MissingFact, Result, RuleContext, rule
 from los.spec import implements
 
 HPML = "hpml"
@@ -51,6 +51,7 @@ DEFINITION_CITES = ("12 CFR 1026.35(a)(1)",)
 # 12 CFR 1026.35(b)(2)(i)(C) and (c)(2)(vi) state "twelve months or less" in the text of the rule.
 # No parameter carries this value yet, and the step file fixes it. See the notes of the draft.
 BRIDGE_LOAN_MAX_TERM_MONTHS = 12
+PRINCIPAL_FIELDS = ("note_amount", "commitment_amount", "approved_amount", "requested_amount")
 
 
 @rule("AR-05", subject="credit_request", depends_on=("AR-03", "AR-02", "AR-22"), outcomes=OUTCOMES, version="2")
@@ -77,8 +78,42 @@ def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
 
     pricing_id, rate_set_date = _latest_pricing_terms(ctx, credit_request_id)
     rate_spread = ctx.fact("pricing_terms", pricing_id, "rate_spread")
+    apor_date = ctx.fact("pricing_terms", pricing_id, "apor_table_date")
+    apor = ctx.fact("pricing_terms", pricing_id, "apor")
+    apr = ctx.fact("pricing_terms", pricing_id, "apr")
+    rate_type = ctx.fact("pricing_terms", pricing_id, "rate_type")
+    term = ctx.fact("pricing_terms", pricing_id, "apor_term_used")
+    months = ctx.fact("pricing_terms", pricing_id, "apor_comparable_term_months")
+    current_months = ctx.fact("credit_request", credit_request_id, "term_months", default=None)
+    if (
+        not isinstance(rate_set_date, date)
+        or rate_set_date > ctx.as_of
+        or not isinstance(apor_date, date)
+        or apor_date > rate_set_date
+        or (rate_set_date - apor_date).days > 7
+        or rate_type not in {"fixed", "adjustable"}
+        or not isinstance(term, int)
+        or term <= 0
+        or apr - apor != rate_spread
+        or (current_months is not None and current_months != months)
+        or not ctx.hpml_apor_matches(rate_type, months, rate_set_date, term, apor_date, apor)
+    ):
+        raise MissingFact("pricing_terms", pricing_id, "comparable_apor_evidence")
     first_lien = ctx.fact("collateral_link", link_id, "lien_position") <= 1
-    threshold, lien_kind = _threshold(ctx, credit_request_id, first_lien, rate_set_date)
+    threshold, lien_kind = _threshold(ctx, credit_request_id, first_lien, rate_set_date, collateral_id, pricing_id)
+    source_row = next((row for row in reversed(ctx.setting_reads) if row.key == "hpml.rate_spread_thresholds"), None)
+    threshold_receipt = (
+        {
+            "bundle_id": source_row.bundle_id,
+            "row_id": source_row.row_id,
+            "as_of": source_row.as_of,
+            "pricing_id": pricing_id,
+            "link_id": link_id,
+            "threshold": str(threshold),
+        }
+        if source_row is not None
+        else None
+    )
 
     if rate_spread < threshold:
         return Result(
@@ -86,11 +121,13 @@ def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
             details=_details(
                 rate_spread=str(rate_spread),
                 threshold=str(threshold),
+                threshold_receipt=threshold_receipt,
                 principal_dwelling_collateral_id=collateral_id,
             ),
             rationale=(
                 f"The rate spread {rate_spread} is below the {lien_kind} threshold {threshold}, "
-                "so the loan is not a higher-priced mortgage loan."
+                "so the loan is not a higher-priced mortgage loan. "
+                "This determination is provisional until the executed principal is checked at consummation."
             ),
             cites=DEFINITION_CITES,
         )
@@ -150,6 +187,7 @@ def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
         details=_details(
             rate_spread=str(rate_spread),
             threshold=str(threshold),
+            threshold_receipt=threshold_receipt,
             escrow_required=escrow_required,
             escrow_exemption=escrow_exemption,
             appraisal_required=appraisal_required,
@@ -162,6 +200,7 @@ def hpml(ctx: RuleContext, credit_request_id: str) -> Result:
         rationale=(
             f"The rate spread {rate_spread} is at or above the {lien_kind} threshold {threshold}, "
             "so the loan is a higher-priced mortgage loan. "
+            "This result is provisional until the executed principal is checked at consummation. "
             f"Escrow: {_requirement_text(escrow_required, escrow_exemption)}; "
             f"appraisal: {_requirement_text(appraisal_required, appraisal_exemption)}; "
             f"second appraisal: {second_appraisal_status.replace('_', ' ')}."
@@ -203,33 +242,130 @@ def _latest_pricing_terms(ctx: RuleContext, credit_request_id: str) -> tuple[str
     return latest
 
 
-def _threshold(ctx: RuleContext, credit_request_id: str, first_lien: bool, rate_set_date: date) -> tuple[Decimal, str]:
+def _threshold(
+    ctx: RuleContext, credit_request_id: str, first_lien: bool, rate_set_date: date, collateral_id: str, pricing_id: str
+) -> tuple[Decimal, str]:
     """Return the spread threshold of 12 CFR 1026.35(a)(1) and a short name of the lien kind."""
+    binding = _binding(ctx)
+    if binding not in ("legacy", "matched"):
+        raise MissingFact("parameter", "hpml.rate_spread_thresholds", "verified_release")
+
+    def checked_spreads() -> dict[str, Decimal] | None:
+        if binding == "legacy":
+            return None
+        row = ctx.setting(
+            "hpml.rate_spread_thresholds",
+            unit="none",
+            selector="rate_set_date",
+            value_type="object",
+            as_of=rate_set_date,
+        )
+        if (
+            row is None
+            or not isinstance(row.value, dict)
+            or row.value.get("operator") != "ge"
+            or row.value.get("unit") != "percentage_point"
+        ):
+            raise MissingFact("parameter", "hpml.rate_spread_thresholds", "dated_row")
+        try:
+            spreads = {
+                name: Decimal(row.value[name])
+                for name in ("subordinate_lien", "first_lien_above_limit", "first_lien_at_or_below_limit")
+            }
+            if any(not value.is_finite() or value < 0 for value in spreads.values()):
+                raise ValueError
+        except (KeyError, TypeError, ValueError, ArithmeticError):
+            raise MissingFact("parameter", "hpml.rate_spread_thresholds", "invalid_row") from None
+        return spreads
+
     if not first_lien:
-        return ctx.param("hpml_spread_subordinate"), "subordinate lien"
+        spreads = checked_spreads()
+        return (
+            spreads["subordinate_lien"] if spreads is not None else ctx.param("hpml_spread_subordinate")
+        ), "subordinate lien"
     year = rate_set_date.year
-    limit = ctx.param(f"conforming_limit.{year}.baseline_1_unit")  # check_rule_reads: ignore (annual table)
-    if _loan_amount(ctx, credit_request_id) > limit:
-        return ctx.param("hpml_spread_first_lien_jumbo"), "first lien jumbo"
-    return ctx.param("hpml_spread_first_lien_conforming"), "first lien conforming"
+    name = f"conforming_limit.{year}.baseline_1_unit"
+    limit = ctx.param(name, as_of=rate_set_date)  # check_rule_reads: ignore (annual table)
+    if ctx.national_baseline_status(name, rate_set_date) == "review":
+        raise MissingFact("parameter", name, "verified_release")
+    amount = _loan_amount(ctx, credit_request_id)
+    if amount > limit:
+        evidence = ctx.fact("credit_request", credit_request_id, "hpml_limit_evidence")
+        county = ctx.fact("collateral", collateral_id, "county_fips")
+        units = ctx.fact("collateral", collateral_id, "residential_units")
+        if (
+            not isinstance(evidence, dict)
+            or evidence.get("collateral_id") != collateral_id
+            or evidence.get("county_fips") != county
+            or evidence.get("units") != units
+            or evidence.get("year") != year
+            or evidence.get("rate_set_date") != rate_set_date.isoformat()
+            or evidence.get("pricing_terms_id") != pricing_id
+            or not ctx.matched_release()
+            or evidence.get("bundle_id") != ctx.matched_release()
+        ):
+            raise MissingFact("credit_request", credit_request_id, "hpml_limit_evidence")
+        try:
+            applicable = Decimal(evidence["amount"])
+        except (KeyError, TypeError, ValueError):
+            raise MissingFact("credit_request", credit_request_id, "hpml_limit_evidence") from None
+        if not applicable.is_finite() or applicable < limit or not evidence.get("source_sha256"):
+            raise MissingFact("credit_request", credit_request_id, "hpml_limit_evidence")
+        if binding == "matched":
+            county_source = ctx.setting(
+                "hpml.fhfa.county_limits",
+                unit="none",
+                selector="rate_set_date",
+                value_type="object",
+                as_of=rate_set_date,
+            )
+            if (
+                county_source is None
+                or county_source.bundle_id != ctx.matched_release()
+                or not isinstance(county_source.value, dict)
+                or county_source.value.get("format") != "xlsx"
+                or county_source.value.get("area_keys") != "state FIPS and county FIPS"
+                or county_source.value.get("unit_columns") != "one, two, three and four units"
+                or county_source.value.get("sha256") != evidence["source_sha256"]
+            ):
+                raise MissingFact("setting", "hpml.fhfa.county_limits", "verified_dated_row")
+        limit = applicable
+    spreads = checked_spreads()
+    if amount > limit:
+        return (
+            spreads["first_lien_above_limit"] if spreads is not None else ctx.param("hpml_spread_first_lien_jumbo")
+        ), "first lien jumbo"
+    return (
+        spreads["first_lien_at_or_below_limit"]
+        if spreads is not None
+        else ctx.param("hpml_spread_first_lien_conforming")
+    ), "first lien conforming"
 
 
 def _loan_amount(ctx: RuleContext, credit_request_id: str) -> Decimal:
     """Return the first amount that has a fact: note, commitment, approved, requested (architecture 9)."""
-    amount = ctx.fact("credit_request", credit_request_id, "note_amount", default=None)
-    if amount is None:
-        amount = ctx.fact("credit_request", credit_request_id, "commitment_amount", default=None)
-    if amount is None:
-        amount = ctx.fact("credit_request", credit_request_id, "approved_amount", default=None)
-    if amount is None:
-        amount = ctx.fact("credit_request", credit_request_id, "requested_amount")
-    return amount
+    for field in PRINCIPAL_FIELDS:
+        amount = ctx.fact(  # check_rule_reads: ignore (fixed fields)
+            "credit_request", credit_request_id, field, default=None
+        )
+        if amount == UNKNOWN:
+            raise MissingFact("credit_request", credit_request_id, field)
+        if amount is not None:
+            return amount
+    raise MissingFact("credit_request", credit_request_id, "requested_amount")
 
 
 def _short_bridge_loan(ctx: RuleContext, credit_request_id: str) -> bool:
     if not ctx.fact("credit_request", credit_request_id, "bridge_loan", default=False):
         return False
     return ctx.fact("credit_request", credit_request_id, "term_months") <= BRIDGE_LOAN_MAX_TERM_MONTHS
+
+
+def _binding(ctx: RuleContext) -> str:
+    # The standalone dictionary fixture has no binding, even when a test supplies APOR callbacks.
+    if isinstance(ctx._source, DictSource) and not callable(getattr(ctx._source, "binding_status", None)):
+        return "legacy"
+    return ctx.binding_status()
 
 
 def _escrow_exemption(ctx: RuleContext, credit_request_id: str, collateral_id: str) -> str:
@@ -244,7 +380,43 @@ def _escrow_exemption(ctx: RuleContext, credit_request_id: str, collateral_id: s
         return "reverse_mortgage"
     if ctx.fact("credit_request", credit_request_id, "pace_financing", default=False):
         return "pace"
-    # Only an explicit Y gives the exemption. N or Unknown keeps the escrow requirement (OI-02).
+    binding = _binding(ctx)
+    if binding == "review":
+        raise MissingFact("parameter", "hpml_small_creditor_escrow_exempt", "verified_release")
+    if binding == "matched":
+        closing = ctx.fact("credit_request", credit_request_id, "expected_closing_date", default=None)
+        if not isinstance(closing, date):
+            raise MissingFact("credit_request", credit_request_id, "expected_closing_date")
+        policy = ctx.setting(
+            "lender.d09.default_exemption", unit="none", selector="event_date", value_type="text", as_of=closing
+        )
+        independent = ctx.setting(
+            "lender.d09.independent_exception_support",
+            unit="none",
+            selector="event_date",
+            value_type="text",
+            as_of=closing,
+        )
+        if policy is not None or independent is not None:
+            if (
+                policy is None
+                or independent is None
+                or policy.value != "no default claim"
+                or independent.value != "dated independently reviewed evidence for selected exception"
+            ):
+                raise MissingFact("parameter", "lender.d09", "policy_review")
+            # A default denial does not assert that a documented exception exists.
+            return ""
+        historic = ctx.setting(
+            "policy.native.hpml_small_creditor_escrow_exempt",
+            unit="none",
+            selector="consummation_date",
+            value_type="boolean",
+            as_of=closing,
+        )
+        if historic is None:
+            raise MissingFact("parameter", "hpml_small_creditor_escrow_exempt", "dated_row")
+        return "small_creditor" if historic.value is True else ""
     if ctx.param("hpml_small_creditor_escrow_exempt") == "Y":
         return "small_creditor"
     return ""
@@ -260,7 +432,21 @@ def _appraisal_exemption(ctx: RuleContext, credit_request_id: str, collateral_id
         closing = ctx.fact("credit_request", credit_request_id, "expected_closing_date")
         if not isinstance(closing, date) or closing < rate_set_date:
             raise MissingFact("credit_request", credit_request_id, "expected_closing_date")
-        limit = ctx.param(f"hpml_appraisal_exemption.{closing.year}.amount")  # check_rule_reads: ignore (annual table)
+        if _binding(ctx) == "matched":
+            selected = ctx.setting(
+                "hpml.appraisal.small_loan_exemption",
+                unit="USD",
+                selector="consummation_date",
+                value_type="decimal",
+                as_of=closing,
+            )
+            if selected is None:
+                raise MissingFact("parameter", "hpml.appraisal.small_loan_exemption", "dated_row")
+            limit = selected.value
+        else:
+            limit = ctx.param(  # check_rule_reads: ignore (annual table)
+                f"hpml_appraisal_exemption.{closing.year}.amount"
+            )
         if _loan_amount(ctx, credit_request_id) <= limit:
             return "small_loan"
     except MissingFact as error:
@@ -268,7 +454,27 @@ def _appraisal_exemption(ctx: RuleContext, credit_request_id: str, collateral_id
         # With no usable date, a large loan can proceed only within the published
         # current and following-year horizon. G-05 rechecks any saved exemption.
         closing = ctx.fact("credit_request", credit_request_id, "expected_closing_date", default=None)
-        if not isinstance(closing, date) or closing < rate_set_date:
+        if (not isinstance(closing, date) or closing < rate_set_date) and _binding(ctx) == "matched":
+            as_of = max(rate_set_date, ctx.as_of)
+            current = ctx.setting(
+                "hpml.appraisal.small_loan_exemption",
+                unit="USD",
+                selector="consummation_date",
+                value_type="decimal",
+                as_of=as_of,
+            )
+            following = ctx.setting(
+                "hpml.appraisal.small_loan_exemption",
+                unit="USD",
+                selector="consummation_date",
+                value_type="decimal",
+                as_of=date(as_of.year + 1, 1, 1),
+            )
+            if current is not None:
+                ceiling = max(current.value, following.value if following is not None else current.value)
+                if _loan_amount(ctx, credit_request_id) > ceiling:
+                    small_loan_error = None
+        if (not isinstance(closing, date) or closing < rate_set_date) and _binding(ctx) != "matched":
             try:
                 year = max(rate_set_date.year, ctx.as_of.year)
                 current = ctx.param(  # check_rule_reads: ignore (annual table)
@@ -325,10 +531,36 @@ def _resale_appraisal(ctx: RuleContext, request_id: str, collateral_id: str) -> 
     days_held = (contract_on - acquired_on).days
     if days_held < 0:
         raise InvalidResaleChronology
-    if days_held <= ctx.param("hpml_second_appraisal_days_1"):
-        increase_pct = ctx.param("hpml_second_appraisal_pct_1")
-    elif days_held <= ctx.param("hpml_second_appraisal_days_2"):
-        increase_pct = ctx.param("hpml_second_appraisal_pct_2")
+    if _binding(ctx) == "matched":
+        selected = ctx.setting(
+            "hpml.resale_appraisal_conditions", unit="none", selector="event_date", value_type="table"
+        )
+        if selected is None or len(selected.value) != 2:
+            raise MissingFact("parameter", "hpml.resale_appraisal_conditions", "dated_row")
+        try:
+            rows = selected.value
+            bounds = [(int(r["days_min"]), int(r["days_max"])) for r in rows]
+            if (
+                bounds[0][0] != 0
+                or bounds[0][1] < 0
+                or bounds[1][0] != bounds[0][1] + 1
+                or bounds[1][1] < bounds[1][0]
+                or any(r["increase_operator"] != "gt" for r in rows)
+            ):
+                raise ValueError
+            first_days, second_days = (end for _, end in bounds)
+            first_pct, second_pct = (Decimal(r["increase_percent"]) for r in rows)
+            if any(not p.is_finite() or p < 0 for p in (first_pct, second_pct)):
+                raise ValueError
+        except (KeyError, TypeError, ValueError, InvalidOperation):
+            raise MissingFact("parameter", "hpml.resale_appraisal_conditions", "invalid_row") from None
+    else:
+        first_days, second_days = ctx.param("hpml_second_appraisal_days_1"), ctx.param("hpml_second_appraisal_days_2")
+        first_pct, second_pct = ctx.param("hpml_second_appraisal_pct_1"), ctx.param("hpml_second_appraisal_pct_2")
+    if days_held <= first_days:
+        increase_pct = first_pct
+    elif days_held <= second_days:
+        increase_pct = second_pct
     else:
         _require_prior_sale_review(ctx, request_id, collateral_id, ("seller_acquisition_date", "contract_date"))
         return False, "The seller acquired the dwelling outside the resale window."
@@ -365,6 +597,15 @@ def _require_prior_sale_review(ctx: RuleContext, request_id: str, collateral_id:
         )
     ):
         raise MissingFact("credit_request", request_id, "hpml_prior_sale_evidence")
+    pricing_versions = evidence.get("pricing_versions")
+    pricing_ids = ctx.children("credit_request", request_id, "pricing_terms")
+    if not isinstance(pricing_versions, dict) or set(pricing_versions) != set(pricing_ids):
+        raise MissingFact("credit_request", request_id, "hpml_prior_sale_evidence")
+    for pricing_id in pricing_ids:
+        for field in ("rate_set_date", "rate_spread", "note_rate", "rate_type", "apr"):
+            ctx.fact("pricing_terms", pricing_id, field, default=None)  # check_rule_reads: ignore (fixed fields)
+            if pricing_versions[pricing_id].get(field) != ctx.facts_read.get(f"pricing_terms:{pricing_id}:{field}"):
+                raise MissingFact("credit_request", request_id, "hpml_prior_sale_evidence")
     document_versions = evidence.get("document_versions")
     documents = (evidence.get("document_id"), evidence.get("contract_document_id"))
     if not isinstance(document_versions, dict) or any(not isinstance(doc, str) or not doc for doc in documents):
@@ -411,6 +652,7 @@ def _details(
     second_appraisal_status: str = "not_required",
     second_appraisal_reason: str = "",
     principal_dwelling_collateral_id: str = "",
+    threshold_receipt: dict | None = None,
 ) -> dict[str, Any]:
     """Give every outcome the same keys, because gates, screens and reports read them."""
     return {
@@ -424,4 +666,5 @@ def _details(
         "second_appraisal_status": second_appraisal_status,
         "second_appraisal_reason": second_appraisal_reason,
         "principal_dwelling_collateral_id": principal_dwelling_collateral_id,
+        **({"threshold_receipt": threshold_receipt} if threshold_receipt is not None else {}),
     }

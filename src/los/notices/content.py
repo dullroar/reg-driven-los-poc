@@ -23,10 +23,10 @@ from los.deadlines import conditions as _conditions  # noqa: F401  (registers th
 from los.errors import ControlError, FactError
 from los.notices.render import (
     FREE_REPORT_DAYS,
+    _creditor_name,
     _fact,
     _fictional,
     _key_factors,
-    _param,
     _ranked_reasons,
     incomplete_notice_data,
 )
@@ -67,8 +67,8 @@ def n02_data(rt: Runtime, application_id: str, sent_at: datetime | None = None) 
     marked = last_event(rt, application_id, "state_changed")
     reason = str(marked.payload.get("reason", "")) if marked is not None else ""
     items = reason.removeprefix(_MISSING_PREFIX).split("; ") if reason.startswith(_MISSING_PREFIX) else []
-    data = incomplete_notice_data(rt, items)
     sent_day = (sent_at or rt.clock.now()).astimezone(ZoneInfo(INSTITUTION_ZONE)).date()
+    data = incomplete_notice_data(rt, items, as_of=sent_day)
     data["respond_by"] = add_days(sent_day, int(data["cure_days"]), "CD", rt.calendars)
     return data
 
@@ -219,6 +219,8 @@ def n04_data(rt: Runtime, application_id: str, credit_request_id: str | None = N
 
     assessment = assess_current_eir(rt, request_id)
     group_id = assessment.group.group_id
+    if assessment.status == "review" and assessment.reason.startswith("D22:"):
+        raise ControlError(assessment.reason, spec_ids=("N-04",))
     if group_id and assessment.terms_id != terms_id:
         raise ControlError("The current pricing terms need review.", spec_ids=("N-04",))
     if group_id:
@@ -284,7 +286,7 @@ def n04_data(rt: Runtime, application_id: str, credit_request_id: str | None = N
             }
         )
     return {
-        "creditor_name": _param(rt, "institution_name"),
+        "creditor_name": _creditor_name(rt),
         "credit_request_id": request_id,
         "closing_group_id": group_id,
         "eir_fingerprint": assessment.fingerprint if group_id else None,
@@ -306,17 +308,22 @@ def n04_data(rt: Runtime, application_id: str, credit_request_id: str | None = N
 @implements("N-05")
 def n05_data(rt: Runtime, application_id: str, credit_request_id: str | None = None) -> dict[str, Any]:
     """Build the data of N-05. The notice applies when the institution offers differential rates."""
-    if _param(rt, "offers_differential_rates") is not True:
+    from los.deadlines.rdd_rights import differential_rates
+
+    rates = differential_rates(rt, rt.clock.today())
+    if rates is None:
+        raise ControlError("The differential-rate setting needs review.", spec_ids=("N-05",))
+    if rates is not True:
         raise ControlError(
             "The institution does not offer differential rates. N-05 does not apply.", spec_ids=("N-05",)
         )
-    return {"creditor_name": _param(rt, "institution_name")}
+    return {"creditor_name": _creditor_name(rt)}
 
 
 @implements("N-10")
 def n10_data(rt: Runtime, application_id: str, credit_request_id: str | None = None) -> dict[str, Any]:
     """Build the data of N-10. The notice holds no monitoring information (it is restricted data)."""
-    return {"creditor_name": _param(rt, "institution_name")}
+    return {"creditor_name": _creditor_name(rt)}
 
 
 # -- N-06, N-07 --------------------------------------------------------------------------------------
@@ -352,7 +359,7 @@ def n06_data(rt: Runtime, application_id: str, credit_request_id: str | None = N
             spec_ids=("N-06", "N-07"),
         )
     return {
-        "creditor_name": _param(rt, "institution_name"),
+        "creditor_name": _creditor_name(rt),
         "credit_request_id": request_id,
         "flood_buildings": buildings,
         # Preserve the one-building draft fields for callers that already display them.
@@ -374,7 +381,7 @@ def n07_data(rt: Runtime, application_id: str, credit_request_id: str | None = N
     if not (projection.required_collateral_ids or projection.conditional_collateral_ids):
         raise ControlError("Review the property and basis of the flood escrow notice.", spec_ids=("N-07", "AR-16"))
     return {
-        "creditor_name": _param(rt, "institution_name"),
+        "creditor_name": _creditor_name(rt),
         "credit_request_id": request_id,
         "escrow_collateral_ids": list(projection.collateral_ids),
         "property": "; ".join(_place(rt, collateral_id) for collateral_id in projection.collateral_ids),
@@ -409,7 +416,7 @@ def _summary(rt: Runtime, application_id: str, credit_request_id: str | None) ->
         )
     return {
         "summary_line": SUMMARY_LINE,
-        "creditor_name": _param(rt, "institution_name"),
+        "creditor_name": _creditor_name(rt),
         "loan_amount": _fact(rt, "credit_request", request_id, "requested_amount"),
         "term_months": _fact(rt, "credit_request", request_id, "term_months"),
         "note_rate": _fact(rt, "pricing_terms", terms_id, "note_rate"),
@@ -628,7 +635,7 @@ def score_notice_data(
         raise FactError("Each notice recipient needs a legal name.")
     route = bases[0].route
     data: dict[str, Any] = {
-        "creditor_name": _param(rt, "institution_name"),
+        "creditor_name": _creditor_name(rt),
         "addressees": names,
         "score_notice_route": route,
         "section_609g_combined": route == "n13_d",
@@ -709,7 +716,7 @@ def n12_data(rt: Runtime, application_id: str, credit_request_id: str | None = N
     report_id, score_id = _used_for_pricing(rt, application_id, credit_request_id, "N-12")
     report_ids = dict.fromkeys([report_id, *_decision_report_ids(rt, application_id)])
     return {
-        "creditor_name": _param(rt, "institution_name"),
+        "creditor_name": _creditor_name(rt),
         "agencies": [_agency(rt, found) for found in report_ids],
         "free_report_days": FREE_REPORT_DAYS,
         "scores": [_score(rt, report_id, score_id)],
@@ -722,7 +729,7 @@ def n13_data(rt: Runtime, application_id: str, credit_request_id: str | None = N
     report_id, score_id = _used_for_pricing(rt, application_id, credit_request_id, "N-13")
     score = _score(rt, report_id, score_id)
     return {
-        "creditor_name": _param(rt, "institution_name"),
+        "creditor_name": _creditor_name(rt),
         "agency": _agency(rt, report_id),
         "score": score,
         "bars": _score_bars(score),
@@ -749,7 +756,7 @@ def committee_notice_data(rt: Runtime, event: Event) -> dict[str, Any]:
     if upheld and not reasons:
         raise FactError("An upheld denial needs at least one reason.", spec_ids=("N-09",))
     return {
-        "creditor_name": _param(rt, "institution_name"),
+        "creditor_name": _creditor_name(rt),
         "decision": "Denial upheld" if upheld else "Denial reversed",
         "decided_on": event.occurred_at.astimezone(ZoneInfo(INSTITUTION_ZONE)).date().isoformat(),
         "reasons": reasons,
@@ -765,7 +772,7 @@ def n11_data(rt: Runtime, application_id: str, credit_request_id: str | None = N
     if not counties:
         raise FactError("The territory notice needs the counties of the financed operations from AR-12.")
     return {
-        "creditor_name": _param(rt, "institution_name"),
+        "creditor_name": _creditor_name(rt),
         "borrower_name": _borrower_name(rt, application_id),
         "locations": [f"county code {county}" for county in counties],
         "credit_type": _label(rt, "credit_request.credit_form", _fact(rt, "credit_request", request_id, "credit_form")),

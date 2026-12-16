@@ -19,6 +19,7 @@ from los.web import routes as route_package
 from los.web.deps import (
     TEMPLATES,
     UserDep,
+    can_open_independent_review,
     error_context,
     operate,
     redirect,
@@ -114,6 +115,7 @@ _TERMS = tuple(
         (r"\bthe file documentation\b", "the documentation in the application"),
         (r"\bthe result of\b", "the outcome of"),
         (r"\bresult, date\b", "outcome, date"),
+        (r"\b(?:credit )?request proceeds screen\b", "credit request proceeds screen"),
         (r"\bRequest the demographic\b", "Ask for the demographic"),
         (r"\bright to request\b", "right to ask for"),
         (r"\brecent requests for the credit report\b", "recent inquiries about the credit report"),
@@ -127,6 +129,10 @@ _TERMS = tuple(
 def plain(text: Any, known: dict[str, str] | None = None) -> str:
     """Stored text (a rationale, a task title) in the words of the screen: names for IDs, words for codes."""
     out = str(text or "")
+    out = out.replace(
+        "setting:lender.d15.request_proceeds_screen:supported_dated_row is not known",
+        "the dated credit request proceeds screening policy is unavailable and needs review",
+    )
     for key in sorted(known or {}, key=len, reverse=True):
         out = re.sub(rf"(?<![\w-]){re.escape(key)}(?![\w-])", lambda _m, k=key: known[k], out)
     out = facts_in_words(out)
@@ -373,6 +379,7 @@ def _overview_page(request: Request, application_id: str, *, error=None, status_
         known=_known_names(request, data),
         buttons=buttons,
         can_intent=data["status"] in ("inquiry", "received"),
+        can_open_review=can_open_independent_review(request, application_id),
         can_supply=data["status"] == "incomplete" and "received" in allowed,
         methods=methods,
         organizations=organizations.data["items"] if organizations.ok else [],
@@ -647,19 +654,12 @@ def _parameter_values(request: Request, name: str) -> list[Any]:
     return [version["value"] for version in outcome.data["versions"]]
 
 
-def _parameter_now(request: Request, name: str) -> Any:
-    outcome = operate(request, "parameters.list")
-    if not outcome.ok:
-        raise _fail(outcome)
-    return next((item["value"] for item in outcome.data["items"] if item["parameter"] == name), "Not recorded")
-
-
 def _credit_reports_page(request: Request, application_id: str, party_id: str, *, posted=None, outcome=None):
     overview = _overview(request, application_id)
     party = next((p for p in overview["parties"] if p["party_id"] == party_id), None)
     if party is None:
         raise HTTPException(status_code=404, detail="The party is not on the application.")
-    listed = operate(request, "credit_reports.list", path={"party_id": party_id})
+    listed = operate(request, "credit_reports.list", path={"party_id": party_id}, query={"simulator_range": "true"})
     if not listed.ok:
         raise _fail(listed)
     groups = [
@@ -681,8 +681,7 @@ def _credit_reports_page(request: Request, application_id: str, party_id: str, *
         is_final=overview["is_final"],
         reports=listed.data["items"],
         simulator_names=_parameter_values(request, "credit_bureau_name"),
-        score_min=_parameter_now(request, "credit_bureau_score_min"),
-        score_max=_parameter_now(request, "credit_bureau_score_max"),
+        simulator_range=listed.data["simulator_range"],
         groups=groups,
     )
 

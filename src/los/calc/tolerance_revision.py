@@ -4,6 +4,7 @@ Callers must authenticate each disclosure and document before constructing a
 Revision. This helper does not accept a caller's statement that a revision is valid.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
@@ -42,6 +43,9 @@ def revised_baseline(
     consummation: date,
     first_cd: date | None,
     calendars: Calendars,
+    clock: Callable[[str, date, int], int | None] | None = None,
+    aggregate_threshold: Callable[[date], Decimal | None] | None = None,
+    construction_limits: Callable[[date], tuple[int, int] | None] | None = None,
 ) -> dict[str, Decimal]:
     """Apply only a change shown to affect a charge and timely disclosed.
 
@@ -88,16 +92,29 @@ def revised_baseline(
                 evidence is None
                 or evidence.initial_construction is not True
                 or evidence.original_reservation is not True
-                or evidence.expected_settlement_on <= evidence.original_on + timedelta(days=60)
-                or revision.provided_on >= consummation - timedelta(days=60)
+            ):
+                continue
+            limits = construction_limits(revision.information_on) if construction_limits else (60, 60)
+            if limits is None:
+                raise ValueError("dated construction revision policy needs review")
+            expected_days, prior_days = limits
+            if (
+                evidence.expected_settlement_on <= evidence.original_on + timedelta(days=expected_days)
+                or revision.provided_on >= consummation - timedelta(days=prior_days)
                 or (evidence.permit_issued_on is not None and evidence.permit_issued_on <= evidence.original_on)
             ):
                 continue
-        timely = revision.provided_on <= add_days(revision.information_on, 3, BD_G, calendars) and (
+        info_days = clock("DL-04", revision.information_on, 3) if clock else 3
+        receipt_days = (
+            clock("DL-04 receipt", revision.received_on, 4) if clock and revision.disclosure_kind == "LE" else 4
+        )
+        if info_days is None or receipt_days is None:
+            raise ValueError("dated revision timing policy needs review")
+        timely = revision.provided_on <= add_days(revision.information_on, info_days, BD_G, calendars) and (
             revision.disclosure_kind != "LE"
             or (
                 (first_cd is None or revision.provided_on < first_cd)
-                and add_days(revision.received_on, 4, BD_P, calendars) <= consummation
+                and add_days(revision.received_on, receipt_days, BD_P, calendars) <= consummation
             )
         )
         for key, value in revision.increases.items():
@@ -112,7 +129,10 @@ def revised_baseline(
                         group_reference += value
                 else:
                     pending[key] = pending.get(key, Decimal(0)) + value
-        if group_reference and sum(pending.values(), Decimal(0)) > group_reference * Decimal("0.10"):
+        threshold = aggregate_threshold(revision.information_on) if aggregate_threshold and pending else Decimal("0.10")
+        if threshold is None:
+            raise ValueError("dated aggregate revision policy needs review")
+        if group_reference and sum(pending.values(), Decimal(0)) > group_reference * threshold:
             if timely and all(revision.disclosed.get(key) == result[key] + value for key, value in pending.items()):
                 for key, value in pending.items():
                     result[key] += value
@@ -147,6 +167,7 @@ def credit_revision_baseline(
     consummation: date,
     first_cd: date | None,
     calendars: Calendars,
+    clock: Callable[[str, date, int], int | None] | None = None,
 ) -> Decimal | None:
     """Return the baseline only when both actual disclosed credit totals are known.
 
@@ -176,6 +197,11 @@ def credit_revision_baseline(
         cause_document,
     )
     applied = revised_baseline(
-        {"credit": ("zero", Decimal(0))}, [revision], consummation=consummation, first_cd=first_cd, calendars=calendars
+        {"credit": ("zero", Decimal(0))},
+        [revision],
+        consummation=consummation,
+        first_cd=first_cd,
+        calendars=calendars,
+        clock=clock,
     )
     return after if applied["credit"] == difference else before

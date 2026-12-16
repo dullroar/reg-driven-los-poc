@@ -6,6 +6,7 @@ from decimal import Decimal
 
 import pytest
 
+import los.calc.apor  # noqa: F401 (registers the APOR table loader)
 import los.operations.documents  # noqa: F401 (registers document-link events)
 from los.controls import AUTHORIZE_VS_RELEASE, record_compensating_control
 from los.deadlines.conditions import condition_state
@@ -55,6 +56,34 @@ def _determine(rt, rule_id, subject_id, outcome, **details):
     )
 
 
+def _real_non_hpml(rt, request_id=REQUEST, link_id=LINK, collateral_id=COLLATERAL):
+    """Evaluate AR-05 with a sourced 400,000 principal and comparable pricing."""
+    from los.rules import determinations
+    from los.rules.engine import run_rules
+    from los.services.pricing import derive_pricing
+
+    _fact(rt, "credit_request", request_id, "credit_form", "closed_end")
+    _fact(rt, "credit_request", request_id, "requested_amount", Decimal("400000.00"))
+    _fact(rt, "credit_request", request_id, "term_months", 360)
+    _fact(rt, "collateral_link", link_id, "lien_position", 1)
+    pricing_id = f"PT-HPML-{request_id}"
+    if rt.conn.execute("SELECT 1 FROM pricing_terms WHERE id=?", (pricing_id,)).fetchone() is None:
+        _row(rt, "pricing_terms", pricing_id, credit_request_id=request_id)
+    for field, value in {
+        "rate_set_date": min(rt.clock.now().date(), date(2027, 3, 1)),
+        "rate_type": "fixed",
+        "note_rate": Decimal("5.250"),
+    }.items():
+        _fact(rt, "pricing_terms", pricing_id, field, value)
+    _determine(rt, "AR-03", request_id, "covered")
+    _determine(rt, "AR-02", collateral_id, "evaluated", principal_dwelling_reg_z=True)
+    derive_pricing(rt, request_id, by="setup")
+    run_rules(rt, APP, only=("AR-05", request_id))
+    actual = determinations.current(rt.conn, "AR-05", request_id)
+    assert actual is not None and actual.outcome == "not_hpml"
+    assert actual.facts_read.get(f"credit_request:{request_id}:requested_amount")
+
+
 def _codes(result):
     return sorted(b.code for b in result.blockers)
 
@@ -74,7 +103,7 @@ def grt(rt, request):
     _fact(rt, "collateral_link", LINK, "lien_position_confirmed", True)
     _fact(rt, "application", APP, "status", "approved", source="system_derived")
     _determine(rt, "AR-04", REQUEST, "not_covered")
-    _determine(rt, "AR-05", REQUEST, "not_hpml", escrow_required=False)
+    _real_non_hpml(rt)
     _determine(rt, "AR-07", REQUEST, "not_required", appraisal_copies_required=False)
     _determine(rt, "AR-09", REQUEST, "not_required")
     _determine(rt, "AR-12", APP, "in_territory")

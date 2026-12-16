@@ -102,3 +102,31 @@ async def record_result(request: Request, valuation_id: str, _user: Appraiser):
     if outcome.ok:
         return redirect(f"/appraiser/{valuation_id}", flash="The value was recorded.")
     return _item_page(request, valuation_id, posted=posted, approaches=approaches, outcome=outcome)
+
+
+@router.post("/appraiser/{valuation_id}/revision")
+async def revise_result(request: Request, valuation_id: str, _user: Appraiser):
+    form = await request.form()
+    posted = {name: str(form.get(name, "")).strip() for name in TEXT_FIELDS}
+    approaches = [code for code in form.getlist("approaches") if isinstance(code, str)]
+    facts = {name: text for name, text in posted.items() if text}
+    if approaches:
+        facts["approaches_used"] = json.dumps(approaches)
+    found = operate(request, "valuations.desk_item", path={"valuation_id": valuation_id})
+    if not found.ok:
+        raise _fail(found)
+    raw_predecessor = str(form.get("predecessor_event_id", ""))
+    outcome = operate(
+        request,
+        "valuations.revise",
+        path={"valuation_id": valuation_id},
+        body={
+            "facts": facts,
+            "predecessor_event_id": int(raw_predecessor) if raw_predecessor.isdigit() else None,
+            "document_id": form.get("document_id"),
+            "reason": form.get("reason"),
+        },
+    )
+    if outcome.ok:
+        return redirect(f"/appraiser/{valuation_id}", flash="The revised valuation was recorded.")
+    return _item_page(request, valuation_id, posted=posted, approaches=approaches, outcome=outcome)

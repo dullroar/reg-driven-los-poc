@@ -1,0 +1,2 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+credit_request,fca_lending_authority,Code,credit_request.fca_lending_authority,M,DL-18,7.5,FCA lending authority,The documented lending authority for the loan.

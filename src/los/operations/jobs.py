@@ -20,9 +20,20 @@ def run_daily_job(call: Call) -> dict:
     "missed_warnings" (internal warnings), "missed_legal_applications" (distinct application IDs for newly missed
     legal deadlines), "closed_incomplete":
     [application ID], "counteroffers_expired": [application ID], "escalations": [task ID]}`. The job is safe to
-    run twice on one day."""
-    with transaction(call.rt.conn):
-        summary = run_daily(call.rt, call.body.get("today"))
+    run twice on one day. `hmda_year_policy_review` counts synthetic institution-years held because their
+    dated year-end policy could not be established; it is not a reporter or filing determination."""
+    conn = call.rt.conn
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            summary = run_daily(call.rt, call.body.get("today"))
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
+    else:
+        with transaction(conn):
+            summary = run_daily(call.rt, call.body.get("today"))
     return {
         "today": summary.today,
         "missed": summary.missed,
@@ -32,4 +43,5 @@ def run_daily_job(call: Call) -> dict:
         "closed_incomplete": summary.closed_incomplete,
         "counteroffers_expired": summary.counteroffers_expired,
         "escalations": summary.escalations,
+        "hmda_year_policy_review": summary.hmda_year_policy_review,
     }

@@ -1,0 +1,369 @@
+# Generated from specs/regimes/vmi.md by scripts/check_regime_spec.py --export vmi. Do not edit.
+regime: vmi
+spec_revision: 5
+rules:
+  VMI-COVERAGE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-13-2026-10-07:7162f33c
+      source: ecfr-12-cfr-1002-13-2026-10-07
+      cite: 12 CFR 1002.13(a)(1)
+      source_sha256: fea2de33dd19128644db7c22cf168a826e51abfadbad5733b49d641aeb85c80b
+      issue_date: '2026-10-07'
+      quote: 'A creditor that receives an application for credit primarily for the purchase or refinancing
+        of a dwelling occupied or to be occupied by the applicant as a principal residence, where the
+        extension of credit will be secured by the dwelling, shall request as part of the application
+        the following information regarding the applicant(s):'
+    - id: ecfr-12-cfr-1002-13-2026-10-07:621fc80d
+      source: ecfr-12-cfr-1002-13-2026-10-07
+      cite: 12 CFR 1002.13(a)(2), dwelling
+      source_sha256: fea2de33dd19128644db7c22cf168a826e51abfadbad5733b49d641aeb85c80b
+      issue_date: '2026-10-07'
+      quote: Dwelling means a residential structure that contains one to four units, whether or not that
+        structure is attached to real property.
+    - id: ecfr-12-cfr-1002-13-2026-10-07:74cdb25a
+      source: ecfr-12-cfr-1002-13-2026-10-07
+      cite: 12 CFR 1002.13(a)(2), included units
+      source_sha256: fea2de33dd19128644db7c22cf168a826e51abfadbad5733b49d641aeb85c80b
+      issue_date: '2026-10-07'
+      quote: The term includes, but is not limited to, an individual condominium or cooperative unit and
+        a mobile or other manufactured home.
+    - id: ecfr-12-cfr-1002-supplement-i-2026-12-10:cb74e18e
+      source: ecfr-12-cfr-1002-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1002, comment 13(a)-1
+      source_sha256: dab059c075b7cd9bf42780b37e0d84c2ccd39d89b582a24cd0f704c92ebdb00d
+      issue_date: '2026-12-10'
+      quote: Section 1002.13 applies only to applications from natural persons.
+    - id: ecfr-12-cfr-1002-supplement-i-2026-12-10:3b12fb6d
+      source: ecfr-12-cfr-1002-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1002, comment 13(a)-3
+      source_sha256: dab059c075b7cd9bf42780b37e0d84c2ccd39d89b582a24cd0f704c92ebdb00d
+      issue_date: '2026-12-10'
+      quote: An application for temporary financing to construct a dwelling is not subject to § 1002.13.
+        But an application for both a temporary loan to finance construction of a dwelling and a permanent
+        mortgage loan to take effect upon the completion of construction is subject to § 1002.13.
+    - id: ecfr-12-cfr-1002-supplement-i-2026-12-10:69888906
+      source: ecfr-12-cfr-1002-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1002, comment 13(a)-5
+      source_sha256: dab059c075b7cd9bf42780b37e0d84c2ccd39d89b582a24cd0f704c92ebdb00d
+      issue_date: '2026-12-10'
+      quote: An application for an open-end home equity line of credit is not subject to this section
+        unless it is readily apparent to the creditor when the application is taken that the primary purpose
+        of the line is for the purchase or refinancing of a principal dwelling.
+  VMI-REQUEST:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-13-2026-10-07:7162f33c
+      source: ecfr-12-cfr-1002-13-2026-10-07
+      cite: 12 CFR 1002.13(a)(1)
+      source_sha256: fea2de33dd19128644db7c22cf168a826e51abfadbad5733b49d641aeb85c80b
+      issue_date: '2026-10-07'
+      quote: 'A creditor that receives an application for credit primarily for the purchase or refinancing
+        of a dwelling occupied or to be occupied by the applicant as a principal residence, where the
+        extension of credit will be secured by the dwelling, shall request as part of the application
+        the following information regarding the applicant(s):'
+  VMI-REQUEST-*:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-13-2026-10-07:7162f33c
+      source: ecfr-12-cfr-1002-13-2026-10-07
+      cite: 12 CFR 1002.13(a)(1)
+      source_sha256: fea2de33dd19128644db7c22cf168a826e51abfadbad5733b49d641aeb85c80b
+      issue_date: '2026-10-07'
+      quote: 'A creditor that receives an application for credit primarily for the purchase or refinancing
+        of a dwelling occupied or to be occupied by the applicant as a principal residence, where the
+        extension of credit will be secured by the dwelling, shall request as part of the application
+        the following information regarding the applicant(s):'
+    - id: ecfr-12-cfr-1002-supplement-i-2026-12-10:9d1afe04
+      source: ecfr-12-cfr-1002-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1002, comment 13(b)-3.ii
+      source_sha256: dab059c075b7cd9bf42780b37e0d84c2ccd39d89b582a24cd0f704c92ebdb00d
+      issue_date: '2026-12-10'
+      quote: A creditor that accepts an application by mail need not make a special request for the monitoring
+        information if the applicant has failed to provide it on the application form returned to the
+        creditor.
+    - id: ecfr-12-cfr-1002-supplement-i-2026-12-10:8dedcb00
+      source: ecfr-12-cfr-1002-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1002, comment 13(b)-4.ii
+      source_sha256: dab059c075b7cd9bf42780b37e0d84c2ccd39d89b582a24cd0f704c92ebdb00d
+      issue_date: '2026-12-10'
+      quote: If an applicant applies through an electronic medium without video capability, the creditor
+        treats the application as if it were received by mail.
+    - id: ecfr-12-cfr-1002-13-2026-10-07:8e99e114
+      source: ecfr-12-cfr-1002-13-2026-10-07
+      cite: 12 CFR 1002.13(a)(1)(i) to (iv)
+      source_sha256: fea2de33dd19128644db7c22cf168a826e51abfadbad5733b49d641aeb85c80b
+      issue_date: '2026-10-07'
+      quote: '(i) Ethnicity and race using either: (A) For ethnicity, the aggregate categories Hispanic
+        or Latino and not Hispanic or Latino; and, for race, the aggregate categories American Indian
+        or Alaska Native, Asian, Black or African American, Native Hawaiian or Other Pacific Islander,
+        and White; or (B) The categories and subcategories for the collection of ethnicity and race set
+        forth in appendix B to 12 CFR part 1003. (ii) Sex; (iii) Marital status, using the categories
+        married, unmarried, and separated; and (iv) Age.'
+    - id: ecfr-12-cfr-1002-13-2026-10-07:c1d6d87f
+      source: ecfr-12-cfr-1002-13-2026-10-07
+      cite: 12 CFR 1002.13(b)
+      source_sha256: fea2de33dd19128644db7c22cf168a826e51abfadbad5733b49d641aeb85c80b
+      issue_date: '2026-10-07'
+      quote: The applicant(s) shall be asked but not required to supply the requested information. If
+        the applicant(s) chooses not to provide the information or any part of it, that fact shall be
+        noted on the form.
+  VMI-OBSERVATION-*:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-13-2026-10-07:023fed9d
+      source: ecfr-12-cfr-1002-13-2026-10-07
+      cite: 12 CFR 1002.13(b)
+      source_sha256: fea2de33dd19128644db7c22cf168a826e51abfadbad5733b49d641aeb85c80b
+      issue_date: '2026-10-07'
+      quote: The creditor shall then also note on the form, to the extent possible, the ethnicity, race,
+        and sex of the applicant(s) on the basis of visual observation or surname.
+    - id: ecfr-12-cfr-1002-supplement-i-2026-12-10:a41b8e10
+      source: ecfr-12-cfr-1002-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1002, comment 13(b)-4.i
+      source_sha256: dab059c075b7cd9bf42780b37e0d84c2ccd39d89b582a24cd0f704c92ebdb00d
+      issue_date: '2026-12-10'
+      quote: If a creditor takes an application through an electronic medium that allows the creditor
+        to see the applicant, the creditor must treat the application as taken in person.
+  VMI-MARITAL-TERMS:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-13-2026-10-07:ee5f695f
+      source: ecfr-12-cfr-1002-13-2026-10-07
+      cite: 12 CFR 1002.13(a)(1)(iii)
+      source_sha256: fea2de33dd19128644db7c22cf168a826e51abfadbad5733b49d641aeb85c80b
+      issue_date: '2026-10-07'
+      quote: Marital status, using the categories married, unmarried, and separated; and
+    - id: ecfr-12-cfr-1002-5-2026-10-07:cbfb8a67
+      source: ecfr-12-cfr-1002-5-2026-10-07
+      cite: 12 CFR 1002.5(d)(1), terms
+      source_sha256: c80af78bb8cd0e4454cafc76a3e97d9808ed18006569a3bad34c4c001a7d6f9e
+      issue_date: '2026-10-07'
+      quote: If an application is for other than individual unsecured credit, a creditor may inquire about
+        the applicant's marital status, but shall use only the terms married, unmarried, and separated.
+    - id: ecfr-12-cfr-1002-5-2026-10-07:9e41c78b
+      source: ecfr-12-cfr-1002-5-2026-10-07
+      cite: 12 CFR 1002.5(d)(1), unmarried
+      source_sha256: c80af78bb8cd0e4454cafc76a3e97d9808ed18006569a3bad34c4c001a7d6f9e
+      issue_date: '2026-10-07'
+      quote: A creditor may explain that the category unmarried includes single, divorced, and widowed
+        persons.
+    - id: ecfr-12-cfr-1002-2-2026-12-10:e8802154
+      source: ecfr-12-cfr-1002-2-2026-12-10
+      cite: 12 CFR 1002.2(u)
+      source_sha256: 199ede030254d4e57aadd78d83bad96c93eb5a6cf93025efd7a2806d3165fbbe
+      issue_date: '2026-12-10'
+      quote: Marital status means the state of being unmarried, married, or separated, as defined by applicable
+        state law.
+  VMI-DISCLOSURE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-13-2026-10-07:3f91510c
+      source: ecfr-12-cfr-1002-13-2026-10-07
+      cite: 12 CFR 1002.13(c)
+      source_sha256: fea2de33dd19128644db7c22cf168a826e51abfadbad5733b49d641aeb85c80b
+      issue_date: '2026-10-07'
+      quote: The creditor shall inform the applicant(s) that the information regarding ethnicity, race,
+        sex, marital status, and age is being requested by the Federal Government for the purpose of monitoring
+        compliance with Federal statutes that prohibit creditors from discriminating against applicants
+        on those bases. The creditor shall also inform the applicant(s) that if the applicant(s) chooses
+        not to provide the information, the creditor is required to note the ethnicity, race and sex on
+        the basis of visual observation or surname.
+  VMI-SUBSTITUTE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-13-2026-10-07:645da17d
+      source: ecfr-12-cfr-1002-13-2026-10-07
+      cite: 12 CFR 1002.13(d)
+      source_sha256: fea2de33dd19128644db7c22cf168a826e51abfadbad5733b49d641aeb85c80b
+      issue_date: '2026-10-07'
+      quote: A monitoring program required by an agency charged with administrative enforcement under
+        section 704 of the Act may be substituted for the requirements contained in paragraphs (a), (b),
+        and (c) of this section.
+  VMI-REQUEST-EXCEPTION:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-supplement-i-2026-12-10:fbcf91d7
+      source: ecfr-12-cfr-1002-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1002, comment 13(a)-6
+      source_sha256: dab059c075b7cd9bf42780b37e0d84c2ccd39d89b582a24cd0f704c92ebdb00d
+      issue_date: '2026-12-10'
+      quote: A creditor that receives an application to refinance an existing extension of credit made
+        by that creditor for the purchase of the applicant's dwelling may request the monitoring information
+        again but is not required to do so if it was obtained in the earlier transaction.
+    - id: ecfr-12-cfr-1002-supplement-i-2026-12-10:78749b15
+      source: ecfr-12-cfr-1002-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1002, comment 13(b)-5
+      source_sha256: dab059c075b7cd9bf42780b37e0d84c2ccd39d89b582a24cd0f704c92ebdb00d
+      issue_date: '2026-12-10'
+      quote: When a creditor receives an application through an unaffiliated loan-shopping service, it
+        does not have to request the monitoring information for purposes of the ECOA or subpart A of this
+        Regulation B.
+  VMI-WRITTEN-APPLICATION:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-4-2026-12-10:263a8ad1
+      source: ecfr-12-cfr-1002-4-2026-12-10
+      cite: 12 CFR 1002.4(c)
+      source_sha256: 4b928a032518f5ff2953cccf3514cb19b1053b0142c8f639d9a99d02cc4ebecc
+      issue_date: '2026-12-10'
+      quote: A creditor shall take written applications for the dwelling-related types of credit covered
+        by § 1002.13(a).
+    - id: ecfr-12-cfr-1002-supplement-i-2026-12-10:04d6f208
+      source: ecfr-12-cfr-1002-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1002, comment 13(b)-2
+      source_sha256: dab059c075b7cd9bf42780b37e0d84c2ccd39d89b582a24cd0f704c92ebdb00d
+      issue_date: '2026-12-10'
+      quote: A creditor can satisfy this requirement by recording on paper or by means of computer the
+        information that the applicant provides orally and that the creditor normally considers in a credit
+        decision.
+  VMI-CO-APPLICANT:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-13-2026-10-07:bb8ba35a
+      source: ecfr-12-cfr-1002-13-2026-10-07
+      cite: 12 CFR 1002.13(b)
+      source_sha256: fea2de33dd19128644db7c22cf168a826e51abfadbad5733b49d641aeb85c80b
+      issue_date: '2026-10-07'
+      quote: If there is more than one co-applicant, a creditor is permitted, but is not required, to
+        collect the information set forth in paragraph (a) of this section from a second or additional
+        co-applicant.
+    - id: ecfr-12-cfr-1002-13-2026-10-07:7162f33c
+      source: ecfr-12-cfr-1002-13-2026-10-07
+      cite: 12 CFR 1002.13(a)(1)
+      source_sha256: fea2de33dd19128644db7c22cf168a826e51abfadbad5733b49d641aeb85c80b
+      issue_date: '2026-10-07'
+      quote: 'A creditor that receives an application for credit primarily for the purchase or refinancing
+        of a dwelling occupied or to be occupied by the applicant as a principal residence, where the
+        extension of credit will be secured by the dwelling, shall request as part of the application
+        the following information regarding the applicant(s):'
+  VMI-PERMITTED:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-5-2026-10-07:2f8a4e8a
+      source: ecfr-12-cfr-1002-5-2026-10-07
+      cite: 12 CFR 1002.5(a)(2)
+      source_sha256: c80af78bb8cd0e4454cafc76a3e97d9808ed18006569a3bad34c4c001a7d6f9e
+      issue_date: '2026-10-07'
+      quote: In addition, a creditor may obtain information required by a regulation, order, or agreement
+        issued by, or entered into with, a court or an enforcement agency (including the Attorney General
+        of the United States or a similar state official) to monitor or enforce compliance with the Act,
+        this part, or other Federal or state statutes or regulations.
+  VMI-PROHIBITED:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-5-2026-10-07:e6cd42ee
+      source: ecfr-12-cfr-1002-5-2026-10-07
+      cite: 12 CFR 1002.5(d)(1)
+      source_sha256: c80af78bb8cd0e4454cafc76a3e97d9808ed18006569a3bad34c4c001a7d6f9e
+      issue_date: '2026-10-07'
+      quote: If an applicant applies for individual unsecured credit, a creditor shall not inquire about
+        the applicant's marital status unless the applicant resides in a community property state or is
+        relying on property located in such a state as a basis for repayment of the credit requested.
+  VMI-INQUIRY-LIMIT:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-5-2026-10-07:6633f010
+      source: ecfr-12-cfr-1002-5-2026-10-07
+      cite: 12 CFR 1002.5(b)
+      source_sha256: c80af78bb8cd0e4454cafc76a3e97d9808ed18006569a3bad34c4c001a7d6f9e
+      issue_date: '2026-10-07'
+      quote: A creditor shall not inquire about the race, color, religion, national origin, or sex of
+        an applicant or any other person in connection with a credit transaction, except as provided in
+        paragraphs (b)(1) and (b)(2) of this section.
+    - id: ecfr-12-cfr-1002-5-2026-10-07:2f8a4e8a
+      source: ecfr-12-cfr-1002-5-2026-10-07
+      cite: 12 CFR 1002.5(a)(2)
+      source_sha256: c80af78bb8cd0e4454cafc76a3e97d9808ed18006569a3bad34c4c001a7d6f9e
+      issue_date: '2026-10-07'
+      quote: In addition, a creditor may obtain information required by a regulation, order, or agreement
+        issued by, or entered into with, a court or an enforcement agency (including the Attorney General
+        of the United States or a similar state official) to monitor or enforce compliance with the Act,
+        this part, or other Federal or state statutes or regulations.
+    - id: ecfr-12-cfr-1002-5-2026-10-07:39da9848
+      source: ecfr-12-cfr-1002-5-2026-10-07
+      cite: 12 CFR 1002.5(b)(1)
+      source_sha256: c80af78bb8cd0e4454cafc76a3e97d9808ed18006569a3bad34c4c001a7d6f9e
+      issue_date: '2026-10-07'
+      quote: A creditor may inquire about the race, color, religion, national origin, or sex of an applicant
+        or any other person in connection with a credit transaction for the purpose of conducting a self-test
+        that meets the requirements of § 1002.15.
+    - id: ecfr-12-cfr-1002-5-2026-10-07:309c7949
+      source: ecfr-12-cfr-1002-5-2026-10-07
+      cite: 12 CFR 1002.5(a)(3)
+      source_sha256: c80af78bb8cd0e4454cafc76a3e97d9808ed18006569a3bad34c4c001a7d6f9e
+      issue_date: '2026-10-07'
+      quote: A creditor may obtain information that is otherwise restricted to determine eligibility for
+        a special purpose credit program, as provided in § 1002.8(b), (c), and (d).
+    - id: ecfr-12-cfr-1002-5-2026-10-07:3c967d92
+      source: ecfr-12-cfr-1002-5-2026-10-07
+      cite: 12 CFR 1002.5(a)(4)
+      source_sha256: c80af78bb8cd0e4454cafc76a3e97d9808ed18006569a3bad34c4c001a7d6f9e
+      issue_date: '2026-10-07'
+      quote: 'Notwithstanding paragraph (b) of this section, a creditor may collect information under
+        the following circumstances provided that the creditor collects the information in compliance
+        with § 1002.107(a)(18) and (19) and accompanying commentary, or appendix B to 12 CFR part 1003,
+        as applicable:'
+    - id: ecfr-12-cfr-1002-15-2026-12-10:944d1157
+      source: ecfr-12-cfr-1002-15-2026-12-10
+      cite: 12 CFR 1002.15(b)(1)
+      source_sha256: 117c35e16fb0df150cb5bdc07f75af5522a88858a07ad5464f4bf8c030d46483
+      issue_date: '2026-12-10'
+      quote: 'A self-test is any program, practice, or study that: (i) Is designed and used specifically
+        to determine the extent or effectiveness of a creditor''s compliance with the Act or this part;
+        and (ii) Creates data or factual information that is not available and cannot be derived from
+        loan or application files or other records related to credit transactions.'
+    - id: ecfr-12-cfr-1002-5-2026-10-07:01bc310f
+      source: ecfr-12-cfr-1002-5-2026-10-07
+      cite: 12 CFR 1002.5(a)(1)
+      source_sha256: c80af78bb8cd0e4454cafc76a3e97d9808ed18006569a3bad34c4c001a7d6f9e
+      issue_date: '2026-10-07'
+      quote: Except as provided in paragraphs (b) through (d) of this section, a creditor may request
+        any information in connection with a credit transaction.
+  VMI-SELF-TEST-DISCLOSURE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-5-2026-10-07:427f0928
+      source: ecfr-12-cfr-1002-5-2026-10-07
+      cite: 12 CFR 1002.5(b)(1)
+      source_sha256: c80af78bb8cd0e4454cafc76a3e97d9808ed18006569a3bad34c4c001a7d6f9e
+      issue_date: '2026-10-07'
+      quote: 'A creditor that makes such an inquiry shall disclose orally or in writing, at the time the
+        information is requested, that: (i) The applicant will not be required to provide the information;
+        (ii) The creditor is requesting the information to monitor its compliance with the Federal Equal
+        Credit Opportunity Act; (iii) Federal law prohibits the creditor from discriminating on the basis
+        of this information, or on the basis of an applicant''s decision not to furnish the information;
+        and (iv) If applicable, certain information will be collected based on visual observation or surname
+        if not provided by the applicant or other person.'
+  VMI-USE:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-vmi-thresholds:74f169ff
+      source: pack-vmi-thresholds
+      cite: 'VMI pack policy: non-use of monitoring information'
+      source_sha256: 4b13bf034ab14ccfbcc52e28964aeab01a0431ea6210fb6ca725f0c304b62d4d
+      quote: Firewall and non-use controls are institution policy.
+  VMI-FIREWALL:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-vmi-thresholds:3d1cc223
+      source: pack-vmi-thresholds
+      cite: 'VMI pack policy: firewall for monitoring information'
+      source_sha256: 4b13bf034ab14ccfbcc52e28964aeab01a0431ea6210fb6ca725f0c304b62d4d
+      quote: Firewall and non-use controls are institution policy.

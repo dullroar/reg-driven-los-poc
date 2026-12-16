@@ -14,11 +14,10 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from los.calendars import presumed_receipt
 from los.clock import INSTITUTION_ZONE
 from los.db.connection import transaction
 from los.deadlines.engine import applies, load_rules
@@ -149,6 +148,44 @@ def _evidence_time(value: object) -> datetime | None:
         return parsed if parsed.tzinfo is not None and parsed.utcoffset() is not None else None
     except ValueError:
         return None
+
+
+def _electronic_policy(rt: Runtime, day: date) -> None:
+    """Require the applicable scoped electronic-delivery decision."""
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_policy_adoption
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() == "legacy":
+        return
+    if source.binding_status() != "matched":
+        raise ControlError("The electronic-delivery policy needs review.", spec_ids=("N-R3",))
+    expected = (
+        (
+            "lender.d04.affirmative_before_first_act",
+            "receipt_date",
+            "Require recorded affirmative consent before the first covered electronic act.",
+        ),
+        ("lender.d04.withdrawal_suppression", "receipt_date", "immediate on receipt"),
+        ("lender.d04.cancel_queued_sends", "receipt_date", "cancel each scoped queued electronic send"),
+        ("lender.d04.paper_route", "event_date", "paper until fresh consent"),
+        ("lender.d04.fresh_person_class_consent", "event_date", "affirmative consent per person and document class"),
+        ("lender.d04.uncertain_order_review", "event_date", "review uncertain event order"),
+    )
+    rows = [
+        read_los_policy_adoption(rt.conn, key, day, unit="none", selector=selector, value_type="text")
+        for key, selector, _ in expected
+    ]
+    if all(row.status == "before_adoption" and row.bundle_id == source.matched_release() for row in rows):
+        return
+    if not all(
+        row.status == "active"
+        and row.selected is not None
+        and row.selected.bundle_id == source.matched_release()
+        and row.selected.value == item[2]
+        for row, item in zip(rows, expected, strict=True)
+    ):
+        raise ControlError("The electronic-delivery policy needs review.", spec_ids=("N-R3",))
 
 
 @implements("N-R3")
@@ -379,6 +416,30 @@ def send_notice(
         )
     check_applies(rt, application_id, notice_id)
     recipients = list(recipient_party_ids)
+    if notice_id == "N-05":
+        from los.deadlines.rdd_rights import borrowers, differential_rates, policy, request_scope
+
+        when = _aware(sent_at if sent_at is not None else rt.clock.now(), "The send time")
+        mode = policy(rt, when.astimezone(ZoneInfo(INSTITUTION_ZONE)).date())
+        if mode == "unknown" or (mode == "active" and when > rt.clock.now()):
+            raise ControlError("The dated rate-review notice policy or send time needs review.", spec_ids=("N-05",))
+        if mode == "active":
+            if differential_rates(rt, when.astimezone(ZoneInfo(INSTITUTION_ZONE)).date()) is not True:
+                raise ControlError("The dated differential-rate setting needs review.", spec_ids=("N-05",))
+            all_borrowers = borrowers(rt, application_id)
+            if not all_borrowers or not request_scope(rt, application_id):
+                raise ControlError("Identify each borrower and credit request before the notice.", spec_ids=("N-05",))
+            if not recipients or recipients[0] not in all_borrowers:
+                raise ControlError("The selected notice recipient is not a borrower.", spec_ids=("N-05",))
+            recipients = [recipients[0], *sorted(all_borrowers - {recipients[0]})]
+        scope = request_scope(rt, application_id)
+        if scope:
+            data = {**data, "rate_review_request_scope": scope}
+            if data_by_recipient is not None:
+                data_by_recipient = {
+                    party: {**value, "rate_review_request_scope": scope} for party, value in data_by_recipient.items()
+                }
+            event_details = {**(event_details or {}), "request_scope": scope}
     if notice_id == "N-11" and recipients != territory_recipients(rt, application_id):
         raise ControlError("Send N-11 to the identified FCS institutions.", spec_ids=("N-11",))
     _check_recipients(rt, application_id, recipients)
@@ -386,6 +447,8 @@ def send_notice(
         raise FactError("Recipient-specific notice data must name exactly the notice recipients.")
     now = rt.clock.now()
     when = _aware(sent_at if sent_at is not None else now, "The send time")
+    if method == "electronic":
+        _electronic_policy(rt, when.astimezone(ZoneInfo(INSTITUTION_ZONE)).date())
     if notice_id in {"N-08-LE", "N-08-CD"}:
         issued = when.astimezone(ZoneInfo(INSTITUTION_ZONE)).date().isoformat()
         data = {**data, "date_issued": issued}
@@ -572,7 +635,11 @@ def record_receipt(
             raise FactError("An in-person TRID disclosure requires actual receipt.", spec_ids=("CAL-2",))
         zone = ZoneInfo(INSTITUTION_ZONE)
         sent_day = datetime.fromisoformat(comm["sent_at"]).astimezone(zone).date()
-        expected = presumed_receipt(sent_day, rt.calendars)
+        from los.deadlines.engine import checked_presumed_receipt
+
+        expected = checked_presumed_receipt(rt, sent_day)
+        if expected is None:
+            raise ControlError("The dated TRID receipt clock needs review.", spec_ids=("CAL-2",))
         if received_at.astimezone(zone).date() != expected:
             raise FactError(f"The presumed receipt date is {expected}.", spec_ids=("CAL-2",))
     row = _notice(rt, notice_id)

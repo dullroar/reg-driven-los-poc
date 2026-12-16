@@ -17,6 +17,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
+from los.errors import FactError
 from los.runtime import Runtime
 from los.services import credit_bureau
 from los.spec import implements
@@ -159,7 +160,13 @@ def _borrower(rt: Runtime, party_id: str) -> Borrower:
     A report with two such scores gives the lowest one.
     """
     individual = _value(rt, "party", party_id, "party_kind") == INDIVIDUAL
-    model = (_parameter(rt, "credit_bureau_score_name"), _parameter(rt, "credit_bureau_score_version"))
+    try:
+        model = (
+            credit_bureau._parameter(rt, "credit_bureau_score_name"),
+            credit_bureau._parameter(rt, "credit_bureau_score_version"),
+        )
+    except FactError:
+        return Borrower(party_id, individual, None)
     reports = rt.conn.execute("SELECT id FROM credit_report WHERE party_id = ? ORDER BY rowid", (party_id,))
     best: tuple[tuple[bool, str, int], Borrower] | None = None
     for position, report in enumerate(reports.fetchall()):

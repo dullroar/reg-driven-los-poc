@@ -11,6 +11,7 @@ A later step can register it with the hook.
 from __future__ import annotations
 
 import csv
+import json
 import sqlite3
 from datetime import date, timedelta
 from pathlib import Path
@@ -59,9 +60,41 @@ def load_parameters(
     Return the counts of new rows: `{"parameters": n, "annual_values": n, "counties": n}`.
     """
     root = Path(reference_dir)
+    from los.suite_data import project_reference
+
+    repository = Path(__file__).resolve().parents[2]
+    lock = None
+    if root.resolve() == (repository / "data/reference").resolve():
+        project_reference(repository)
+        from los.suite_data import verify_release
+
+        lock = verify_release(repository)
     stamp = loaded_at or default_clock().now().isoformat()
     counts = {"parameters": 0, "annual_values": 0, "counties": 0}
     with transaction(conn):
+        if lock is not None:
+            projected = {
+                "parameters": [row for path in sorted((root / "parameters").glob("*.csv")) for row in _read_csv(path)],
+                "annual": _read_csv(root / "annual_tables.csv") if (root / "annual_tables.csv").exists() else [],
+                "territory": _read_csv(root / "territory.csv") if (root / "territory.csv").exists() else [],
+            }
+            encoded = json.dumps(projected, sort_keys=True, separators=(",", ":"))
+            lock_json = json.dumps(lock, sort_keys=True, separators=(",", ":"))
+            existing = conn.execute(
+                "SELECT lock_json, parameters_json FROM rdd_release WHERE bundle_id = ?", (lock["bundle_id"],)
+            ).fetchone()
+            if existing is None:
+                conn.execute(
+                    "INSERT INTO rdd_release (bundle_id, lock_json, parameters_json) VALUES (?, ?, ?)",
+                    (lock["bundle_id"], lock_json, encoded),
+                )
+            elif tuple(existing) != (lock_json, encoded):
+                raise ValueError("release identity has different stored inputs")
+            conn.execute(
+                "INSERT INTO rdd_binding (singleton, bundle_id) VALUES (1, ?) "
+                "ON CONFLICT(singleton) DO UPDATE SET bundle_id = excluded.bundle_id",
+                (lock["bundle_id"],),
+            )
         for path in sorted((root / "parameters").glob("*.csv")):
             for row in _read_csv(path):
                 _check_value(row["value"], row["type"])
@@ -97,6 +130,73 @@ def load_parameters(
 
 def _day(value: date | str) -> str:
     return value.isoformat() if isinstance(value, date) else date.fromisoformat(value).isoformat()
+
+
+def release_evidence(
+    conn: sqlite3.Connection, reads: list[dict[str, str | None]]
+) -> tuple[str | None, str, list[dict]]:
+    """Compare the exact dated reads with the release bound to this database."""
+    binding = conn.execute(
+        "SELECT r.bundle_id, r.parameters_json, r.lock_json FROM rdd_binding b "
+        "JOIN rdd_release r ON r.bundle_id=b.bundle_id"
+    ).fetchone()
+    bundle, raw, lock_json = binding if binding is not None else (None, None, None)
+    status = "unavailable"
+    if binding is not None:
+        try:
+            current = json.loads((Path(__file__).resolve().parents[2] / "suite.lock.json").read_text())
+            status = "matched" if current == json.loads(lock_json) else "checkout_mismatch"
+        except (OSError, ValueError):
+            pass
+    projection = json.loads(raw) if raw is not None else {"parameters": [], "annual": [], "territory": []}
+    result = []
+    for item in reads:
+        name, day, version = item["name"], item["as_of"], item["version"]
+        local = None
+        expected = None
+        if name.count(".") == 2:
+            if version and version.startswith("annual:"):
+                local = conn.execute("SELECT * FROM annual_table WHERE annual_table_id = ?", (version[7:],)).fetchone()
+            parts = name.split(".")
+            if len(parts) == 3:
+                expected = next(
+                    (r for r in projection["annual"] if (r["table_name"], r["year"], r["key"]) == tuple(parts)), None
+                )
+            keys = ("value",)
+        else:
+            if version:
+                local = conn.execute("SELECT * FROM parameter WHERE parameter_version_id = ?", (version,)).fetchone()
+            candidates = [
+                r
+                for r in projection["parameters"]
+                if r["parameter"] == name
+                and r["effective_from"] <= day
+                and (not r["effective_to"] or r["effective_to"] >= day)
+            ]
+            expected = max(candidates, key=lambda r: r["effective_from"]) if candidates else None
+            keys = ("parameter", "scope", "value", "type", "unit", "effective_from")
+        local_row = dict(local) if local is not None else None
+        differs = (local_row is None) != (expected is None) or (
+            local_row is not None and expected is not None and any(str(local_row[k]) != expected[k] for k in keys)
+        )
+        evidence = {**item, "local": local_row, "release": expected}
+        if local_row is not None and local_row.get("type") == SET_TYPE:
+            counties = [
+                dict(row)
+                for row in conn.execute(
+                    "SELECT state_fips, county_fips, county_name FROM territory ORDER BY county_fips"
+                )
+            ]
+            expected_counties = sorted(projection["territory"], key=lambda row: row["county_fips"])
+            evidence["local_territory"] = counties
+            evidence["release_territory"] = expected_counties
+            if counties != expected_counties:
+                differs = True
+        evidence["comparison"] = "unavailable" if binding is None else "divergent" if differs else "matched"
+        if differs and status == "matched":
+            status = "divergent"
+        result.append(evidence)
+    return bundle, status, result
 
 
 class Params:

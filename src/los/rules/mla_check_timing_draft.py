@@ -7,8 +7,10 @@ def _valid(value):
     return isinstance(value, datetime) and value.tzinfo is not None and value.utcoffset() is not None
 
 
-def timing(evidence):
-    if not isinstance(evidence, dict):
+def timing(evidence, *, initiation_days=30, firm_offer_days=60):
+    if not isinstance(evidence, dict) or type(initiation_days) is not int or type(firm_offer_days) is not int:
+        return "not_established"
+    if initiation_days < 0 or firm_offer_days < 0:
         return "not_established"
     method = evidence.get("method")
     if method not in ("dmdc", "nationwide_cra"):
@@ -31,7 +33,7 @@ def timing(evidence):
         start = evidence.get("initiation_at")
         if not _valid(start) or (obligation is not None and obligation < start):
             return "not_established"
-        if start - timedelta(days=30) <= checked <= response <= start:
+        if start - timedelta(days=initiation_days) <= checked <= response <= start:
             return "eligible"
         if (
             route == "processing"
@@ -48,7 +50,7 @@ def timing(evidence):
             _valid(offered)
             and _valid(returned)
             and evidence.get("offer_considered_status") is True
-            and checked <= response <= offered <= returned <= offered + timedelta(days=60)
+            and checked <= response <= offered <= returned <= offered + timedelta(days=firm_offer_days)
             and (obligation is None or returned <= obligation)
         ):
             return "eligible"

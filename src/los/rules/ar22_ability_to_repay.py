@@ -188,7 +188,7 @@ def assess_coverage(ctx: RuleContext, request_id: str) -> Result:
     return result("covered", "Consumer credit is secured by a dwelling.")
 
 
-def _qm(ctx, qm, dti):
+def _qm(ctx, qm, dti, request_id=None):
     try:
         app = date.fromisoformat(qm["application_date"])
         closing = date.fromisoformat(qm["consummation_date"])
@@ -200,7 +200,23 @@ def _qm(ctx, qm, dti):
         ]
         if any(type(x) is not bool for x in flags):
             raise ValueError("Product flags unresolved")
-        if any(flags[:3]) or not flags[3] or number(qm["term_months"]) > ctx.param("qm_portfolio_max_term_months"):
+        binding = ctx.binding_status()
+        if binding == "review":
+            raise ValueError("Release binding unresolved")
+        if binding == "matched":
+            term = ctx.setting(
+                "atr.qm.portfolio.maximum_term_months",
+                unit="month",
+                selector="event_date",
+                value_type="integer",
+                as_of=closing,
+            )
+            if term is None or type(term.value) is not int or term.value <= 0:
+                raise ValueError("Term source unavailable")
+            term_limit = term.value
+        else:
+            term_limit = ctx.param("qm_portfolio_max_term_months")
+        if any(flags[:3]) or not flags[3] or number(qm["term_months"]) > term_limit:
             return "non_qm", None, None
         if flags[4]:
             if type(qm.get("acquirer_small_creditor")) is not bool:
@@ -209,30 +225,71 @@ def _qm(ctx, qm, dti):
                 return "non_qm", None, None
         if app.year != closing.year:
             raise ValueError("Points and fees year requires review")
-        annual = RuleContext(ctx._source, closing)
-        tier_values = tuple(
-            map(
-                number,
-                (
-                    annual.param("qm_points_fees_tier_a_min"),
-                    annual.param("qm_points_fees_tier_b_min"),
-                    annual.param("qm_points_fees_tier_c_min"),
-                    annual.param("qm_points_fees_tier_d_min"),
-                    annual.param("qm_points_fees_tier_b_limit"),
-                    annual.param("qm_points_fees_tier_d_limit"),
-                ),
+        annual = ctx.dated(closing)
+        if binding == "matched":
+            amounts = annual.setting(
+                "atr.qm.annual_amounts", unit="none", selector="consummation_date", value_type="object"
             )
-        )
-        ctx.params_read.update(annual.params_read)
-        percentages = tuple(
-            number(value) / 100
-            for value in (
-                annual.param("qm_points_fees_tier_a_pct"),
-                annual.param("qm_points_fees_tier_c_pct"),
-                annual.param("qm_points_fees_tier_e_pct"),
+            fee_rows = annual.setting(
+                "atr.qm.points_fees_tiers", unit="none", selector="consummation_date", value_type="table"
             )
-        )
-        ctx.params_read.update(annual.params_read)
+            if (
+                amounts is None
+                or fee_rows is None
+                or not isinstance(amounts.value, dict)
+                or not isinstance(fee_rows.value, list)
+            ):
+                raise ValueError("Applicable fee tiers unavailable")
+            rows = fee_rows.value
+            expected = [
+                ("high", "none", "percent"),
+                ("middle", "high", "USD"),
+                ("five_percent", "middle", "percent"),
+                ("low", "five_percent", "USD"),
+                ("zero", "low", "percent"),
+            ]
+            if (
+                len(rows) != 5
+                or any(not isinstance(row, dict) for row in rows)
+                or any(
+                    (r.get("minimum"), r.get("maximum"), r.get("limit_kind")) != expected[i] for i, r in enumerate(rows)
+                )
+                or rows[1].get("limit") != "middle_fee"
+                or rows[3].get("limit") != "low_fee"
+            ):
+                raise ValueError("Unsupported fee tier structure")
+            tier_values = tuple(
+                number(amounts.value[k]) for k in ("high", "middle", "five_percent", "low", "middle_fee", "low_fee")
+            )
+            percentages = tuple(number(rows[i]["limit"]) / 100 for i in (0, 2, 4))
+            if any(value > 1 for value in percentages):
+                raise ValueError("Invalid fee percentage")
+            if not (tier_values[0] > tier_values[1] > tier_values[2] > tier_values[3] > 0):
+                raise ValueError("Invalid fee tiers")
+        else:
+            tier_values = tuple(
+                map(
+                    number,
+                    (
+                        annual.param("qm_points_fees_tier_a_min"),
+                        annual.param("qm_points_fees_tier_b_min"),
+                        annual.param("qm_points_fees_tier_c_min"),
+                        annual.param("qm_points_fees_tier_d_min"),
+                        annual.param("qm_points_fees_tier_b_limit"),
+                        annual.param("qm_points_fees_tier_d_limit"),
+                    ),
+                )
+            )
+            ctx.params_read.update(annual.params_read)
+            percentages = tuple(
+                number(value) / 100
+                for value in (
+                    annual.param("qm_points_fees_tier_a_pct"),
+                    annual.param("qm_points_fees_tier_c_pct"),
+                    annual.param("qm_points_fees_tier_e_pct"),
+                )
+            )
+            ctx.params_read.update(annual.params_read)
         if not points_and_fees(
             closing.year,
             qm["note_amount"],
@@ -244,9 +301,39 @@ def _qm(ctx, qm, dti):
             return "non_qm", None, None
         limits = {}
         for year in eligible_years(app, closing):
-            annual_asset = RuleContext(ctx._source, date(year + 1, 1, 1))
-            with suppress(MissingFact):
-                limits[year] = number(annual_asset.param("qm_small_creditor_asset_threshold"))
+            annual_asset = ctx.dated(date(year + 1, 1, 1))
+            if binding == "matched":
+                if year == closing.year - 1:
+                    selected = ctx.setting(
+                        "atr.qm.small_creditor.asset_threshold",
+                        unit="USD",
+                        selector="consummation_date",
+                        value_type="decimal",
+                        as_of=closing,
+                    )
+                    if selected is not None:
+                        limits[year] = number(selected.value)
+                else:
+                    grace = ctx.setting(
+                        "atr.qm.small_creditor.asset_threshold.grace",
+                        unit="none",
+                        selector="consummation_date",
+                        value_type="object",
+                        as_of=closing,
+                    )
+                    if grace is not None:
+                        terms = grace.value
+                        if (
+                            date.fromisoformat(terms["consummation_start"])
+                            <= closing
+                            < date.fromisoformat(terms["consummation_end"])
+                            and app < date.fromisoformat(terms["application_before"])
+                            and date.fromisoformat(terms["assets_as_of"]) == date(year, 12, 31)
+                        ):
+                            limits[year] = number(terms["threshold_usd"])
+            else:
+                with suppress(MissingFact):
+                    limits[year] = number(annual_asset.param("qm_small_creditor_asset_threshold"))
             ctx.params_read.update(
                 {f"{name}.{year + 1}": version for name, version in annual_asset.params_read.items()}
             )
@@ -255,7 +342,19 @@ def _qm(ctx, qm, dti):
         checks = [counts.get(str(y), counts.get(y)) for y in eligible_years(app, closing)]
         if any(type(x) is not int or x < 0 for x in checks if x is not None):
             raise ValueError("Invalid count")
-        count_limit = int(ctx.param("qm_small_creditor_transfer_count_max"))
+        if binding == "matched":
+            selected = ctx.setting(
+                "atr.qm.small_creditor.transfer_count",
+                unit="count",
+                selector="event_date",
+                value_type="integer",
+                as_of=closing,
+            )
+            if selected is None:
+                raise ValueError("Transfer count source unavailable")
+            count_limit = selected.value
+        else:
+            count_limit = int(ctx.param("qm_small_creditor_transfer_count_max"))
         count = True if any(x is not None and x <= count_limit for x in checks) else None if None in checks else False
         if asset is False or count is False:
             return "non_qm", None, None
@@ -268,10 +367,81 @@ def _qm(ctx, qm, dti):
         qm_dti = calculate({**dti, "loan": loan})
         if qm_dti["status"] != "complete":
             raise ValueError("QM underwriting inputs unresolved")
-        threshold = number(ctx.param("qm_portfolio_hpct_spread"))
+        if binding == "matched":
+            if not request_id:
+                raise ValueError("Pricing scope unavailable")
+            prices = []
+            for pricing_id in ctx.children("credit_request", request_id, "pricing_terms"):
+                day = ctx.fact("pricing_terms", pricing_id, "rate_set_date", default=None)
+                if isinstance(day, date) and day <= closing and day <= ctx.as_of:
+                    prices.append((day, pricing_id))
+            if not prices:
+                raise ValueError("Pricing source unavailable")
+            rate_date = max(day for day, _ in prices)
+            ids = [pricing_id for day, pricing_id in prices if day == rate_date]
+            if len(ids) != 1:
+                raise ValueError("Pricing source ambiguous")
+            pricing_id = ids[0]
+            apr = ctx.fact("pricing_terms", pricing_id, "apr", default=None)
+            apor = ctx.fact("pricing_terms", pricing_id, "apor", default=None)
+            if apr is None or apor is None or number(apr) != number(qm["apr"]) or number(apor) != number(qm["apor"]):
+                raise ValueError("Pricing evidence changed")
+            rate_type = ctx.fact("pricing_terms", pricing_id, "rate_type", default=None)
+            months = ctx.fact("pricing_terms", pricing_id, "apor_comparable_term_months", default=None)
+            term = ctx.fact("pricing_terms", pricing_id, "apor_term_used", default=None)
+            table_date = ctx.fact("pricing_terms", pricing_id, "apor_table_date", default=None)
+            if (
+                not isinstance(table_date, date)
+                or table_date > rate_date
+                or (rate_date - table_date).days > 7
+                or months != ctx.fact("credit_request", request_id, "term_months", default=None)
+                or not ctx.hpml_apor_matches(rate_type, months, rate_date, term, table_date, apor)
+            ):
+                raise ValueError("Comparable APOR unavailable")
+            selected = ctx.setting(
+                "atr.qm.small_creditor.higher_priced_spread",
+                unit="percentage_point",
+                selector="rate_set_date",
+                value_type="decimal",
+                as_of=rate_date,
+            )
+            if selected is None:
+                raise ValueError("Spread source unavailable")
+            threshold = number(selected.value)
+        else:
+            threshold = number(ctx.param("qm_portfolio_hpct_spread"))
         return "qualified", qm_presumption(qm["apr"], qm["apor"], threshold), qm_dti
     except (KeyError, TypeError, ValueError, InvalidOperation, MissingFact):
         return "unresolved", None, None
+
+
+def _portfolio_policy_hold(ctx, closing):
+    """Check the dated QM policy without treating it as underwriting evidence."""
+    if ctx.binding_status() == "legacy":
+        return ()
+    key = "policy.native.qualified_mortgage_lending"
+    selected = ctx.setting(key, unit="none", selector="effective_date", value_type="boolean", as_of=closing)
+    missing = []
+    if (
+        ctx.binding_status() != "matched"
+        or selected is None
+        or selected.bundle_id != ctx.matched_release()
+        or selected.value is not True
+    ):
+        missing.append(f"setting:{key}:verified_dated_row")
+    key = "lender.d17.documented_portfolio_qm"
+    adoption = ctx.policy_adoption(key, unit="none", selector="event_date", value_type="text", as_of=closing)
+    if not (
+        adoption.bundle_id == ctx.matched_release()
+        and (
+            adoption.status == "before_adoption"
+            or adoption.status == "active"
+            and adoption.selected is not None
+            and adoption.selected.value == "only when documented and supported"
+        )
+    ):
+        missing.append(f"setting:{key}:verified_dated_policy")
+    return tuple(missing)
 
 
 @rule(
@@ -324,7 +494,17 @@ def ability_to_repay(ctx: RuleContext, request_id: str) -> Result:
         repayment_conclusion=evidence.get("conclusion"),
         dti=calculated,
     )
-    status, presumption, qm_dti = _qm(ctx, evidence.get("qm", {}), dti)
+    status, presumption, qm_dti = _qm(ctx, evidence.get("qm", {}), dti, request_id)
+    policy_hold = ()
+    if status == "qualified":
+        try:
+            closing = date.fromisoformat(evidence["qm"]["consummation_date"])
+            policy_hold = _portfolio_policy_hold(ctx, closing)
+        except (KeyError, TypeError, ValueError):
+            policy_hold = ("portfolio_qm:policy_date",)
+        if policy_hold:
+            status, presumption = "unresolved", None
+            details["portfolio_qm_policy_status"] = "review"
     details.update(qm_status=status, presumption=presumption, qm_dti=qm_dti)
     outcome = (
         INDETERMINATE
@@ -342,4 +522,5 @@ def ability_to_repay(ctx: RuleContext, request_id: str) -> Result:
             else "Evidence supports the listed factors. Record the authorized ATR conclusion separately."
         ),
         cites=CITES,
+        missing_facts=policy_hold,
     )

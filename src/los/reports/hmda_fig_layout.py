@@ -4,9 +4,14 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 _YEARS = {2026: "1.0", 2027: "1.0"}
+_OVERVIEW_DIGESTS = {
+    2026: "397fedbe73d637d91339dd69788ebed3808188086cb4d1da0bec7a1c0f9e8c4a",
+    2027: "d18af8e56d9e56ccc6f68f009a9189d2d534bff5713e98579214d5eedb6a06f8",
+}
 _BLANK = {
     19,
     25,
@@ -109,6 +114,72 @@ class Guide:
     version: str
     url: str
     fields: dict[int, tuple[Field, ...]]
+
+
+def supported_year(year: int | str) -> bool:
+    """Report whether a local layout exists, without establishing its source binding."""
+    try:
+        return int(year) in _YEARS
+    except (TypeError, ValueError):
+        return False
+
+
+def load_scoped_guide(rt, year: int | str) -> Guide | None:
+    """Bind annual runtime output to its released overview metadata and sealed local layout."""
+    from los.suite_data import project_reference, read_los_setting
+
+    try:
+        year = int(year)
+        if year not in _YEARS:
+            return None
+        reference = Path(rt.reference_dir)
+        root = reference.parent.parent
+        if reference != root / "data" / "reference":
+            return None
+        selected = read_los_setting(
+            rt.conn,
+            "hmda.fig.overview_by_reporting_year",
+            date(year, 1, 1),
+            unit="none",
+            selector="event_date",
+            value_type="object",
+            root=root,
+        )
+        digest = _OVERVIEW_DIGESTS[year]
+        if (
+            selected is None
+            or selected.row_id != f"hmda-fig-overview-{year}"
+            or selected.value
+            != {"content": "captured_guide", "format": "html", "reporting_year": str(year), "sha256": digest}
+            or selected.start != f"{year}-01-01"
+            or selected.end != f"{year + 1}-01-01"
+        ):
+            return None
+        project_reference(root)
+        config = json.loads((root / "suite_data/config/lending.json").read_bytes())
+        settings = [item for item in config["settings"] if item.get("key") == "hmda.fig.overview_by_reporting_year"]
+        if (
+            len(settings) != 1
+            or settings[0].get("kind") != "reference_data"
+            or settings[0].get("scope") != "hmda_reporting_year"
+            or settings[0].get("reference") != "hmda-fig-2026"
+        ):
+            return None
+        index = json.loads((root / "suite_data/authorities/index.json").read_bytes())
+        sources = [item for item in index["requests"] if item.get("request_id") == f"hmda-fig-{year}"]
+        if len(sources) != 1 or any(
+            sources[0].get(key) != expected
+            for key, expected in {
+                "status": "acquired",
+                "format": "html",
+                "sha256": digest,
+                "url": f"https://ffiec.cfpb.gov/documentation/fig/{year}/overview",
+            }.items()
+        ):
+            return None
+        return load_guide(reference, year)
+    except (OSError, ValueError, TypeError, KeyError):
+        return None
 
 
 def load_guide(reference_dir: str | Path, year: int | str) -> Guide | None:

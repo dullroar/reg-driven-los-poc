@@ -52,8 +52,9 @@ def hmda_lar_file(call: Call) -> dict:
     file. `content` is pipe-delimited with the transmittal first. An open quarter requires `draft=true` (409 otherwise).
     An open snapshot, withheld values, gaps, failed checks or unrun published syntactical or validity edits keep the
     output draft. `locked` and `redacted` are separate from review. `filing_review` is `unsupported_year`,
-    `edits_pending`, `checks_failed`, or `checked` for the named local checks only. An unsupported year returns empty
-    content and zero lines. This is not platform validation or a submission. 422 `invalid_fact` for a text that is not
+    `source_unavailable`, `edits_pending`, `checks_failed`, or `checked` for the named local checks only. An
+    unsupported year or unavailable source returns empty content and zero lines. This is not platform validation or a
+    submission. 422 `invalid_fact` for a text that is not
     a year. A user without the role compliance gets no monitoring value, and cannot make a draft of an open quarter
     with rows (403, on the access log)."""
     return hmda.lar_file(
@@ -228,3 +229,161 @@ def external_submission(call: Call) -> dict:
         raise BadRequest("Send a four-digit reporting year.")
     row = call.rt.conn.execute("SELECT * FROM hmda_external_submission WHERE reporting_year=?", (int(year),)).fetchone()
     return {"year": int(year), "submission": dict(row) if row else None}
+
+
+@operation(
+    "hmda.record_year_scope",
+    "POST",
+    "/reports/hmda-year-scope",
+    summary="Record synthetic HMDA institution-year scope",
+    roles=("compliance",),
+    body={"institution_id": "Id", "year": "Year", "reporter": "Code", "fixture_evidence": "Text"},
+)
+def record_year_scope(call: Call) -> dict:
+    """Record an authorized synthetic attestation, not a verified legal eligibility determination."""
+    from los.db.connection import transaction
+    from los.errors import FactError, WorkflowError
+
+    institution, year = call.body["institution_id"], call.body["year"]
+    reporter, evidence = call.body["reporter"], call.body["fixture_evidence"].strip()
+    if not 1900 <= year <= 9998 or reporter not in ("reporter", "nonreporter", "unknown") or not evidence:
+        raise FactError("A valid year, fixture evidence and reporter state are required.")
+    if not call.rt.conn.execute("SELECT 1 FROM originating_institution WHERE id=?", (institution,)).fetchone():
+        raise NotFound("The institution is not known.")
+    if reporter == "reporter":
+        from los.suite_data import read_los_policy_adoption
+
+        scope = read_los_policy_adoption(
+            call.rt.conn,
+            "lender.d13.reporter_scope",
+            call.rt.clock.today(),
+            unit="none",
+            selector="event_date",
+            value_type="text",
+        )
+        if scope.status != "before_adoption" and not (
+            scope.status == "active"
+            and scope.selected is not None
+            and scope.selected.value
+            == "fictional closed-end supported year and entity; no voluntary low-volume reporting"
+        ):
+            raise WorkflowError("The dated synthetic HMDA reporter scope needs review.")
+    with transaction(call.rt.conn):
+        old = call.rt.conn.execute(
+            "SELECT * FROM hmda_year_scope WHERE institution_id=? AND reporting_year=?", (institution, year)
+        ).fetchone()
+        if old and (old["reporter"], old["evidence"]) != (reporter, evidence):
+            raise WorkflowError("Different scope evidence is already recorded.")
+        if not old:
+            call.rt.conn.execute(
+                "INSERT INTO hmda_year_scope VALUES (?, ?, ?, ?, ?, ?)",
+                (institution, year, reporter, evidence, call.rt.clock.now().isoformat(), call.user["user_id"]),
+            )
+    return {"institution_id": institution, "year": year, "reporter": reporter, "synthetic": True}
+
+
+@operation(
+    "hmda.year_end",
+    "GET",
+    "/reports/hmda-year-end/{institution_id}/{year}",
+    summary="Read the synthetic institution-year event and draft deadline",
+    roles=("compliance", "examiner"),
+)
+def year_end(call: Call) -> dict:
+    """Read the event and evidence for one institution-year. No filing is sent."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from los.clock import INSTITUTION_ZONE
+
+    institution, year = call.path["institution_id"], call.path["year"]
+    if len(year) != 4 or not year.isdigit():
+        raise BadRequest("Send a four-digit reporting year.")
+    args = (institution, int(year))
+    scope = call.rt.conn.execute(
+        "SELECT * FROM hmda_year_scope WHERE institution_id=? AND reporting_year=?", args
+    ).fetchone()
+    event = call.rt.conn.execute(
+        "SELECT * FROM hmda_year_event WHERE institution_id=? AND reporting_year=?", args
+    ).fetchone()
+    proof = call.rt.conn.execute(
+        "SELECT * FROM hmda_year_submission WHERE institution_id=? AND reporting_year=?", args
+    ).fetchone()
+    status = None
+    if event:
+        if proof:
+            day = (
+                datetime.fromisoformat(proof["submitted_at"]).astimezone(ZoneInfo(INSTITUTION_ZONE)).date().isoformat()
+            )
+            status = "attested_timely" if day <= event["due_date"] else "attested_late"
+        else:
+            status = "missed" if call.rt.clock.today().isoformat() > event["due_date"] else "open"
+    return {
+        "scope": dict(scope) if scope else None,
+        "event": dict(event) if event else None,
+        "submission": dict(proof) if proof else None,
+        "deadline_status": status,
+        "scope_evidence": "attested_synthetic" if scope else "missing",
+        "submission_evidence": "attested_unverified" if proof else "missing",
+        "draft": True,
+    }
+
+
+@operation(
+    "hmda.record_year_submission",
+    "POST",
+    "/reports/hmda-year-end/{institution_id}/{year}/external-submission",
+    summary="Record institution-year external submission evidence",
+    roles=("compliance",),
+    body={
+        "submitted_at": "Text",
+        "issuing_agency": "Text",
+        "acknowledgment": "Text",
+        "certifier": "Text",
+        "supporting_document": "Text",
+    },
+)
+def record_year_submission(call: Call) -> dict:
+    """Record an authorized submission attestation. This does not verify or send a filing."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from los.clock import INSTITUTION_ZONE
+    from los.db.connection import transaction
+    from los.errors import FactError, WorkflowError
+
+    institution, year = call.path["institution_id"], call.path["year"]
+    if len(year) != 4 or not year.isdigit():
+        raise FactError("A valid reporting year is required.")
+    try:
+        submitted = datetime.fromisoformat(call.body["submitted_at"].replace("Z", "+00:00"))
+    except ValueError:
+        raise FactError("A submission time with an offset is required.") from None
+    if (
+        submitted.tzinfo is None
+        or submitted.utcoffset() is None
+        or submitted > call.rt.clock.now()
+        or submitted.astimezone(ZoneInfo(INSTITUTION_ZONE)).year <= int(year)
+    ):
+        raise FactError("Submission must follow the reporting year and cannot be in the future.")
+    names = ("issuing_agency", "acknowledgment", "certifier", "supporting_document")
+    values = (submitted.isoformat(), *(call.body[name].strip() for name in names))
+    if any(not value for value in values):
+        raise FactError("Complete submission evidence is required.")
+    args = (institution, int(year))
+    with transaction(call.rt.conn):
+        if not call.rt.conn.execute(
+            "SELECT 1 FROM hmda_year_event WHERE institution_id=? AND reporting_year=?", args
+        ).fetchone():
+            raise WorkflowError("The institution-year event is not established.")
+        old = call.rt.conn.execute(
+            "SELECT * FROM hmda_year_submission WHERE institution_id=? AND reporting_year=?", args
+        ).fetchone()
+        if old and tuple(old[name] for name in ("submitted_at", *names)) != values:
+            raise WorkflowError("Different submission evidence is already recorded.")
+        if not old:
+            call.rt.conn.execute(
+                "INSERT INTO hmda_year_submission VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (*args, *values, call.rt.clock.now().isoformat(), call.user["user_id"]),
+            )
+    return year_end(call)

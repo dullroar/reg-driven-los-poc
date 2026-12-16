@@ -5,6 +5,7 @@ Reference files (`data/reference/`):
 - `load_reference(conn, reference_dir)` copies the code sets (`code_sets.csv` and `code_sets.d/`) into the
   table `code_set`.
 - `roles.csv` (columns `role,label,read_only,description,sort_order`) fills the table `app_role`.
+- `apor.csv` fills the APOR table used by the pricing and HPML rules.
 - Other steps own the tables of their own files. A module registers a loader for a file with
   `@reference_loader("holidays.csv")`. The function takes `(conn, path)`. `load_reference` calls each
   registered loader whose file exists in the reference folder. A module must be imported before the call.
@@ -93,6 +94,11 @@ def after_seed(function: SeedStep) -> SeedStep:
 def load_reference(conn: sqlite3.Connection, reference_dir: str | Path) -> dict[str, int]:
     """Load the code sets and call the registered loaders. Return `{"code_values": n, "files": n}`."""
     root = Path(reference_dir)
+    from los.suite_data import project_reference
+
+    repository = Path(__file__).resolve().parents[3]
+    if root.resolve() == (repository / "data/reference").resolve():
+        project_reference(repository)
     catalog = load_catalog(root)
     count = 0
     files = 0
@@ -149,6 +155,17 @@ def _rows(path: Path) -> tuple[list[str], list[tuple[int, dict[str, str]]]]:
     return fields, rows
 
 
+@reference_loader("apor.csv")
+def load_apor(conn: sqlite3.Connection, path: Path) -> None:
+    """Load the configured APOR rows before the pricing and rules readers run."""
+    with path.open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            conn.execute(
+                "INSERT OR REPLACE INTO apor (table_date, rate_type, term_years, apor) VALUES (?, ?, ?, ?)",
+                (row["table_date"], row["rate_type"], int(row["term_years"]), row["apor"]),
+            )
+
+
 @reference_loader(ROLES_FILE)
 def _load_roles(conn: sqlite3.Connection, path: Path) -> None:
     fields, rows = _rows(path)
@@ -161,6 +178,36 @@ def _load_roles(conn: sqlite3.Connection, path: Path) -> None:
             "INSERT OR REPLACE INTO app_role (role, label, read_only, description, sort_order) VALUES (?, ?, ?, ?, ?)",
             (row["role"], row["label"], int(row["read_only"] == "Y"), row["description"], int(row["sort_order"])),
         )
+
+
+def checked_role_catalog(conn: sqlite3.Connection, as_of, *, include_details=False):
+    """Return selected role restrictions, or None for an unbound database."""
+    from los.suite_data import read_los_setting
+
+    if conn.execute("SELECT 1 FROM rdd_binding WHERE singleton=1").fetchone() is None:
+        return None
+    selected = read_los_setting(
+        conn, "policy.native.role_catalog", as_of, unit="none", selector="recorded_date", value_type="table"
+    )
+    if selected is None or not isinstance(selected.value, list):
+        raise LoadError("The dated role catalog is unavailable.")
+    result = {}
+    for row in selected.value:
+        if (
+            not isinstance(row, dict)
+            or not isinstance(row.get("role"), str)
+            or not row["role"]
+            or row["role"] in result
+            or row.get("read_only") not in ("Y", "N")
+            or not isinstance(row.get("label"), str)
+            or not row["label"]
+            or not isinstance(row.get("description"), str)
+            or not isinstance(row.get("sort_order"), str)
+            or not row["sort_order"].isdigit()
+        ):
+            raise LoadError("The dated role catalog is malformed.")
+        result[row["role"]] = dict(row) if include_details else row["read_only"] == "Y"
+    return result
 
 
 def _load_users(conn: sqlite3.Connection, path: Path) -> tuple[list[tuple[str, str]], int]:

@@ -29,7 +29,9 @@ from los.calendars import CD, add_days
 from los.deadlines.engine import event_day, parse_day
 from los.deadlines.notice_clocks import NOTICE_DELIVERED, REVIEW_REQUEST_DAYS
 from los.errors import FactError
+from los.rules.base import RuleContext
 from los.rules.determinations import effective_outcome
+from los.rules.sources import DatabaseSource
 from los.runtime import Runtime
 from los.spec import implements
 from los.workflow.events import REGISTERED_TYPES, Event, events_of, register_event_type
@@ -239,19 +241,101 @@ def _years(rt: Runtime, rule: Rule, as_of: date) -> int:
     return int(found[0])
 
 
+def _independent_anchor_proof(conn, ctx: RuleContext, rule: Rule) -> bool:
+    """Prove the narrow expired-snapshot case without treating it as an active table."""
+    from los.suite_data import verified_expired_retention_anchor_snapshot
+
+    if not verified_expired_retention_anchor_snapshot(conn, ctx.as_of):
+        return False
+    required = {
+        "lender.d21.class_retention": "select schedule by record class and actual trigger",
+        "lender.d21.holds_and_loan_life": "preserve legal holds and loan-life triggers",
+        "lender.d21.longest_legal_floor": "preserve longest applicable minimum",
+        "lender.d21.missing_trigger_review": "Escalate a missing trigger or unsupported period and retain the record.",
+    }
+    for key, expected in required.items():
+        selected = ctx.setting(key, unit="none", selector="event_date", value_type="text")
+        if selected is None or selected.value != expected or selected.bundle_id != ctx.matched_release():
+            return False
+    return rule.period_value == "retention_policy_years_after_payoff"
+
+
 def _class_date(rt: Runtime, rule: Rule, application_id: str) -> tuple[bool, date | None]:
     """Return `(applies, date)` for one class. `date` is `None` when the record must stay."""
     unit = rule.unit
+    governed = {
+        "credit_review_file": ("final_disposition", "years", "committee_decision_made"),
+        "appraisal_exemption": ("payoff", "life_of_loan_plus_years", "loan_ownership_ended"),
+        "origination_snapshot": ("payoff", "life_of_loan_plus_years", "loan_ownership_ended"),
+    }
+    independent_anchor = False
+    if rule.record_type in governed:
+        ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), rt.clock.today())
+        if ctx.binding_status() != "legacy":
+            selected = ctx.setting(
+                "policy.native.retention_class_anchors", unit="none", selector="recorded_date", value_type="table"
+            )
+            expected_anchor, expected_unit, event_name = governed[rule.record_type]
+            if ctx.binding_status() != "matched" or rule.runs_from != expected_anchor or rule.unit != expected_unit:
+                return True, None
+            if selected is None:
+                independent_anchor = _independent_anchor_proof(rt.conn, ctx, rule)
+                if not independent_anchor:
+                    return True, None
+            else:
+                try:
+                    matches = [item for item in selected.value if item["record_type"] == rule.record_type]
+                    if (
+                        len(matches) != 1
+                        or matches[0]["native_runs_from"] != rule.runs_from
+                        or matches[0]["period_parameter"] != rule.period_value
+                        or matches[0]["runtime_anchor"] != event_name
+                    ):
+                        return True, None
+                except (AttributeError, TypeError, KeyError):
+                    return True, None
+    if rule.record_type == "credit_review_file" and (rule.runs_from != "final_disposition" or unit != "years"):
+        ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), rt.clock.today())
+        if ctx.binding_status() != "legacy":
+            return True, None
     if unit in ("while_owned", "life_of_loan_plus_years"):
         if not _has_loan(rt, application_id):
             return False, None  # No loan was made: the class does not apply.
-        ended = _event_day_of(rt, application_id, "loan_ownership_ended")
+        # A backdated payoff recorded later cannot release a record at an earlier review time.
+        observed = [
+            event
+            for event in events_of(rt, application_id, "loan_ownership_ended")
+            if event.recorded_at <= rt.clock.now()
+        ]
+        latest = _last_of(observed)
+        ended = event_day(latest) if latest is not None else None
         if ended is None:
             return True, None
+        if independent_anchor:
+            dated = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), ended)
+            years = dated.setting(
+                "policy.native.retention_policy_years_after_payoff",
+                unit="year",
+                selector="effective_date",
+                value_type="integer",
+            )
+            try:
+                native_years = _years(rt, rule, ended)
+            except (FactError, TypeError, ValueError, OverflowError):
+                return True, None
+            if (
+                years is None
+                or type(years.value) is not int
+                or not 0 < years.value <= date.max.year - ended.year
+                or years.value != native_years
+            ):
+                return True, None
+        # A future recorded end is a forecast, not evidence of an already ended loan.
         return True, ended if unit == "while_owned" else add_months(ended, 12 * _years(rt, rule, ended))
     if unit == "until_disposition":
         return False, None  # Handled as a hold.
     anchor: date | None
+    committee_event = None
     if rule.runs_from == "notification":
         anchor = _notification_day(rt, application_id)
     elif rule.runs_from == "action_notification":
@@ -268,11 +352,43 @@ def _class_date(rt: Runtime, rule: Rule, application_id: str) -> tuple[bool, dat
     elif rule.runs_from == "submission":
         anchor = _event_day_of(rt, application_id, "register_submitted")
     elif rule.runs_from == "final_disposition":
-        anchor = _event_day_of(rt, application_id, "committee_decision_made")
+        committee_event = _last_of(events_of(rt, application_id, "committee_decision_made"))
+        anchor = event_day(committee_event) if committee_event is not None else None
     else:
         raise FactError(f"The retention rule '{rule.record_type}' runs from '{rule.runs_from}', which is not known.")
     if anchor is None:
         return True, None
+    if rule.record_type == "credit_review_file" and rule.runs_from == "final_disposition" and unit == "years":
+        ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), anchor)
+        binding = ctx.binding_status()
+        if binding != "legacy":
+            now = rt.clock.now()
+            if (
+                binding != "matched"
+                or committee_event is None
+                or committee_event.occurred_at > now
+                or committee_event.recorded_at > now
+            ):
+                return True, None
+            adoption = ctx.policy_adoption(
+                "lender.d21.committee_disposition_years", unit="year", selector="event_date", value_type="integer"
+            )
+            if adoption.status == "active":
+                selected = adoption.selected
+                if (
+                    selected is None
+                    or type(selected.value) is not int
+                    or not 0 < selected.value <= date.max.year - anchor.year
+                ):
+                    return True, None
+                return True, add_months(anchor, 12 * selected.value)
+            if adoption.status != "before_adoption":
+                return True, None
+        try:
+            years = _years(rt, rule, anchor)
+        except (FactError, TypeError, ValueError):
+            return True, None
+        return (True, add_months(anchor, 12 * years)) if 0 < years <= date.max.year - anchor.year else (True, None)
     if unit == "days":
         return True, _large_business_date(rt, rule, application_id, anchor)
     if unit == "months":
@@ -448,6 +564,22 @@ def set_retention_class(
 @implements("RR-1", "RR-2", "082")
 def disposal_report(rt: Runtime, today: date) -> list[DisposalItem]:
     """The records that can be disposed of on `today`. The proof of concept deletes nothing."""
+    context = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), today)
+    binding = context.binding_status()
+    if binding == "review":
+        raise FactError("Verify the retention reporting policy before listing disposal candidates.")
+    if binding == "matched":
+        policy = context.policy_adoption(
+            "lender.d21.no_automatic_purge", unit="none", selector="event_date", value_type="text"
+        )
+        if policy.status != "before_adoption" and (
+            policy.status != "active"
+            or policy.selected is None
+            or policy.selected.source != "D21"
+            or policy.selected.value != "true"
+        ):
+            raise FactError("Verify the retention reporting policy before listing disposal candidates.")
+
     ids = [("document", r["id"]) for r in rt.conn.execute("SELECT id FROM document ORDER BY id").fetchall()]
     ids += [
         ("communication", r["communication_id"])

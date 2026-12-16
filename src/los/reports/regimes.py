@@ -11,8 +11,10 @@ from __future__ import annotations
 
 import csv
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from los.deadlines.conditions import condition_state
 from los.deadlines.ended_duties import closing_duty_ended, lifecycle
@@ -278,7 +280,10 @@ class _Application:
                 )
             elif item.status == "missed":
                 mark = OUT_OF_COMPLIANCE
-                text = f"A legal deadline is missed: {title}." + (f" It was due on {due}." if due else "")
+                if item.deadline_rule_id == "DL-25":
+                    text = "The P-16 operational deadline is missed. Legal scope and notice proof need separate review."
+                else:
+                    text = f"A legal deadline is missed: {title}." + (f" It was due on {due}." if due else "")
             elif (
                 regime.regime_id == "respa"
                 and item.status == "open"
@@ -514,9 +519,24 @@ class _Application:
                 problems.extend(self._missing_fca_receipts(regime))
         if problems:
             problems.sort(key=lambda reason: MARKS.index(reason.mark))
-            return RegimeStatus(regime.regime_id, problems[0].mark, tuple(problems))
+            mark = problems[0].mark
+            return RegimeStatus(regime.regime_id, mark, tuple(problems + self._rate_review_note(regime, mark)))
         mark = IN_COMPLIANCE if applies else NOT_APPLICABLE
-        return RegimeStatus(regime.regime_id, mark, tuple(decided))
+        return RegimeStatus(regime.regime_id, mark, tuple(decided + self._rate_review_note(regime, mark)))
+
+    def _rate_review_note(self, regime: Regime, mark: str) -> list[Reason]:
+        if regime.regime_id != "fca_borrower_rights":
+            return []
+        from los.deadlines.rdd_rights import assess
+
+        assessment = assess(self.rt, self.application_id)
+        text = (
+            f"Rate-review legal scope: {assessment['legal_scope']}; legal status: {assessment['legal_status']}; "
+            f"formal recipient: {assessment['formal_recipient']}; "
+            f"institution courtesy: {assessment['courtesy_status']}. "
+            "The regime mark is the P-16 operational mark."
+        )
+        return [self.reason(mark, "DL-25", "application", self.application_id, text, regime.citation)]
 
     def _missing_fca_receipts(self, regime: Regime) -> list[Reason]:
         """A sent adverse notice without actual receipt needs evidence, not a violation mark."""
@@ -564,3 +584,113 @@ def regime_statuses(rt: Runtime, application_id: str, regimes: list[Regime] | No
     """
     application = _Application(rt, application_id)
     return [application.status(regime) for regime in regimes or load_regimes(rt.reference_dir)]
+
+
+_SUITE_LOCAL_IDS = {
+    "elig": "fca_eligibility",
+    "terr": "territory",
+    "llim": "lending_limit",
+    "brr": "fca_borrower_rights",
+    "cev": "collateral_evaluation",
+    "fzd": "flood",
+}
+
+
+def _monitoring_evidence(rt: Runtime, application_id: str, requests: list[str]) -> tuple[str, str]:
+    required = []
+    for request in requests:
+        reading = determinations.current(rt.conn, "AR-07", request)
+        required.append(reading.details.get("monitoring_information_required") if reading else None)
+    if True in required:
+        recorded = rt.conn.execute(
+            "SELECT 1 FROM monitoring_information WHERE application_id = ? LIMIT 1", (application_id,)
+        ).fetchone()
+        if recorded is not None:
+            return "local_evidence", "The local monitoring rule applies and a record exists."
+        return "missing_evidence", "The local monitoring rule applies and its record is missing."
+    if required and all(value is False for value in required):
+        return "not_applicable", "The local Regulation B monitoring rule does not apply."
+    return "missing_evidence", "The local Regulation B monitoring scope is undetermined."
+
+
+def _electronic_delivery(rt: Runtime, application_id: str) -> tuple[str, str]:
+    """Read agreement and delivery evidence without projecting recipients or text."""
+    now = rt.clock.now()
+    events = rt.conn.execute(
+        "SELECT party_id, kind, occurred_at, recorded_at FROM electronic_delivery_evidence WHERE application_id=?",
+        (application_id,),
+    ).fetchall()
+    scopes: dict[str, dict[str, datetime]] = {}
+    for item in events:
+        occurred, recorded = (datetime.fromisoformat(item[key]) for key in ("occurred_at", "recorded_at"))
+        if occurred <= now and recorded <= now:
+            scope = scopes.setdefault(item["party_id"], {})
+            kind = item["kind"]
+            scope[kind] = max(occurred, scope.get(kind, occurred))
+    for scope in scopes.values():
+        withdrawal = scope.get("withdrawal")
+        if withdrawal is not None and ("agreement" not in scope or withdrawal >= scope["agreement"]):
+            return "review_required", "An electronic agreement was withdrawn. Review any later delivery."
+    sent = rt.conn.execute(
+        "SELECT c.sent_at, c.received_at, c.receipt_basis, EXISTS (SELECT 1 FROM communication_electronic_evidence l "
+        "WHERE l.communication_id=c.communication_id) AS linked "
+        "FROM communication c WHERE c.application_id=? AND c.method='electronic'",
+        (application_id,),
+    ).fetchall()
+    delivered = [row for row in sent if datetime.fromisoformat(row["sent_at"]) <= now]
+    if not delivered:
+        if scopes:
+            return "missing_evidence", "Electronic evidence is recorded. No electronic notice is recorded yet."
+        return "review_only", "No electronic agreement or delivery is recorded."
+    if any(
+        not row["linked"]
+        or row["receipt_basis"] != "actual"
+        or row["received_at"] is None
+        or datetime.fromisoformat(row["received_at"]) > now
+        for row in delivered
+    ):
+        return "missing_evidence", "An electronic notice lacks linked evidence or a recorded actual receipt."
+    return "local_evidence", "Electronic deliveries have linked evidence and recorded actual receipts."
+
+
+def _directory_mark(mark: RegimeStatus | None) -> tuple[str, str]:
+    if mark is None or not mark.reasons:
+        return "missing_evidence", "No local rule or deadline evidence is available."
+    if mark.mark in {OUT_OF_COMPLIANCE, ATTENTION}:
+        return "review_required", "At least one local rule or deadline needs review."
+    if mark.mark == NOT_APPLICABLE:
+        return "not_applicable", "The local rules or deadlines exclude this application."
+    return "local_evidence", "Local evidence is available for the duties that LOS reads."
+
+
+def suite_directory(
+    rt: Runtime, application_id: str, known: list[Regime], legacy: list[RegimeStatus]
+) -> dict[str, Any]:
+    """Project current local evidence onto the released 18-domain directory."""
+    from los.review.contract import ResponseError, _wire
+
+    try:
+        _, documents, _ = _wire()
+        directory = documents["contracts/directory.json"]
+    except (OSError, KeyError, ValueError, ResponseError):
+        return {"status": "unavailable", "domains": [], "auditor": None}
+    local = {regime.regime_id: regime for regime in known}
+    marks = {item.regime_id: item for item in legacy}
+    app = _Application(rt, application_id)
+    common = local["reg_z_trid"]
+    marks["atr"] = app.status(replace(common, rules=("AR-22",), deadlines=()))
+    marks["trid"] = app.status(replace(common, rules=("AR-03", "AR-04")))
+    # AR-07's combined flag also carries monitoring. The equity row reads
+    # its own deadlines and decision rules; monitoring has its own row.
+    marks["ecoa"] = app.status(replace(local["ecoa"], rules=("AR-06", "G-03")))
+    stage = status_of(rt, application_id)
+    evidence = {
+        "esign": _electronic_delivery(rt, application_id),
+        "vmi": _monitoring_evidence(rt, application_id, app.requests),
+    }
+    rows = []
+    for domain in directory["domains"]:
+        key = domain["key"]
+        state, reason = evidence.get(key) or _directory_mark(marks.get(_SUITE_LOCAL_IDS.get(key, key)))
+        rows.append({**domain, "stage": stage, "state": state, "reason": reason})
+    return {"status": "available", "domains": rows, "auditor": {**directory["auditor"], "state": "review_only"}}

@@ -1,5 +1,6 @@
 """Select FIG 95 only from documented involvement at the action date."""
 
+import json
 from datetime import date
 
 from los.originator_evidence import strict_date, valid_identifier
@@ -21,6 +22,25 @@ def originator_cell(rt: Runtime, request_id: str, action_date: date, evidence: E
     candidates = []
     for row in rows:
         key = row["id"]
+        correction = rt.conn.execute(
+            "SELECT * FROM hmda_originator_correction WHERE credit_request_id=? "
+            "AND action_date=? AND prior_involvement_id=? AND disposition='applied'",
+            (request_id, action_date.isoformat(), key),
+        ).fetchone()
+        if correction:
+            action_fact = rt.store.get("application", correction["application_id"], "action_taken_date")
+            if action_fact is None or action_fact.fact_id != correction["action_fact_id"]:
+                return ["", GAP]
+            for prefix in ("prior", "successor"):
+                expected = json.loads(correction[f"{prefix}_versions"])
+                involved = correction[f"{prefix}_involvement_id"]
+                for attr, fact_id in expected.items():
+                    current = rt.store.get("mortgage_originator_involvement", involved, attr)
+                    if (current.fact_id if current else None) != fact_id:
+                        return ["", GAP]
+            if evidence is not None:
+                evidence.add("fig:95", "correction", correction["correction_id"])
+            continue
         versions = {
             attr: rt.store.get("mortgage_originator_involvement", key, attr)
             for attr in ("originator_user_id", "nmlsr_identifier", "reporting_basis")

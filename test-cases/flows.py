@@ -72,7 +72,13 @@ def outcomes(c: Case, app) -> dict:
 
 
 def build_consumer_home(
-    c: Case, p: dict, channel="in_person", user=OFFICER, before_pricing=None, include_repayment_source=True
+    c: Case,
+    p: dict,
+    channel="in_person",
+    user=OFFICER,
+    before_pricing=None,
+    include_repayment_source=True,
+    appraisal_document=None,
 ) -> dict:
     """Take a consumer rural home application to the point where the six TRID elements are on file."""
     ids: dict = {}
@@ -248,6 +254,7 @@ def build_consumer_home(
         c.api.post(
             f"/valuations/{valuation}/complete",
             {
+                **({"document_id": appraisal_document(c, ids)} if appraisal_document else {}),
                 "facts": {
                     "valuation_kind": "appraisal",
                     "value": p["appraisal"]["value"],
@@ -257,7 +264,7 @@ def build_consumer_home(
                     "credential": p["appraisal"]["credential"],
                     "independence_attestation": "true",
                     "no_target_value_certification": "true",
-                }
+                },
             },
             APPRAISER,
         ),
@@ -626,6 +633,27 @@ def clear_closing_gate(c: Case, app, ids, notice_body) -> list[str]:
                         )
             elif code == "DL-25_NOT_MET":
                 c.ok(c.api.post(f"/applications/{app}/notices/N-05/send", notice_body, OFFICER), "send N-05")
+            elif code == "DL-28_NOT_MET":
+                options = c.ok(c.api.get(f"/applications/{app}/deadlines", OFFICER), "read current insurance duties")
+                choices = [item for item in options["insurance_options"] if item["credit_request_id"] == ids["request"]]
+                c.need(
+                    bool(choices),
+                    "current flood insurance evidence supports a condition",
+                    "No current adequate policy evidence was offered.",
+                )
+                for duty in choices:
+                    c.ok(
+                        c.api.post(
+                            f"/applications/{app}/conditions",
+                            {
+                                "condition": "flood_insurance_in_force",
+                                "deadline_id": duty["deadline_id"],
+                                "note": "Synthetic current building coverage recorded",
+                            },
+                            OFFICER,
+                        ),
+                        "record current flood insurance condition",
+                    )
             elif code == "DL-26_NOT_MET":
                 choices = c.ok(
                     c.api.get(f"/applications/{app}/flood-determination-completion-options", OFFICER),
@@ -709,7 +737,7 @@ def fund_and_book(c: Case, app, ids, p) -> str:
     return loan
 
 
-def build_business(c: Case, p: dict, channel="in_person") -> dict:
+def build_business(c: Case, p: dict, channel="in_person", *, tax_year=2026) -> dict:
     """Take an agricultural or business application with an entity applicant and its owners."""
     ids: dict = {}
     app = ids["app"] = c.ok(c.api.post("/applications", {"channel": channel}, OFFICER), "take the application")[
@@ -724,7 +752,12 @@ def build_business(c: Case, p: dict, channel="in_person") -> dict:
         "party",
         entity,
         "financial_statement",
-        {"statement_type": "tax_return", "period_start": "2026-01-01", "period_end": "2026-12-31", "basis": "cash"},
+        {
+            "statement_type": "tax_return",
+            "period_start": f"{tax_year}-01-01",
+            "period_end": f"{tax_year}-12-31",
+            "basis": "cash",
+        },
     )
     for category, amount in e.get("income", [("crop_sales", e["gcfi"])]):
         child(
@@ -759,6 +792,7 @@ def build_business(c: Case, p: dict, channel="in_person") -> dict:
                 "values": {
                     "relationship_type": "owns",
                     "ownership_pct": o["ownership_pct"],
+                    **({"voting_pct": o["voting_pct"]} if "voting_pct" in o else {}),
                     "material_influence": "Y",
                 },
                 "source": "document",

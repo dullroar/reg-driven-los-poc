@@ -41,14 +41,14 @@ def iso_date(value):
     return result if result.isoformat() == value else None
 
 
-def two_year_limit(start):
+def two_year_limit(start, years=2):
     try:
-        return start.replace(year=start.year + 2) if start else None
+        return start.replace(year=start.year + years) if start else None
     except ValueError:
         return None  # No inferred leap-day anniversary.
 
 
-def _construction(record):
+def _construction(record, years=2):
     if record.get("residential_1_4_construction") is True and any(
         record.get(k) is True for k in _CONSTRUCTION_OVERRIDES
     ):
@@ -69,7 +69,7 @@ def _construction(record):
         return "exempt"
     start = iso_date(record.get("term_start"))
     end = iso_date(record.get("term_end"))
-    limit = two_year_limit(start)
+    limit = two_year_limit(start, years)
     if not start or not end or not limit or end < start:
         return "unknown"
     if end < limit:
@@ -77,7 +77,7 @@ def _construction(record):
     return "no_exception" if builder is False else "unknown"
 
 
-def _vacant(record, linked_modes, security_complete):
+def _vacant(record, linked_modes, security_complete, years=2):
     link = record.get("collateral_link_id")
     mode = linked_modes.get(link) if isinstance(link, str) else None
     if mode not in ("vacant_land", "future_structure"):
@@ -99,7 +99,7 @@ def _vacant(record, linked_modes, security_complete):
         return "unknown"
     settled = iso_date(record.get("settlement_date"))
     placement = iso_date(record.get("placement_on"))
-    limit = two_year_limit(settled)
+    limit = two_year_limit(settled, years)
     if not settled or not placement or not limit or placement < settled:
         return "unknown"
     if placement <= limit:
@@ -107,7 +107,7 @@ def _vacant(record, linked_modes, security_complete):
     return "exempt" if complete and not other_residential and security_complete else "unknown"
 
 
-def assess_exception(record, linked_modes, *, security_complete=False):
+def assess_exception(record, linked_modes, *, security_complete=False, construction_years=2, vacant_years=2):
     """Return whether the documented transaction establishes a (b)(3)–(7) exception.
 
     No exception is not proof of a qualified loan. The caller independently
@@ -127,9 +127,9 @@ def assess_exception(record, linked_modes, *, security_complete=False):
             return "exempt"
         return "unknown"
     if kind == "construction":
-        return _construction(record)
+        return _construction(record, construction_years)
     if kind == "vacant":
-        return _vacant(record, linked_modes, security_complete)
+        return _vacant(record, linked_modes, security_complete, vacant_years)
     if kind == "assumption":
         if record.get("existing_federally_related_loan") is not True:
             return "unknown"

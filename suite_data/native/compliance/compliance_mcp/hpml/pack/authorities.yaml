@@ -1,0 +1,372 @@
+# Generated from specs/regimes/hpml.md by scripts/check_regime_spec.py --export hpml. Do not edit.
+regime: hpml
+spec_revision: 3
+rules:
+  HPML-RATE-WINDOW:
+    basis: institution_policy
+    mark: S
+    authority:
+    - id: pack-hpml-thresholds:3a7ab54e
+      source: pack-hpml-thresholds
+      cite: HPML pack thresholds.yaml, authority_note
+      source_sha256: 47f3b4ef1171fd84b2391f7b6dacca3c9e2a8ad1f9c0c369b571b1020897c9b4
+      quote: this pack has only been tested from 2014-01-10 forward and returns Unable To Determine for
+        earlier rate-set dates.
+  HPML-SCOPE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1026-35-2026-10-07:9822b63a
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(a)(1)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: 'means a closed-end consumer credit transaction secured by the consumer''s principal dwelling
+        with an annual percentage rate that exceeds the average prime offer rate for a comparable transaction
+        as of the date the interest rate is set:'
+  HPML-SPREAD:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1026-35-2026-10-07:8d168d51
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(a)(1)(i)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: By 1.5 or more percentage points for loans secured by a first lien with a principal obligation
+        at consummation that does not exceed the limit in effect as of the date the transaction's interest
+        rate is set for the maximum principal obligation eligible for purchase by Freddie Mac;
+    - id: ecfr-12-cfr-1026-35-2026-10-07:91050093
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(a)(1)(ii)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: By 2.5 or more percentage points for loans secured by a first lien with a principal obligation
+        at consummation that exceeds the limit in effect as of the date the transaction's interest rate
+        is set for the maximum principal obligation eligible for purchase by Freddie Mac; or
+    - id: ecfr-12-cfr-1026-35-2026-10-07:99872073
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(a)(1)(iii)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: By 3.5 or more percentage points for loans secured by a subordinate lien.
+    - id: ecfr-12-cfr-1026-35-2026-10-07:97697684
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(a)(2)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: The Bureau publishes average prime offer rates for a broad range of types of transactions
+        in a table updated at least weekly
+    - id: fhfa-2026-cll-release:f96f2dae
+      source: fhfa-2026-cll-release
+      cite: FHFA announces conforming loan limit values for 2026, one-unit limit
+      source_sha256: 7114490b083c3f9609f24b37081bc55f8a1398c8dfb623fb8879f00c8a16af7f
+      issue_date: '2025-11-25'
+      quote: the 2026 CLL value for one-unit properties will be $832,750, an increase of $26,250 from
+        2025
+    - id: fhfa-2026-cll-release:c47d8e65
+      source: fhfa-2026-cll-release
+      cite: FHFA announces conforming loan limit values for 2026, high-cost areas
+      source_sha256: 7114490b083c3f9609f24b37081bc55f8a1398c8dfb623fb8879f00c8a16af7f
+      issue_date: '2025-11-25'
+      quote: the applicable loan limit will be higher than the baseline loan limit
+  HPML-ESCROW:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1026-35-2026-10-07:b4ef6894
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(b)(1)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: a creditor may not extend a higher-priced mortgage loan secured by a first lien on a consumer's
+        principal dwelling unless an escrow account is established before consummation for payment of
+        property taxes and premiums for mortgage-related insurance required by the creditor
+    - id: ecfr-12-cfr-1026-35-2026-10-07:adee8dc7
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(b)(2)(i)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: 'An escrow account need not be established for: (A) A transaction secured by shares in a
+        cooperative; (B) A transaction to finance the initial construction of a dwelling; (C) A temporary
+        or “bridge” loan with a loan term of twelve months or less, such as a loan to purchase a new dwelling
+        where the consumer plans to sell a current dwelling within twelve months; or (D) A reverse mortgage
+        transaction subject to § 1026.33. (E) A PACE transaction, as defined in § 1026.43(b)(15).'
+    - id: ecfr-12-cfr-1026-35-2026-10-07:140bd28f
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(b)(2)(iii)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: 'Except as provided in paragraph (b)(2)(v) of this section, an escrow account need not be
+        established for a transaction if, at the time of consummation:'
+    - id: ecfr-12-cfr-1026-35-2026-10-07:f1e57cd5
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(b)(2)(v)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: an escrow account must be established pursuant to paragraph (b)(1) of this section for any
+        first-lien higher-priced mortgage loan that, at consummation, is subject to a commitment to be
+        acquired by a person that does not satisfy the conditions in paragraph (b)(2)(iii) or (vi) of
+        this section, unless otherwise exempted by this paragraph (b)(2).
+  HPML-APPRAISAL:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1026-35-2026-10-07:1abb0a96
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(3)(i)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: a creditor shall not extend a higher-priced mortgage loan to a consumer without obtaining,
+        prior to consummation, a written appraisal of the property to be mortgaged. The appraisal must
+        be performed by a certified or licensed appraiser who conducts a physical visit of the interior
+        of the property that will secure the transaction.
+    - id: ecfr-12-cfr-1026-35-2026-10-07:83ddfac7
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(2)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: 'Unless otherwise specified, the requirements in paragraph (c)(3) through (6) of this section
+        do not apply to the following types of transactions: (i) A loan that satisfies the criteria of
+        a qualified mortgage as defined pursuant to 15 U.S.C. 1639c; (ii) An extension of credit for which
+        the amount of credit extended is equal to or less than the applicable threshold amount, which
+        is adjusted every year to reflect increases in the Consumer Price Index for Urban Wage Earners
+        and Clerical Workers, as applicable, and published in the official staff commentary to this paragraph
+        (c)(2)(ii); (iii) A transaction secured by a mobile home, boat, or trailer. (iv) A transaction
+        to finance the initial construction of a dwelling. (v) A loan with a maturity of 12 months or
+        less, if the purpose of the loan is a “bridge” loan connected with the acquisition of a dwelling
+        intended to become the consumer''s principal dwelling. (vi) A reverse-mortgage transaction subject
+        to 12 CFR 1026.33(a).'
+    - id: ecfr-12-cfr-1026-35-2026-10-07:b7f2d226
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(2)(vii)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: 'An extension of credit that is a refinancing secured by a first lien, with refinancing defined
+        as in § 1026.20(a) (except that the creditor need not be the original creditor or a holder or
+        servicer of the original obligation), provided that the refinancing meets the following criteria:'
+    - id: ecfr-12-cfr-1026-35-2026-10-07:ef467320
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(2)(vii)(C)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: The proceeds from the refinancing are used solely to satisfy the existing obligation and
+        amounts attributed solely to the costs of the refinancing
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:b2042104
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 35(c)(2)(ii)-3
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: From January 1, 2026, through December 31, 2026, the threshold amount is $34,200.
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:d41f0a13
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 35(c)(2)(ii)-4
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: A transaction is exempt under § 1026.35(c)(2)(ii) if the creditor makes an extension of credit
+        at consummation that is equal to or below the threshold amount in effect at the time of consummation.
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:fc5e245b
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 35(c)(2)(iii)-1
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: For purposes of the exemption in § 1026.35(c)(2)(iii), a mobile home does not include a manufactured
+        home, as defined in § 1026.35(c)(1)(ii).
+    - id: ecfr-12-cfr-1026-35-2026-10-07:868cdab0
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(2)(viii)(A)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: A new manufactured home and land, but the exemption shall only apply to the requirement in
+        paragraph (c)(3)(i) of this section that the appraiser conduct a physical visit of the interior
+        of the new manufactured home; or
+    - id: ecfr-12-cfr-1026-35-2026-10-07:2ac3e240
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(2)(viii)(B)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: A manufactured home and not land, for which the creditor obtains one of the following and
+        provides a copy to the consumer no later than three business days prior to consummation of the
+        transaction
+  HPML-APPRAISAL-SECOND:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1026-35-2026-10-07:23808f15
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(4)(i)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: 'a creditor shall not extend a higher-priced mortgage loan to a consumer to finance the acquisition
+        of the consumer''s principal dwelling without obtaining, prior to consummation, two written appraisals,
+        if: (A) The seller acquired the property 90 or fewer days prior to the date of the consumer''s
+        agreement to acquire the property and the price in the consumer''s agreement to acquire the property
+        exceeds the seller''s acquisition price by more than 10 percent; or (B) The seller acquired the
+        property 91 to 180 days prior to the date of the consumer''s agreement to acquire the property
+        and the price in the consumer''s agreement to acquire the property exceeds the seller''s acquisition
+        price by more than 20 percent.'
+    - id: ecfr-12-cfr-1026-35-2026-10-07:89cbb2e8
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(4)(ii)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: The two appraisals required under paragraph (c)(4)(i) of this section may not be performed
+        by the same certified or licensed appraiser.
+    - id: ecfr-12-cfr-1026-35-2026-10-07:41cf038a
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(4)(iv)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: 'One of the two required appraisals must include an analysis of: (A) The difference between
+        the price at which the seller acquired the property and the price that the consumer is obligated
+        to pay to acquire the property, as specified in the consumer''s agreement to acquire the property
+        from the seller; (B) Changes in market conditions between the date the seller acquired the property
+        and the date of the consumer''s agreement to acquire the property; and (C) Any improvements made
+        to the property between the date the seller acquired the property and the date of the consumer''s
+        agreement to acquire the property.'
+    - id: ecfr-12-cfr-1026-35-2026-10-07:e29279a9
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(4)(iii)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: If two appraisals must be obtained under paragraph (c)(4)(i) of this section, each appraisal
+        shall meet the requirements of paragraph (c)(3)(i) of this section.
+    - id: ecfr-12-cfr-1026-35-2026-10-07:f6bd6918
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(2)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: 'Unless otherwise specified, the requirements in paragraph (c)(3) through (6) of this section
+        do not apply to the following types of transactions:'
+    - id: ecfr-12-cfr-1026-35-2026-10-07:9bae7055
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(4)(v)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: If the creditor must obtain two appraisals under paragraph (c)(4)(i) of this section, the
+        creditor may charge the consumer for only one of the appraisals.
+    - id: ecfr-12-cfr-1026-35-2026-10-07:bc58bcab
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(4)(vi)(A)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: A creditor must obtain two written appraisals under paragraph (c)(4)(i) of this section unless
+        the creditor can demonstrate by exercising reasonable diligence that the requirement to obtain
+        two appraisals does not apply.
+    - id: ecfr-12-cfr-1026-35-2026-10-07:dd57ce7e
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(4)(vi)(B)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: If, after exercising reasonable diligence, a creditor cannot determine whether the conditions
+        in paragraphs (c)(4)(i)(A) and (c)(4)(i)(B) are present and therefore must obtain two written
+        appraisals
+    - id: ecfr-12-cfr-1026-35-2026-10-07:da5f93fc
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(4)(vii)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: 'The additional appraisal required under paragraph (c)(4)(i) of this section shall not apply
+        to extensions of credit that finance a consumer''s acquisition of property:'
+  HPML-APPRAISAL-DISCLOSURE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1026-35-2026-10-07:f6bd6918
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(2)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: 'Unless otherwise specified, the requirements in paragraph (c)(3) through (6) of this section
+        do not apply to the following types of transactions:'
+    - id: ecfr-12-cfr-1026-35-2026-10-07:dc603ade
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(5)(i)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: 'a creditor shall disclose the following statement, in writing, to a consumer who applies
+        for a higher-priced mortgage loan: “We may order an appraisal to determine the property''s value
+        and charge you for this appraisal. We will give you a copy of any appraisal, even if your loan
+        does not close. You can pay for an additional appraisal for your own use at your own cost.” Compliance
+        with the disclosure requirement in Regulation B, 12 CFR 1002.14(a)(2), satisfies the requirements
+        of this paragraph.'
+    - id: ecfr-12-cfr-1026-35-2026-10-07:3d05b853
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(5)(ii)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: shall be delivered or placed in the mail no later than the third business day after the creditor
+        receives the consumer's application for a higher-priced mortgage loan subject to paragraph (c)
+        of this section. In the case of a loan that is not a higher-priced mortgage loan subject to paragraph
+        (c) of this section at the time of application, but becomes a higher-priced mortgage loan subject
+        to paragraph (c) of this section after application, the disclosure shall be delivered or placed
+        in the mail not later than the third business day after the creditor determines that the loan
+        is a higher-priced mortgage loan subject to paragraph (c) of this section.
+    - id: ecfr-12-cfr-1026-2-2026-12-10:78e0b299
+      source: ecfr-12-cfr-1026-2-2026-12-10
+      cite: 12 CFR 1026.2(a)(6)
+      source_sha256: 1c945d2eb7e2d7a9306a39a3aee99e639714d0be3ae91ac22090988ea0581b7e
+      issue_date: '2026-12-10'
+      quote: means a day on which the creditor's offices are open to the public for carrying on substantially
+        all of its business functions.
+    - id: ecfr-12-cfr-1026-35-2026-10-07:556a4718
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(5)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: '(5) Required disclosure —(i) In general. Except as provided in paragraph (c)(2) of this
+        section, a creditor shall disclose the following statement, in writing, to a consumer who applies
+        for a higher-priced mortgage loan: “We may order an appraisal to determine the property''s value
+        and charge you for this appraisal. We will give you a copy of any appraisal, even if your loan
+        does not close. You can pay for an additional appraisal for your own use at your own cost.” Compliance
+        with the disclosure requirement in Regulation B, 12 CFR 1002.14(a)(2), satisfies the requirements
+        of this paragraph.'
+  HPML-APPRAISAL-COPY:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1026-35-2026-10-07:ead353b8
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(6)(i)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: a creditor shall provide to the consumer a copy of any written appraisal performed in connection
+        with a higher-priced mortgage loan pursuant to paragraphs (c)(3) and (c)(4) of this section.
+    - id: ecfr-12-cfr-1026-35-2026-10-07:bda3a89a
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(6)(ii)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: (A) No later than three business days prior to consummation of the loan; or (B) In the case
+        of a loan that is not consummated, no later than 30 days after the creditor determines that the
+        loan will not be consummated.
+    - id: ecfr-12-cfr-1026-2-2026-12-10:78e0b299
+      source: ecfr-12-cfr-1026-2-2026-12-10
+      cite: 12 CFR 1026.2(a)(6)
+      source_sha256: 1c945d2eb7e2d7a9306a39a3aee99e639714d0be3ae91ac22090988ea0581b7e
+      issue_date: '2026-12-10'
+      quote: means a day on which the creditor's offices are open to the public for carrying on substantially
+        all of its business functions.
+    - id: ecfr-12-cfr-1026-supplement-i-2026-12-10:803a0867
+      source: ecfr-12-cfr-1026-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1026, comment 35(c)(6)(ii)-1
+      source_sha256: 1cb0c0e53e1d2d5b3a77f9b4f9c06e6a864ffbf1829b050e88f612148fa8d748
+      issue_date: '2026-12-10'
+      quote: Delivery occurs three business days after mailing or delivering the copies to the last-known
+        address of the applicant, or when evidence indicates actual receipt by the applicant (which, in
+        the case of electronic receipt, must be based upon consent that complies with the E-Sign Act),
+        whichever is earlier.
+    - id: ecfr-12-cfr-1026-35-2026-10-07:0ca7b2bc
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(6)(iv)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: A creditor shall not charge the consumer for a copy of a written appraisal required to be
+        provided to the consumer pursuant to paragraph (c)(6)(i) of this section.
+    - id: ecfr-12-cfr-1026-35-2026-10-07:f6bd6918
+      source: ecfr-12-cfr-1026-35-2026-10-07
+      cite: 12 CFR 1026.35(c)(2)
+      source_sha256: aff13c044dacce6294921ab4c80d1383a3a7471ebde23d55086ce7856e88b0f2
+      issue_date: '2026-10-07'
+      quote: 'Unless otherwise specified, the requirements in paragraph (c)(3) through (6) of this section
+        do not apply to the following types of transactions:'

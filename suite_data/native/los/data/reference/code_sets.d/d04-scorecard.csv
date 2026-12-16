@@ -1,0 +1,12 @@
+code_set,code,label,external_scheme,external_code,sort_order,spec_section
+credit_decision.decision_basis,scored,Scored,,,1,3.11
+credit_decision.decision_basis,judgmental,Judgmental,,,2,3.11
+DenialReason,delinquency,One or more accounts have payments that are past due,,,8,4
+DenialReason,collection_or_public_record,The report shows a collection account or a public record,,,9,4
+DenialReason,high_revolving_use,The balances on revolving accounts are high in relation to the limits,,,10,4
+DenialReason,recent_delinquency,A payment was late in the last twelve months,,,11,4
+DenialReason,many_balances,Too many accounts have a balance,,,12,4
+DenialReason,recent_inquiries,There are many recent requests for the credit report,,,13,4
+DenialReason,short_history,The credit history is short,,,14,4
+DenialReason,high_installment_balance,The balances on installment loans are high in relation to the loan amounts,,,15,4
+DenialReason,few_account_types,There are few types of credit accounts,,,16,4

@@ -400,6 +400,7 @@ def run_rules(
     if not _ids(rt, "SELECT id FROM application WHERE id = ?", application_id):
         raise FactError(f"The application '{application_id}' does not exist.")
     changes: list[Change] = []
+    hpml_history = []
     as_of = rt.clock.today()
     for rule_id in rule_order():
         if only is not None and rule_id != only[0]:
@@ -411,9 +412,42 @@ def run_rules(
             ctx = RuleContext(DatabaseSource(rt.conn, rt.catalog, rt.params), as_of)
             result = evaluate(rule_id, ctx, subject_id)
             old = determinations.current(rt.conn, rule_id, subject_id)
-            if not _differs(old, result, ctx, info.version):
+            from los.params import release_evidence
+
+            bundle, status, reads = release_evidence(rt.conn, ctx.parameter_reads)
+            previous = (
+                rt.conn.execute(
+                    "SELECT bundle_id, status, reads_json FROM rdd_determination_history WHERE determination_id = ?",
+                    (old.determination_id,),
+                ).fetchone()
+                if old is not None
+                else None
+            )
+
+            def selections(items):
+                return [(item["name"], item["version"]) for item in items]
+
+            same_history = (
+                previous is not None
+                and previous[0] == bundle
+                and previous[1] == status
+                and selections(json.loads(previous[2])) == selections(reads)
+            )
+            if same_history and not _differs(old, result, ctx, info.version):
                 continue
-            determinations.store(rt.conn, rule_id, subject_id, result, ctx, rt.clock)
+            determination_id = determinations.store(rt.conn, rule_id, subject_id, result, ctx, rt.clock)
+            if rule_id == "AR-05":
+                hpml_history.append(
+                    {
+                        "request_id": subject_id,
+                        "determination_id": determination_id,
+                        "previous_determination_id": old.determination_id if old else None,
+                        "previous_appraisal_required": old.details.get("appraisal_required") if old else None,
+                        "appraisal_required": result.details.get("appraisal_required"),
+                        "previous_outcome": old.outcome if old else None,
+                        "outcome": result.outcome,
+                    }
+                )
             changes.append((rule_id, subject_id, old.outcome if old else None, result.outcome))
             _sync_task(rt, application_id, rule_id, subject_id, result)
     # After all the rules, so that a writer sees the new result of each subject. Before the event, so that
@@ -431,7 +465,8 @@ def run_rules(
                 "changes": [
                     {"rule_id": rule_id, "subject_id": subject_id, "old": old, "new": new}
                     for rule_id, subject_id, old, new in changes
-                ]
+                ],
+                "hpml_history": hpml_history,
             },
         )
     return changes

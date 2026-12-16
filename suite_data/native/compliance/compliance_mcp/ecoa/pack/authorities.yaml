@@ -1,0 +1,417 @@
+# Generated from specs/regimes/ecoa.md by scripts/check_regime_spec.py --export ecoa. Do not edit.
+regime: ecoa
+spec_revision: 4
+rules:
+  ECOA-ADVERSE-ACTION:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-9-2026-10-07:b224fa66
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(a)(1)(ii)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: 30 days after taking adverse action on an incomplete application, unless notice is provided
+        in accordance with paragraph (c) of this section;
+    - id: ecfr-12-cfr-1002-supplement-i-2026-12-10:3fc0e1c5
+      source: ecfr-12-cfr-1002-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1002, comment 9(a)(1)-3
+      source_sha256: dab059c075b7cd9bf42780b37e0d84c2ccd39d89b582a24cd0f704c92ebdb00d
+      issue_date: '2026-12-10'
+      quote: When an application is incomplete regarding information that the applicant can provide and
+        the creditor lacks sufficient data for a credit decision, the creditor may deny the application
+        giving as the reason for denial that the application is incomplete. The creditor has the option,
+        alternatively, of providing a notice of incompleteness under § 1002.9(c).
+    - id: ecfr-12-cfr-1002-2-2026-10-07:2991e6c8
+      source: ecfr-12-cfr-1002-2-2026-10-07
+      cite: 12 CFR 1002.2(c)(1)(i)
+      source_sha256: 199ede030254d4e57aadd78d83bad96c93eb5a6cf93025efd7a2806d3165fbbe
+      issue_date: '2026-10-07'
+      quote: A refusal to grant credit in substantially the amount or on substantially the terms requested
+        in an application unless the creditor makes a counteroffer (to grant credit in a different amount
+        or on other terms) and the applicant uses or expressly accepts the credit offered;
+    - id: ecfr-12-cfr-1002-2-2026-10-07:4eaaae5b
+      source: ecfr-12-cfr-1002-2-2026-10-07
+      cite: 12 CFR 1002.2(c)(1)(ii)
+      source_sha256: 199ede030254d4e57aadd78d83bad96c93eb5a6cf93025efd7a2806d3165fbbe
+      issue_date: '2026-10-07'
+      quote: A termination of an account or an unfavorable change in the terms of an account that does
+        not affect all or substantially all of a class of the creditor's accounts; or
+    - id: ecfr-12-cfr-1002-2-2026-10-07:1a65379b
+      source: ecfr-12-cfr-1002-2-2026-10-07
+      cite: 12 CFR 1002.2(c)(2)(iv)
+      source_sha256: 199ede030254d4e57aadd78d83bad96c93eb5a6cf93025efd7a2806d3165fbbe
+      issue_date: '2026-10-07'
+      quote: A refusal to extend credit because applicable law prohibits the creditor from extending the
+        credit requested; or
+    - id: ecfr-12-cfr-1002-2-2026-10-07:1444739d
+      source: ecfr-12-cfr-1002-2-2026-10-07
+      cite: 12 CFR 1002.2(c)(2)(v)
+      source_sha256: 199ede030254d4e57aadd78d83bad96c93eb5a6cf93025efd7a2806d3165fbbe
+      issue_date: '2026-10-07'
+      quote: A refusal to extend credit because the creditor does not offer the type of credit or credit
+        plan requested.
+    - id: ecfr-12-cfr-1002-9-2026-10-07:0e9d4065
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(a)(1)(iv)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: 90 days after notifying the applicant of a counteroffer if the applicant does not expressly
+        accept or use the credit offered.
+  ECOA-NOTICE-TIMING:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-9-2026-10-07:6f9ec9fd
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(a)(1)(i)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: 30 days after receiving a completed application concerning the creditor's approval of, counteroffer
+        to, or adverse action on the application;
+    - id: ecfr-12-cfr-1002-9-2026-10-07:b224fa66
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(a)(1)(ii)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: 30 days after taking adverse action on an incomplete application, unless notice is provided
+        in accordance with paragraph (c) of this section;
+    - id: ecfr-12-cfr-1002-9-2026-10-07:ac4d1bad
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(a)(1)(iii)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: 30 days after taking adverse action on an existing account; or
+    - id: ecfr-12-cfr-1002-9-2026-10-07:1a2099e6
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(c)(1)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: 'Within 30 days after receiving an application that is incomplete regarding matters that
+        an applicant can complete, the creditor shall notify the applicant either:'
+    - id: ecfr-12-cfr-1002-9-2026-10-07:744fdc7b
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(a)(3)(ii)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: 'With regard to a business that had gross revenues in excess of $1 million in its preceding
+        fiscal year or an extension of trade credit, credit incident to a factoring agreement, or other
+        similar types of business credit, a creditor shall:'
+    - id: ecfr-12-cfr-1002-9-2026-10-07:2aa69d5a
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(a)(3)(ii)(A)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: Notify the applicant, within a reasonable time, orally or in writing, of the action taken;
+        and
+    - id: ecfr-12-cfr-1002-9-2026-10-07:f26c32ed
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(e)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: if the creditor approves the application and the applicant has not inquired within 30 days
+        after applying, the creditor may treat the application as withdrawn and need not comply with paragraph
+        (a)(1) of this section.
+    - id: ecfr-12-cfr-1002-2-2026-10-07:cf95b66c
+      source: ecfr-12-cfr-1002-2-2026-10-07
+      cite: 12 CFR 1002.2(f)
+      source_sha256: 199ede030254d4e57aadd78d83bad96c93eb5a6cf93025efd7a2806d3165fbbe
+      issue_date: '2026-10-07'
+      quote: A completed application means an application in connection with which a creditor has received
+        all the information that the creditor regularly obtains and considers in evaluating applications
+        for the amount and type of credit requested
+    - id: ecfr-12-cfr-1002-supplement-i-2026-12-10:2f3bd50a
+      source: ecfr-12-cfr-1002-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1002, comment 9(c)(3)-1
+      source_sha256: dab059c075b7cd9bf42780b37e0d84c2ccd39d89b582a24cd0f704c92ebdb00d
+      issue_date: '2026-12-10'
+      quote: If an applicant fails to provide the information in response to an oral request, a creditor
+        must send a written notice to the applicant within the 30-day period specified in §§ 1002.9(c)(1)
+        and (2).
+    - id: ecfr-12-cfr-1002-supplement-i-2026-12-10:bd25fe1e
+      source: ecfr-12-cfr-1002-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1002, comment 9-2
+      source_sha256: dab059c075b7cd9bf42780b37e0d84c2ccd39d89b582a24cd0f704c92ebdb00d
+      issue_date: '2026-12-10'
+      quote: When an applicant expressly withdraws a credit application, the creditor is not required
+        to comply with the notification requirements under § 1002.9.
+    - id: ecfr-12-cfr-1002-2-2026-10-07:1a65379b
+      source: ecfr-12-cfr-1002-2-2026-10-07
+      cite: 12 CFR 1002.2(c)(2)(iv)
+      source_sha256: 199ede030254d4e57aadd78d83bad96c93eb5a6cf93025efd7a2806d3165fbbe
+      issue_date: '2026-10-07'
+      quote: A refusal to extend credit because applicable law prohibits the creditor from extending the
+        credit requested; or
+    - id: ecfr-12-cfr-1002-2-2026-10-07:1444739d
+      source: ecfr-12-cfr-1002-2-2026-10-07
+      cite: 12 CFR 1002.2(c)(2)(v)
+      source_sha256: 199ede030254d4e57aadd78d83bad96c93eb5a6cf93025efd7a2806d3165fbbe
+      issue_date: '2026-10-07'
+      quote: A refusal to extend credit because the creditor does not offer the type of credit or credit
+        plan requested.
+  ECOA-NOTICE-TIMING-COUNTEROFFER:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-9-2026-10-07:0e9d4065
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(a)(1)(iv)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: 90 days after notifying the applicant of a counteroffer if the applicant does not expressly
+        accept or use the credit offered.
+  ECOA-NOTICE-CONTENT:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-9-2026-10-07:22506375
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(a)(2)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: 'A notification given to an applicant when adverse action is taken shall be in writing and
+        shall contain a statement of the action taken; the name and address of the creditor; a statement
+        of the provisions of section 701(a) of the Act; the name and address of the Federal agency that
+        administers compliance with respect to the creditor; and either:'
+    - id: ecfr-12-cfr-1002-9-2026-10-07:cde305a1
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(a)(2)(ii)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: A disclosure of the applicant's right to a statement of specific reasons within 30 days,
+        if the statement is requested within 60 days of the creditor's notification. The disclosure shall
+        include the name, address, and telephone number of the person or office from which the statement
+        of reasons can be obtained.
+    - id: ecfr-12-cfr-1002-9-2026-10-07:ba34a5b5
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(b)(1)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: 'To satisfy the disclosure requirements of paragraph (a)(2) of this section regarding section
+        701(a) of the Act, the creditor shall provide a notice that is substantially similar to the following:'
+    - id: ecfr-12-cfr-1002-9-2026-10-07:3e7db0cc
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(c)(2)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: If additional information is needed from an applicant, the creditor shall send a written
+        notice to the applicant specifying the information needed, designating a reasonable period of
+        time for the applicant to provide the information, and informing the applicant that failure to
+        provide the information requested will result in no further consideration being given to the application.
+        The creditor shall have no further obligation under this section if the applicant fails to respond
+        within the designated time period.
+    - id: ecfr-12-cfr-1002-9-2026-10-07:eae89644
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(d)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: In the case of a creditor that did not receive more than 150 applications during the preceding
+        calendar year, the requirements of this section (including statements of specific reasons) are
+        satisfied by oral notifications.
+    - id: ecfr-12-cfr-1002-9-2026-10-07:744fdc7b
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(a)(3)(ii)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: 'With regard to a business that had gross revenues in excess of $1 million in its preceding
+        fiscal year or an extension of trade credit, credit incident to a factoring agreement, or other
+        similar types of business credit, a creditor shall:'
+    - id: ecfr-12-cfr-1002-9-2026-10-07:1a2099e6
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(c)(1)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: 'Within 30 days after receiving an application that is incomplete regarding matters that
+        an applicant can complete, the creditor shall notify the applicant either:'
+    - id: ecfr-12-cfr-1002-9-2026-10-07:9c3c88d1
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(a)(3)(i)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: 'With regard to a business that had gross revenues of $1 million or less in its preceding
+        fiscal year (other than an extension of trade credit, credit incident to a factoring agreement,
+        or other similar types of business credit), a creditor shall comply with paragraphs (a)(1) and
+        (2) of this section, except that:'
+    - id: ecfr-12-cfr-1002-9-2026-10-07:1db8d3e0
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(a)(3)(i)(A)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: The statement of the action taken may be given orally or in writing, when adverse action
+        is taken;
+    - id: ecfr-12-cfr-1002-9-2026-10-07:6aff19b5
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(a)(3)(i)(B)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: Disclosure of an applicant's right to a statement of reasons may be given at the time of
+        application, instead of when adverse action is taken, provided the disclosure contains the information
+        required by paragraph (a)(2)(ii) of this section and the ECOA notice specified in paragraph (b)(1)
+        of this section;
+    - id: ecfr-12-cfr-1002-9-2026-10-07:d6be1510
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(a)(3)(i)(C)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: For an application made entirely by telephone, a creditor satisfies the requirements of paragraph
+        (a)(3)(i) of this section by an oral statement of the action taken and of the applicant's right
+        to a statement of reasons for adverse action.
+    - id: ecfr-12-cfr-1002-2-2026-10-07:f9f29cce
+      source: ecfr-12-cfr-1002-2-2026-10-07
+      cite: 12 CFR 1002.2(g)
+      source_sha256: 199ede030254d4e57aadd78d83bad96c93eb5a6cf93025efd7a2806d3165fbbe
+      issue_date: '2026-10-07'
+      quote: Business credit refers to extensions of credit primarily for business or commercial (including
+        agricultural) purposes, but excluding extensions of credit of the types described in § 1002.3(a)-(d).
+  ECOA-REASONS-SPECIFIC:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-9-2026-10-07:5f6d1034
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(a)(2)(i)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: A statement of specific reasons for the action taken; or
+    - id: ecfr-12-cfr-1002-9-2026-10-07:664b6709
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(b)(2)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: The statement of reasons for adverse action required by paragraph (a)(2)(i) of this section
+        must be specific and indicate the principal reason(s) for the adverse action. Statements that
+        the adverse action was based on the creditor's internal standards or policies or that the applicant,
+        joint applicant, or similar party failed to achieve a qualifying score on the creditor's credit
+        scoring system are insufficient.
+  ECOA-NOTICE-RECIPIENT:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-9-2026-10-07:fb43a3d1
+      source: ecfr-12-cfr-1002-9-2026-10-07
+      cite: 12 CFR 1002.9(f)
+      source_sha256: 34cbda7be6c3f3479a6b020be68b823f7a340fb47cc30be800ce78e96d40a5c0
+      issue_date: '2026-10-07'
+      quote: When an application involves more than one applicant, notification need only be given to
+        one of them but must be given to the primary applicant where one is readily apparent.
+  ECOA-MARITAL-INQUIRY:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-5-2026-10-07:71d10deb
+      source: ecfr-12-cfr-1002-5-2026-10-07
+      cite: 12 CFR 1002.5(d)(1)
+      source_sha256: c80af78bb8cd0e4454cafc76a3e97d9808ed18006569a3bad34c4c001a7d6f9e
+      issue_date: '2026-10-07'
+      quote: If an applicant applies for individual unsecured credit, a creditor shall not inquire about
+        the applicant's marital status unless the applicant resides in a community property state or is
+        relying on property located in such a state as a basis for repayment of the credit requested.
+        If an application is for other than individual unsecured credit, a creditor may inquire about
+        the applicant's marital status, but shall use only the terms married, unmarried, and separated.
+    - id: ecfr-12-cfr-1002-2-2026-10-07:e8802154
+      source: ecfr-12-cfr-1002-2-2026-10-07
+      cite: 12 CFR 1002.2(u)
+      source_sha256: 199ede030254d4e57aadd78d83bad96c93eb5a6cf93025efd7a2806d3165fbbe
+      issue_date: '2026-10-07'
+      quote: Marital status means the state of being unmarried, married, or separated, as defined by applicable
+        state law.
+  ECOA-SPOUSE-SIGNATURE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-7-2026-10-07:5b3005b7
+      source: ecfr-12-cfr-1002-7-2026-10-07
+      cite: 12 CFR 1002.7(d)(1)
+      source_sha256: dbadfd7a6a7202bb670be08a4ea04ace0acc649058eeb8743337ed2b9e200119
+      issue_date: '2026-10-07'
+      quote: Except as provided in this paragraph, a creditor shall not require the signature of an applicant's
+        spouse or other person, other than a joint applicant, on any credit instrument if the applicant
+        qualifies under the creditor's standards of creditworthiness for the amount and terms of the credit
+        requested. A creditor shall not deem the submission of a joint financial statement or other evidence
+        of jointly held assets as an application for joint credit.
+    - id: ecfr-12-cfr-1002-7-2026-10-07:06ae48de
+      source: ecfr-12-cfr-1002-7-2026-10-07
+      cite: 12 CFR 1002.7(d)(4)
+      source_sha256: dbadfd7a6a7202bb670be08a4ea04ace0acc649058eeb8743337ed2b9e200119
+      issue_date: '2026-10-07'
+      quote: If an applicant requests secured credit, a creditor may require the signature of the applicant's
+        spouse or other person on any instrument necessary, or reasonably believed by the creditor to
+        be necessary, under applicable state law to make the property being offered as security available
+        to satisfy the debt in the event of default
+    - id: ecfr-12-cfr-1002-7-2026-10-07:2c104afb
+      source: ecfr-12-cfr-1002-7-2026-10-07
+      cite: 12 CFR 1002.7(d)(5)
+      source_sha256: dbadfd7a6a7202bb670be08a4ea04ace0acc649058eeb8743337ed2b9e200119
+      issue_date: '2026-10-07'
+      quote: The applicant's spouse may serve as an additional party, but the creditor shall not require
+        that the spouse be the additional party.
+    - id: ecfr-12-cfr-1002-2-2026-10-07:45cdeb9b
+      source: ecfr-12-cfr-1002-2-2026-10-07
+      cite: 12 CFR 1002.2(e)
+      source_sha256: 199ede030254d4e57aadd78d83bad96c93eb5a6cf93025efd7a2806d3165fbbe
+      issue_date: '2026-10-07'
+      quote: Applicant means any person who requests or who has received an extension of credit from a
+        creditor, and includes any person who is or may become contractually liable regarding an extension
+        of credit.
+  ECOA-AGE-PUBLIC-ASSISTANCE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-6-2026-10-07:234af29a
+      source: ecfr-12-cfr-1002-6-2026-10-07
+      cite: 12 CFR 1002.6(b)(2)(i)
+      source_sha256: 039f0c2ff162389e3f329d58eb1de897859807e92ea03293102b1bf59d8da321
+      issue_date: '2026-10-07'
+      quote: Except as permitted in this paragraph, a creditor shall not take into account an applicant's
+        age (provided that the applicant has the capacity to enter into a binding contract) or whether
+        an applicant's income derives from any public assistance program.
+    - id: ecfr-12-cfr-1002-6-2026-10-07:1324ce2c
+      source: ecfr-12-cfr-1002-6-2026-10-07
+      cite: 12 CFR 1002.6(b)(2)(ii)
+      source_sha256: 039f0c2ff162389e3f329d58eb1de897859807e92ea03293102b1bf59d8da321
+      issue_date: '2026-10-07'
+      quote: In an empirically derived, demonstrably and statistically sound, credit scoring system, a
+        creditor may use an applicant's age as a predictive variable, provided that the age of an elderly
+        applicant is not assigned a negative factor or value.
+    - id: ecfr-12-cfr-1002-6-2026-10-07:22f7fe13
+      source: ecfr-12-cfr-1002-6-2026-10-07
+      cite: 12 CFR 1002.6(b)(2)(iii)
+      source_sha256: 039f0c2ff162389e3f329d58eb1de897859807e92ea03293102b1bf59d8da321
+      issue_date: '2026-10-07'
+      quote: In a judgmental system of evaluating creditworthiness, a creditor may consider an applicant's
+        age or whether an applicant's income derives from any public assistance program only for the purpose
+        of determining a pertinent element of creditworthiness.
+    - id: ecfr-12-cfr-1002-6-2026-10-07:bca1c5b5
+      source: ecfr-12-cfr-1002-6-2026-10-07
+      cite: 12 CFR 1002.6(b)(2)(iv)
+      source_sha256: 039f0c2ff162389e3f329d58eb1de897859807e92ea03293102b1bf59d8da321
+      issue_date: '2026-10-07'
+      quote: In any system of evaluating creditworthiness, a creditor may consider the age of an elderly
+        applicant when such age is used to favor the elderly applicant in extending credit.
+    - id: ecfr-12-cfr-1002-2-2026-10-07:e009d873
+      source: ecfr-12-cfr-1002-2-2026-10-07
+      cite: 12 CFR 1002.2(o)
+      source_sha256: 199ede030254d4e57aadd78d83bad96c93eb5a6cf93025efd7a2806d3165fbbe
+      issue_date: '2026-10-07'
+      quote: Elderly means age 62 or older.
+    - id: ecfr-12-cfr-1002-2-2026-10-07:2337899b
+      source: ecfr-12-cfr-1002-2-2026-10-07
+      cite: 12 CFR 1002.2(p)(1)
+      source_sha256: 199ede030254d4e57aadd78d83bad96c93eb5a6cf93025efd7a2806d3165fbbe
+      issue_date: '2026-10-07'
+      quote: A credit scoring system is a system that evaluates an applicant's creditworthiness mechanically,
+        based on key attributes of the applicant and aspects of the transaction, and that determines,
+        alone or in conjunction with an evaluation of additional information about the applicant, whether
+        an applicant is deemed creditworthy.
+  ECOA-PROHIBITED-BASIS-USE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1002-6-2026-10-07:7a5a5b9c
+      source: ecfr-12-cfr-1002-6-2026-10-07
+      cite: 12 CFR 1002.6(b)(9)
+      source_sha256: 039f0c2ff162389e3f329d58eb1de897859807e92ea03293102b1bf59d8da321
+      issue_date: '2026-10-07'
+      quote: Except as otherwise permitted or required by law, a creditor shall not consider race, color,
+        religion, national origin, or sex (or an applicant's or other person's decision not to provide
+        the information) in any aspect of a credit transaction.

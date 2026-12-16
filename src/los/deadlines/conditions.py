@@ -137,13 +137,21 @@ def _shopping_not_ruled_out(rt: Runtime, application_id: str) -> str:
 
 @_predicate("DL-25")
 def _differential_rates(rt: Runtime, application_id: str) -> str:
-    found = rt.params.get(DIFFERENTIAL_RATES_PARAMETER, rt.clock.today())
-    if found is None:
+    from los.deadlines.rdd_rights import differential_rates, policy
+
+    mode = policy(rt, rt.clock.today())
+    if mode == "unknown":
         return NOT_DETERMINED
-    value = str(found[0]).lower()
-    if value == "true":
+    if mode == "historical":
+        found = rt.params.get(DIFFERENTIAL_RATES_PARAMETER, rt.clock.today())
+        value = found[0] if found else None
+    else:
+        value = differential_rates(rt, rt.clock.today())
+    if value is None:
+        return NOT_DETERMINED
+    if str(value).lower() == "true":
         return APPLIES
-    if value == "false":
+    if str(value).lower() == "false":
         return NOT_APPLICABLE
     return NOT_DETERMINED
 
@@ -194,16 +202,66 @@ def expected_closing_date(rt: Runtime, application_id: str) -> date | None:
     return None
 
 
+def flood_notice_lead_days(rt: Runtime, day: date) -> int | None:
+    """Read the dated demo benchmark; actual shorter-period review is separate."""
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_policy_adoption, read_los_setting
+
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    if source.binding_status() == "legacy":
+        found = rt.params.get(FLOOD_NOTICE_LEAD_PARAMETER, day)
+        return int(found[0]) if found is not None else None
+    if source.binding_status() != "matched":
+        return None
+    selected = read_los_setting(
+        rt.conn,
+        "reference.fzd.native_notice_lead_days",
+        day,
+        unit="day",
+        selector="recorded_date",
+        value_type="integer",
+    )
+    native = read_los_setting(
+        rt.conn,
+        "policy.native.flood_notice_lead_days",
+        day,
+        unit="day",
+        selector="consummation_date",
+        value_type="integer",
+    )
+    policy = read_los_policy_adoption(
+        rt.conn, "lender.d11.shorter_review", day, unit="none", selector="event_date", value_type="text"
+    )
+    if (
+        selected is None
+        or native is None
+        or native.bundle_id != source.matched_release()
+        or type(native.value) is not int
+        or native.value < 0
+        or selected.bundle_id != source.matched_release()
+        or type(selected.value) is not int
+        or selected.value < 0
+        or policy.bundle_id != source.matched_release()
+        or policy.status not in ("before_adoption", "active")
+        or (
+            policy.status == "active"
+            and (policy.selected is None or policy.selected.value != "document review for shorter period")
+        )
+    ):
+        return None
+    return max(selected.value, native.value)
+
+
 @implements("073")
 def flood_notice_due_date(rt: Runtime, application_id: str) -> date | None:
     """DL-27: the parameter `flood_notice_lead_days` before the expected closing date, when that date is known."""
     closing = expected_closing_date(rt, application_id)
     if closing is None:
         return None
-    found = rt.params.get(FLOOD_NOTICE_LEAD_PARAMETER, closing)
-    if found is None:
-        raise FactError(f"The deadline rule DL-27 needs the parameter '{FLOOD_NOTICE_LEAD_PARAMETER}'.")
-    return closing - timedelta(days=int(found[0]))
+    lead = flood_notice_lead_days(rt, closing)
+    if lead is None:
+        raise FactError("The deadline rule DL-27 needs a verified flood notice benchmark.")
+    return closing - timedelta(days=lead)
 
 
 def _register_function_rows() -> None:
@@ -323,6 +381,20 @@ def condition_state(rt: Runtime, application_id: str, rule_id: str) -> str:
     live = [r for r in _rows_of(rt, rule_id) if _holds(rt, application_id, r)]
     if not live:
         return NOT_APPLICABLE
+    if rule_id == "DL-25":
+        from los.deadlines.rdd_rights import assess, historical_request_notice, policy
+
+        current_policy = policy(rt, rt.clock.today())
+        if current_policy != "historical":
+            if historical_request_notice(rt, application_id):
+                return MET
+            status = assess(rt, application_id)
+            if (
+                status["legal_scope"] == "unknown"
+                or status["legal_status"] not in {"met", "not_applicable"}
+                or status["courtesy_status"] not in {"met", "not_applicable"}
+            ):
+                return OPEN
     if any(stop_events(rt, application_id, r) for r in live):
         return MET
     return OPEN

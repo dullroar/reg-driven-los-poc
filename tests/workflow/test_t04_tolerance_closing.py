@@ -18,6 +18,11 @@ def dated_closing_runtime(rt):
     from tests.services.test_disclosures import at
 
     rt.clock.set(at(2027, 2, 10))
+    # Synthetic historical observation for this dated fixture; no future APOR is used.
+    rt.conn.execute(
+        "INSERT INTO apor (table_date, rate_type, term_years, apor) VALUES (?, ?, ?, ?)",
+        ("2027-02-08", "fixed", 30, "6.550"),
+    )
     return crt.__wrapped__(rt)
 
 
@@ -38,6 +43,7 @@ def _prepare_closing_loan_estimate(rt):
     _fact(rt, "credit_request", REQUEST, "maturity_date", date(2037, 3, 1))
     _fact(rt, "credit_request", REQUEST, "expected_closing_date", date(2027, 3, 1))
     _fact(rt, "pricing_terms", "PTERM", "rate_type", "fixed")
+    _fact(rt, "pricing_terms", "PTERM", "rate_set_date", date(2027, 2, 10))
     _fact(rt, "pricing_terms", "PTERM", "accrual_basis", "actual_365")
     for field, value in {
         "paid_by": "applicant",

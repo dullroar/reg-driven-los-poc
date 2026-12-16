@@ -64,7 +64,11 @@ def _applicable_sibling(rt: Runtime, scope: dict, building_id: str, rule_id: str
     for link_id in scope["link_ids"]:
         determination = current(rt.conn, "AR-16", link_id)
         outcome = effective_outcome(rt.conn, "AR-16", link_id)
-        if determination is None or outcome in (None, "indeterminate", "no_structure"):
+        if determination is None or outcome in (None, "no_structure"):
+            continue
+        if outcome == "indeterminate":
+            if _held_origination_supports(rt, determination, link_id, scope, building_id, rule_id):
+                return True
             continue
         for item in determination.details.get("buildings", []):
             if not isinstance(item, dict) or item.get("building_id") != building_id:
@@ -75,6 +79,110 @@ def _applicable_sibling(rt: Runtime, scope: dict, building_id: str, rule_id: str
             if rule_id == "DL-28" and status == "designated_loan":
                 return True
     return False
+
+
+def _held_origination_supports(
+    rt: Runtime, determination, link_id: str, scope: dict, building_id: str, rule_id: str
+) -> bool:
+    """Open independent duties only for current, fact-backed held property evidence."""
+    details = determination.details
+    request = rt.conn.execute(
+        "SELECT r.id, r.application_id FROM collateral_link l "
+        "JOIN credit_request r ON r.id=l.credit_request_id WHERE l.id=?",
+        (link_id,),
+    ).fetchone()
+    if not request or details.get("origination_proof") not in ("review", "recorded"):
+        return False
+    allowed_missing = {
+        f"credit_request:{request[0]}:flood_determination_origination_occurrence",
+        "setting:lender.d12.fresh_determination:verified_dated_row",
+        "setting:fzd.coverage_minimum:verified_dated_row",
+    }
+    missing = set(determination.missing_facts)
+    occurrence = f"credit_request:{request[0]}:flood_determination_origination_occurrence"
+    if not missing or missing - allowed_missing:
+        return False
+    if details["origination_proof"] == "review" and occurrence not in missing:
+        return False
+    if details["origination_proof"] == "recorded" and occurrence in missing:
+        return False
+    expected = {"designated_loan"} if rule_id == "DL-28" else {"designated_loan", "in_sfha_no_nfip", "exempt"}
+    if details.get("property_assessment") not in expected:
+        return False
+    for key, version in determination.facts_read.items():
+        parts = key.split(":", 2)
+        if len(parts) != 3:
+            return False
+        fact = rt.store.get(*parts)
+        if fact is None or str(fact.fact_id) != str(version):
+            return False
+    if rule_id == "DL-28":
+        for name, version in determination.params_read.items():
+            found = rt.params.get(name, rt.clock.today())
+            current_version = ("annual:" if name.count(".") == 2 else "") + str(found[1]) if found else None
+            if current_version != str(version):
+                return False
+    buildings = details.get("local_buildings")
+    if not isinstance(buildings, list):
+        return False
+    matches = [
+        item
+        for item in buildings
+        if isinstance(item, dict)
+        and item.get("building_id") == building_id
+        and item.get("link_id") == link_id
+        and item.get("status") in expected
+    ]
+    if len(matches) != 1:
+        return False
+    item = matches[0]
+    structure, collateral, form = item.get("structure_id"), item.get("collateral_id"), item.get("determination_id")
+    if (
+        structure not in scope["structure_ids"]
+        or collateral not in scope["collateral_ids"]
+        or not isinstance(form, str)
+    ):
+        return False
+    if not rt.conn.execute(
+        "SELECT 1 FROM flood_determination WHERE id=? AND collateral_id=?", (form, collateral)
+    ).fetchone():
+        return False
+    if details["origination_proof"] == "recorded":
+        from los.services.flood_completion import current_order_evidence
+
+        records = details.get("flood_order_evidence")
+        if not isinstance(records, list):
+            return False
+        matching = [
+            r
+            for r in records
+            if isinstance(r, dict)
+            and r.get("credit_request_id") == request[0]
+            and r.get("physical_building_id") == building_id
+            and r.get("flood_determination_id") == form
+        ]
+        if len(matching) != 1 or type(matching[0].get("deadline_id")) is not int:
+            return False
+        evidence = current_order_evidence(rt, request["application_id"], matching[0]["deadline_id"])
+        if not evidence or any(
+            evidence.get(key) != matching[0].get(key)
+            for key in ("event_id", "trigger_event_id", "completion_event_id", "flood_determination_id")
+        ):
+            return False
+    for entity, identity, attribute in (
+        ("flood_determination", form, "structure_id"),
+        ("flood_determination", form, "in_sfha"),
+        ("flood_determination", form, "community_participates"),
+    ):
+        fact = rt.store.get(entity, identity, attribute)
+        if fact is None or str(fact.fact_id) != str(determination.facts_read.get(f"{entity}:{identity}:{attribute}")):
+            return False
+    if _value(rt, "flood_determination", form, "structure_id") != structure:
+        return False
+    if _value(rt, "flood_determination", form, "in_sfha") != "Y":
+        return False
+    participating = _value(rt, "flood_determination", form, "community_participates")
+    return participating == ("N" if item["status"] == "in_sfha_no_nfip" else "Y")
 
 
 def _key(event: Event) -> tuple[str, str, str, int | None]:
@@ -227,3 +335,21 @@ def register_duties(rt: Runtime, application_id: str) -> None:
 def is_current_duty(rt: Runtime, application_id: str, trigger_event_id: int) -> bool:
     """Whether the exact trigger remains active in its request, building and epoch."""
     return any(duty.trigger.event_id == trigger_event_id for duty in active_duties(rt, application_id))
+
+
+def is_current_order_duty(rt: Runtime, application_id: str, trigger_event_id: int) -> bool:
+    """Check DL-26 directly, without evaluating its independent sibling duties."""
+    state = lifecycle(rt, application_id)
+    if closing_duty_ended(rt, application_id, "DL-26", state=state):
+        return False
+    epoch_id = state.epoch.event_id if state.epoch else None
+    markers = events_of(rt, application_id, ASSESSED)
+    marker = max(markers, key=lambda event: event.event_id) if markers else None
+    scopes = building_scopes(rt, application_id)
+    return any(
+        duty.trigger.event_id == trigger_event_id
+        and duty.rule_id == "DL-26"
+        and duty.epoch_id == epoch_id
+        and (duty.request_id, duty.building_id) in scopes
+        for duty in _active_for_marker(rt, application_id, marker)
+    )

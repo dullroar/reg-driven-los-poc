@@ -1,0 +1,15 @@
+citation: ELIG pack percentages and population limit (12 CFR 613.3010, 613.3020 and 613.3030)
+source_type: reference_data
+authority_note: Each value is a number that the regulation prints, in 12 CFR 613.3010(a)(2) to (a)(5),
+  613.3020(b) and 613.3030(a)(3). Each value is in a quote of the specification. The
+  effective start is the date of the last amendment note in the pinned sections. A date before it has
+  no threshold record, so the evaluator does not compare a value.
+records:
+- effective_start: '2008-05-28'
+  service_income_majority_percent: 50
+  owner_majority_percent: 50
+  owner_minimum_percent: 25
+  owner_throughput_percent: 20
+  extension_entity_throughput_percent: 20
+  extension_borrower_output_percent: 50
+  rural_town_population: 2500

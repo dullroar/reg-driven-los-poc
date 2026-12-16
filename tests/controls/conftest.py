@@ -115,6 +115,15 @@ def meet_the_closing_conditions(rt, application_id: str, request_id: str) -> Non
 
 def fund_loan(rt, application_id: str, request_id: str, terms: dict) -> str:
     """Decide, execute, consummate and fund one application. Return the loan ID. The loan is not booked."""
+    if rt.store.get("credit_request", request_id, "expected_closing_date") is None:
+        rt.store.set(
+            "credit_request",
+            request_id,
+            "expected_closing_date",
+            rt.clock.today(),
+            source="system_derived",
+            collected_by="u-officer",
+        )
     if request_id == OPERATING_REQUEST:
         # This funded variant documents the material owner's work on the farm. The seed alone does not.
         rt.store.set(

@@ -26,7 +26,7 @@ from datetime import datetime
 from typing import Any
 
 from los.db.connection import transaction
-from los.errors import WorkflowError
+from los.errors import ControlError, WorkflowError
 from los.runtime import Runtime
 from los.spec import implements
 from los.workflow.events import Event, first_event, record_event, register_event_type
@@ -183,6 +183,8 @@ def state_for_decision(decision: str, applicant_requested_lower_amount: bool, *,
     gives `counter_offered`, unless the applicant asked for the lower amount, or the parameter
     `reduced_approval_is_adverse` is false: then it gives `approved`. Pass `rt` to read the parameter;
     with no `rt` the parameter is true (the stricter reading, OI-12).
+
+    The applicant-requested flag is supplied by the caller; this function does not authenticate its evidence.
     """
     if decision == "approve":
         return "approved"
@@ -200,5 +202,36 @@ def state_for_decision(decision: str, applicant_requested_lower_amount: bool, *,
 def _reduced_is_adverse(rt: Runtime | None) -> bool:
     if rt is None:
         return True
-    found = rt.params.get("reduced_approval_is_adverse", rt.clock.now().date())
-    return True if found is None else bool(found[0])
+    from los.rules.sources import DatabaseSource
+    from los.suite_data import read_los_policy_adoption, read_los_setting
+
+    day = rt.clock.today()
+    source = DatabaseSource(rt.conn, rt.catalog, rt.params)
+    binding = source.binding_status()
+    if binding == "legacy":
+        found = rt.params.get("reduced_approval_is_adverse", day)
+        return True if found is None else bool(found[0])
+    if binding == "matched":
+        policy = read_los_policy_adoption(
+            rt.conn, "lender.d03.separate_amounts", day, unit="none", selector="event_date", value_type="text"
+        )
+        if policy.bundle_id == source.matched_release() and policy.status == "before_adoption":
+            found = rt.params.get("reduced_approval_is_adverse", day)
+            return True if found is None else bool(found[0])
+        if (
+            policy.bundle_id == source.matched_release()
+            and policy.status == "active"
+            and policy.selected is not None
+            and policy.selected.value == "requested and approved separately"
+        ):
+            row = read_los_setting(
+                rt.conn,
+                "policy.native.reduced_approval_is_adverse",
+                day,
+                unit="none",
+                selector="effective_date",
+                value_type="boolean",
+            )
+            if row is not None and row.bundle_id == source.matched_release() and row.value is True:
+                return True
+    raise ControlError("The dated reduced-approval policy needs review.", spec_ids=("WF-3",))

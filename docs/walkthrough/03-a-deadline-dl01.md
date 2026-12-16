@@ -57,95 +57,6 @@ DL-04 receipt,Revised Loan Estimate received 4 BD-P before consummation,EV-07,,A
 Source: `src/los/deadlines/engine.py`
 
 ```python
-def _condition_holds(rt: Runtime, application_id: str, condition: str) -> bool:
-    left, _, expected = condition.partition("=")
-    rule_id, _, key = left.partition(".")
-    outcomes = [
-        (effective_outcome(rt.conn, rule_id, s), current(rt.conn, rule_id, s)) for s in _subjects(rt, application_id)
-    ]
-    outcomes = [(o, d) for o, d in outcomes if d is not None]
-    if not outcomes:
-        return True  # no determination yet: the more restrictive reading (DT-1); see the issue file
-    for outcome, determination in outcomes:
-        if rule_id == "AR-05" and key in {"appraisal_required", "escrow_required"} and expected.lower() == "true":
-            # A classification override is not evidence that the actual statutory duty ended.
-            actual = determination.details
-            if determination.outcome == "hpml" and key in actual:
-                value = actual[key]
-                if value is True or value is None or str(value).lower() == "unknown":
-                    return True
-        if outcome == "indeterminate":
-            return True
-        value = outcome if not key else determination.details.get(key)  # type: ignore[union-attr]
-        if condition == "AR-05.appraisal_required=true":
-            if outcome == "not_hpml":
-                continue
-            if value is None or str(value).lower() == "unknown":
-                return True
-        if value is not None and str(value).lower() == expected.lower():
-            return True
-    return False
-
-
-def applies(rt: Runtime, application_id: str, rule: DeadlineRule) -> bool:
-    """True when every `applies_when` condition holds. An `indeterminate` outcome counts as applies (DT-1)."""
-    return all(_condition_holds(rt, application_id, c) for c in rule.applies_when)
-```
-
-5. **The calendar (§7.1, BD-G and CAL-1).** §7.1 defines BD-G as "a day the institution's offices are open to the public for substantially all business functions". The specification names an institution calendar, `office_calendar` (§1.1). The proof of concept uses this calendar: not Saturday, not Sunday, not an observed holiday, not an office closure. The holidays come from `data/reference/holidays.csv`. CAL-1 says "Counting starts the day after the trigger". `add_days` does that: it moves one day forward before it tests the first day.
-
-Source: `src/los/calendars.py`
-
-```python
-def is_business_day(day: date, calendar: str, calendars: Calendars) -> bool:
-    """True when `day` counts in `calendar` (`CD`, `BD-G` or `BD-P`)."""
-    if calendar == CD:
-        return True
-    if calendar == BD_G:
-        return day.weekday() < 5 and day not in calendars.observed_days and day not in calendars.office_closed
-    if calendar == BD_P:
-        # Regulation Z comment 2(a)(6)-2: a Saturday counts; an observed-holiday Friday counts.
-        return day.weekday() != 6 and day not in calendars.holidays
-    raise ValueError(f"unknown calendar: {calendar}")
-
-
-@implements("CAL-1")
-def add_days(start: date, count: int, calendar: str, calendars: Calendars) -> date:
-    """Move forward `count` days of `calendar`. Counting starts the day after `start`."""
-    if count < 0:
-        raise ValueError("count must not be negative")
-    day = start
-    left = count
-    while left > 0:
-        day += timedelta(days=1)
-        if is_business_day(day, calendar, calendars):
-            left -= 1
-    return day
-```
-
-   The module reads no clock and no database. The caller gives the dates. So a test can check a calendar with no database at all.
-
-6. **The arithmetic (§7.2, method `days_after`).** The engine turns the row into a date. It takes the calendar day of the trigger event in the institution time zone (`event_day`), reads the count, and calls `add_days` with the calendar of the row. The count can also be the name of a parameter, so a policy value (**[P]**) never sits in code. DL-01 has the plain number 3.
-
-Source: `src/los/deadlines/engine.py`
-
-```python
-def _arithmetic(rt: Runtime, rule: DeadlineRule, trigger: Event) -> Computed | None:
-    if rule.method == "condition":
-        return Computed(None, rule.title)
-    start = event_day(trigger)
-    count = _count(rt, rule, start)
-    if rule.calendar == REG_B:
-        direction = WAITING if rule.method == NOT_BEFORE else DEADLINE
-        return Computed(reg_b_business_days(start, count, direction, rt.calendars))
-    return Computed(add_days(start, count, rule.calendar, rt.calendars))
-```
-
-7. **The engine writes the row (§3.10, DEADLINE).** `sync` reads every rule row and every trigger event of the application. For DL-01 it finds EV-03 and writes one `deadline` row with the status `open`. When EV-05 follows, the same row becomes `met`, and `satisfied_by_event_id` points to EV-05. DL-01 is a dated notice: an EV-05 after the due date makes the row `missed`. A workflow handler calls `sync` after ordinary events. The score and flood registries create and project separate scoped occurrences without recursively running the handler. Repeating an unchanged evaluation creates no new duty. Other rules triggered by `determinations_changed` still update a row for each subject. DL-01 uses EV-03, not that trigger.
-
-Source: `src/los/deadlines/engine.py`
-
-```python
 @implements("DL-01", "DL-02", "DL-05", "DL-07a", "DL-14b", "DL-R2")
 def sync(rt: Runtime, application_id: str) -> None:
     """Bring deadline rows up to date and register new building-scoped flood occurrences.
@@ -168,32 +79,104 @@ def sync(rt: Runtime, application_id: str) -> None:
     from los.deadlines.respa_x_projection import sync as sync_respa_x
 
     rules = _rules(rt)
-    now = rt.clock.now().isoformat()
-    file_lifecycle = lifecycle(rt, application_id)
-    with transaction(rt.conn):
-        register_duties(rt, application_id)
-        sync_mla(rt, application_id, now)
-        scoped_flood = bool(building_scopes(rt, application_id) or events_of(rt, application_id, FLOOD_OPENED))
-        _retire_replaced_triggers(rt, application_id)
-        for rule in rules:
-            if rule.spec_id == "DL-40":
-                sync_escrow_statements(rt, application_id, now)
-                continue
-            if rule.spec_id == "DL-41":
-                continue
-            if rule.spec_id == "DL-35":
-                sync_counseling(rt, application_id, now)
-                continue
-            if rule.spec_id == "DL-39":
-                sync_referrals(rt, application_id, now)
-                continue
-            if rule.spec_id in ("DL-36", "DL-37", "DL-38"):
-                if rule.spec_id == "DL-36":
-                    sync_respa_x(rt, application_id, now)
-                continue
-            if rule.spec_id in SCORE_RULES.values() or (scoped_flood and rule.spec_id in ("DL-26", "DL-27", "DL-28")):
-                continue
-            triggers = events_of(rt, application_id, rule.trigger)
+```
+
+5. **The calendar (§7.1, BD-G and CAL-1).** §7.1 defines BD-G as "a day the institution's offices are open to the public for substantially all business functions". The specification names an institution calendar, `office_calendar` (§1.1). The proof of concept uses this calendar: not Saturday, not Sunday, not an observed holiday, not an office closure. The holidays come from `data/reference/holidays.csv`. CAL-1 says "Counting starts the day after the trigger". `add_days` does that: it moves one day forward before it tests the first day.
+
+Source: `src/los/calendars.py`
+
+```python
+def is_business_day(day: date, calendar: str, calendars: Calendars) -> bool:
+    """True when `day` counts in `calendar` (`CD`, `BD-G` or `BD-P`)."""
+    if calendar == CD:
+        return True
+    if calendar == BD_G:
+        return day.weekday() < 5 and day not in calendars.observed_days and day not in calendars.closed_dates()
+    if calendar == BD_P:
+        # Regulation Z comment 2(a)(6)-2: a Saturday counts; an observed-holiday Friday counts.
+        return day.weekday() != 6 and day not in calendars.holidays
+    raise ValueError(f"unknown calendar: {calendar}")
+
+
+@implements("CAL-1")
+def add_days(start: date, count: int, calendar: str, calendars: Calendars) -> date:
+    """Move forward `count` days of `calendar`. Counting starts the day after `start`."""
+    if count < 0:
+        raise ValueError("count must not be negative")
+    day = start
+    left = count
+    while left > 0:
+        day += timedelta(days=1)
+        if is_business_day(day, calendar, calendars):
+            left -= 1
+    return day
+```
+
+   The module reads no clock and no database. The caller gives the dates. So a test can check a calendar with no database at all.
+
+6. **The arithmetic (§7.2, method `days_after`).** The engine turns the row into a date. It takes the calendar day of the trigger event in the institution time zone (`event_day`), reads the count, and calls `add_days` with the calendar of the row. The count can also be the name of a parameter. For DL-01, the engine checks the dated Loan Estimate clock and holds the result when the setting is unavailable.
+
+Source: `src/los/deadlines/engine.py`
+
+```python
+def _arithmetic(rt: Runtime, rule: DeadlineRule, trigger: Event) -> Computed | None:
+    if rule.method == "condition":
+        return Computed(None, rule.title)
+    start = event_day(trigger)
+    count = _count(rt, rule, start)
+    if rule.spec_id == "DL-01":
+        count = _trid_loan_estimate_count(rt, start)
+        if count is None:
+            return None
+    if rule.spec_id in {"DL-09", "DL-16 not closed", "DL-22", "DL-23"}:
+        count = checked_trid_clock(rt, rule.spec_id, start, count)
+        if count is None:
+            return Computed(None, "Dated deadline clock needs review")
+    if rule.spec_id in {"DL-05", "DL-07a"}:
+        source_day = start
+        if rule.spec_id == "DL-07a" and trigger.event_type == "tolerance_cure_occurrence":
+            closing = next(
+                (
+                    event
+                    for event in events_of(rt, trigger.application_id, "EV-16")
+                    if event.event_id == trigger.payload.get("consummation_event_id")
+                ),
+                None,
+            )
+            if closing is None:
+                return None
+            source_day = event_day(closing)
+        count = checked_trid_clock(rt, rule.spec_id, source_day, count)
+        if count is None:
+            return Computed(None, TRID_CLOCK_REVIEW)
+    if rule.calendar == REG_B:
+        direction = WAITING if rule.method == NOT_BEFORE else DEADLINE
+        calendar = dated_reg_b_calendar(
+            rt, start, notice=rule.spec_id == "DL-13", application_id=trigger.application_id
+        )
+        if calendar is None:
+            return None
+        return Computed(
+            reg_b_business_days(start, count, direction, rt.calendars)
+            if calendar == REG_B
+            else add_days(start, count, calendar, rt.calendars)
+        )
+    due = add_days(start, count, rule.calendar, rt.calendars)
+    if rule.spec_id == "DL-16 not closed":
+        note = (
+            "Creditor denial determination"
+            if creditor_nonconsummation_proved(rt, trigger)
+            else ("Native projection; creditor determination needs review")
+        )
+        return Computed(due, note)
+    return Computed(due)
+```
+
+7. **The engine writes the row (§3.10, DEADLINE).** `sync` reads every rule row and every trigger event of the application. For DL-01 it finds EV-03 and writes one `deadline` row with the status `open`. When EV-05 follows, the same row becomes `met`, and `satisfied_by_event_id` points to EV-05. DL-01 is a dated notice: an EV-05 after the due date makes the row `missed`. A workflow handler calls `sync` after ordinary events. The score and flood registries create and project separate scoped occurrences without recursively running the handler. Repeating an unchanged evaluation creates no new duty. Other rules triggered by `determinations_changed` still update a row for each subject. DL-01 uses EV-03, not that trigger.
+
+Source: `src/los/deadlines/engine.py`
+
+```python
             if rule.spec_id == "DL-07a":
                 from los.workflow.closing import TOLERANCE_OCCURRENCE
 

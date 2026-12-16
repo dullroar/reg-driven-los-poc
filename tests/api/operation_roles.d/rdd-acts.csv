@@ -1,0 +1,9 @@
+method,operation,roles
+POST,valuations.revise,appraiser
+POST,hmda.record_year_scope,compliance
+POST,hmda.record_year_submission,compliance
+GET,hmda.year_end,compliance examiner
+POST,originators.correct,compliance
+GET,originators.corrections,compliance examiner
+POST,flood.record_order_evidence,loan_officer compliance
+GET,flood.order_evidence,loan_officer compliance examiner

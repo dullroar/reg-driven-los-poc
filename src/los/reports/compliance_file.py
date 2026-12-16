@@ -328,9 +328,16 @@ def _sent_notices(rt: Runtime, application_id: str) -> list[dict]:
 
 
 def _regimes(
-    rt: Runtime, application_id: str, sent: list[dict], known: list[regimes.Regime], recorded: dict
+    rt: Runtime,
+    application_id: str,
+    sent: list[dict],
+    known: list[regimes.Regime],
+    recorded: dict,
+    *,
+    statuses: list[regimes.RegimeStatus] | None = None,
 ) -> list[dict]:
-    statuses = regimes.regime_statuses(rt, application_id, known)
+    if statuses is None:
+        statuses = regimes.regime_statuses(rt, application_id, known)
     parts = []
     for regime, status in zip(known, statuses, strict=True):
         found, overrides = _determinations(rt, application_id, regime, recorded)
@@ -351,6 +358,10 @@ def _regimes(
                 "notices": [item for item in sent if regime.regime_id in NOTICE_REGIMES.get(item["notice_id"], ())],
             }
         )
+        if regime.regime_id == "fca_borrower_rights":
+            from los.deadlines.rdd_rights import assess
+
+            parts[-1]["rate_review"] = assess(rt, application_id)
     return parts
 
 
@@ -802,16 +813,17 @@ def _monitoring(rt: Runtime, application_id: str, sent: list[dict]) -> dict[str,
     }
 
 
-def compliance_file(rt: Runtime, application_id: str) -> dict[str, Any]:
+def compliance_file(rt: Runtime, application_id: str, *, include_suite_directory: bool = False) -> dict[str, Any]:
     """The five parts of the compliance file of one application, in the order that an examiner reads them."""
     sent = _sent_notices(rt, application_id)
     decisions = _decisions(rt, application_id)
     known = regimes.load_regimes(rt.reference_dir)
+    statuses = regimes.regime_statuses(rt, application_id, known)
     recorded = {}
-    parts = _regimes(rt, application_id, sent, known, recorded)
+    parts = _regimes(rt, application_id, sent, known, recorded, statuses=statuses)
     head = _head(rt, application_id)
     head["audit"] = _audit(rt, application_id, parts, known, recorded)
-    return {
+    result = {
         "head": head,
         "regimes": parts,
         "other_notices": [item for item in sent if item["notice_id"] not in NOTICE_REGIMES],
@@ -823,3 +835,6 @@ def compliance_file(rt: Runtime, application_id: str) -> dict[str, Any]:
         "people": _people(rt, application_id, decisions),
         "monitoring_information": _monitoring(rt, application_id, sent),
     }
+    if include_suite_directory:
+        result["suite_directory"] = regimes.suite_directory(rt, application_id, known, statuses)
+    return result

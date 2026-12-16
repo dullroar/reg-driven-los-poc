@@ -30,20 +30,58 @@ The same file holds the institution choices. They have the mark `P` and a decisi
 
 ### 2. The rule reads the parameter by name (AR-05, §5)
 
-The rule AR-05 does not hold the number. It asks the rule context for the parameter by its name, with `ctx.param("name")`. The conforming limit comes from an annual table. Its name holds the year of the rate set date, so a new year needs a new table row, not a code change.
+The rule AR-05 does not hold the number. It asks the rule context for the parameter by its name, with `ctx.param("name")`. The conforming limit comes from an annual table. Its name holds the year of the rate set date. The reader checks the selected date and the verified release; missing support holds the result.
 
 Source: `src/los/rules/ar05_hpml.py`
 
 ```python
-def _threshold(ctx: RuleContext, credit_request_id: str, first_lien: bool, rate_set_date: date) -> tuple[Decimal, str]:
+def _threshold(
+    ctx: RuleContext, credit_request_id: str, first_lien: bool, rate_set_date: date, collateral_id: str, pricing_id: str
+) -> tuple[Decimal, str]:
     """Return the spread threshold of 12 CFR 1026.35(a)(1) and a short name of the lien kind."""
+    binding = _binding(ctx)
+    if binding not in ("legacy", "matched"):
+        raise MissingFact("parameter", "hpml.rate_spread_thresholds", "verified_release")
+
+    def checked_spreads() -> dict[str, Decimal] | None:
+        if binding == "legacy":
+            return None
+        row = ctx.setting(
+            "hpml.rate_spread_thresholds",
+            unit="none",
+            selector="rate_set_date",
+            value_type="object",
+            as_of=rate_set_date,
+        )
+        if (
+            row is None
+            or not isinstance(row.value, dict)
+            or row.value.get("operator") != "ge"
+            or row.value.get("unit") != "percentage_point"
+        ):
+            raise MissingFact("parameter", "hpml.rate_spread_thresholds", "dated_row")
+        try:
+            spreads = {
+                name: Decimal(row.value[name])
+                for name in ("subordinate_lien", "first_lien_above_limit", "first_lien_at_or_below_limit")
+            }
+            if any(not value.is_finite() or value < 0 for value in spreads.values()):
+                raise ValueError
+        except (KeyError, TypeError, ValueError, ArithmeticError):
+            raise MissingFact("parameter", "hpml.rate_spread_thresholds", "invalid_row") from None
+        return spreads
+
     if not first_lien:
-        return ctx.param("hpml_spread_subordinate"), "subordinate lien"
+        spreads = checked_spreads()
+        return (
+            spreads["subordinate_lien"] if spreads is not None else ctx.param("hpml_spread_subordinate")
+        ), "subordinate lien"
     year = rate_set_date.year
-    limit = ctx.param(f"conforming_limit.{year}.baseline_1_unit")  # check_rule_reads: ignore (annual table)
-    if _loan_amount(ctx, credit_request_id) > limit:
-        return ctx.param("hpml_spread_first_lien_jumbo"), "first lien jumbo"
-    return ctx.param("hpml_spread_first_lien_conforming"), "first lien conforming"
+    name = f"conforming_limit.{year}.baseline_1_unit"
+    limit = ctx.param(name, as_of=rate_set_date)  # check_rule_reads: ignore (annual table)
+    if ctx.national_baseline_status(name, rate_set_date) == "review":
+        raise MissingFact("parameter", name, "verified_release")
+    amount = _loan_amount(ctx, credit_request_id)
 ```
 
 Because the rule has no number in it, a new spread value does not change this function. The tests of the rule logic also stay valid.

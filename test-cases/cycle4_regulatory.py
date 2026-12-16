@@ -548,7 +548,8 @@ def finding_2(c: Case):
     c.expect(
         revision.status == 422
         and revision.error.get("code") == "invalid_fact"
-        and "completed_at" in revision.error.get("message", ""),
+        and "requires a revision" in revision.error.get("message", "")
+        and "reason for the change" in revision.error.get("message", ""),
         "later appraisal completion exposes its missing change-reason contract",
         revision.body,
     )

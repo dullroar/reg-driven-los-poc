@@ -52,6 +52,16 @@ class IncludedExposureConflict(Exception):
         self.exposure = exposure
 
 
+class ReceiptsEvidenceMissing(Exception):
+    """The receipts percentage does not establish both legal conditions."""
+
+    def __init__(self, relationship_id: str):
+        self.references = (
+            f"party_relationship:{relationship_id}:receipts_supply_obligation_evidence",
+            f"party_relationship:{relationship_id}:debt_service_dependency_evidence",
+        )
+
+
 @rule("AR-15", subject="application", depends_on=(), version="2", outcomes=OUTCOMES)
 @implements("AR-15", "044", "045")
 def lending_limit(ctx: RuleContext, application_id: str) -> Result:
@@ -69,8 +79,107 @@ def lending_limit(ctx: RuleContext, application_id: str) -> Result:
     for credit_request_id in ctx.children("application", application_id, "credit_request"):
         new_commitment += _loan_amount(ctx, credit_request_id)
 
-    base = ctx.param("lending_limit_base")
-    limit = _share_of(base, ctx.param("lending_limit_pct"))
+    binding = ctx.binding_status()
+    if binding == "review":
+        raise MissingFact("setting", "binding", "matched_release")
+    local_override = None
+    if binding == "legacy":
+        base = ctx.param("lending_limit_base")
+        limit = _share_of(base, ctx.param("lending_limit_pct"))
+    else:
+        base_row = ctx.setting(
+            "policy.native.lending_limit_base", unit="USD", selector="event_date", value_type="decimal"
+        )
+        limit_row = ctx.setting(
+            "llim.borrower.maximum_fraction", unit="percent", selector="event_date", value_type="decimal"
+        )
+        if base_row is None or limit_row is None:
+            return Result(
+                INDETERMINATE,
+                details={
+                    "settings": [_setting_evidence(r) for r in ctx.setting_reads],
+                    "legal_threshold": "unavailable",
+                    "internal_warning": "unavailable",
+                    "candidate_base": str(base_row.value) if base_row is not None else None,
+                    "dated_legal_fraction": str(limit_row.value) if limit_row is not None else None,
+                },
+                rationale=(
+                    "A dated base and legal limit are both required; the synthetic base is not "
+                    "a portfolio reconciliation."
+                ),
+                missing_facts=tuple(
+                    f"setting:{key}:verified_dated_row"
+                    for key, row in (
+                        ("policy.native.lending_limit_base", base_row),
+                        ("llim.borrower.maximum_fraction", limit_row),
+                    )
+                    if row is None
+                ),
+            )
+        exposure_row = ctx.setting("llim.exposure_and_base", unit="none", selector="event_date", value_type="object")
+        attribution_row = ctx.setting(
+            "llim.related_borrower.attribution", unit="none", selector="event_date", value_type="object"
+        )
+        if not _dated_authorities_agree(ctx, limit_row, exposure_row, attribution_row):
+            return Result(
+                INDETERMINATE,
+                details={
+                    "settings": [_setting_evidence(r) for r in ctx.setting_reads],
+                    "portfolio_reconciliation": "review_required",
+                },
+                rationale="Dated lending-limit and attribution authorities must agree with the native calculation.",
+                missing_facts=("setting:llim.authorities:verified_agreement",),
+            )
+        base = base_row.value
+        limit = _share_of(base, limit_row.value)
+        native_base = ctx.param("lending_limit_base")
+        if Decimal(native_base) != base:
+            selected = ctx.approved_local_parameter("lending_limit_base", base_row)
+            if (
+                selected is not None
+                and selected.status == "local_unpublished"
+                and selected.value == native_base
+                and str(selected.version) == ctx.params_read["lending_limit_base"]
+                and isinstance(selected.value, Decimal)
+                and selected.value.is_finite()
+                and selected.value > 0
+            ):
+                base = selected.value
+                limit = _share_of(base, limit_row.value)
+                local_override = {
+                    "status": "local_unpublished",
+                    "comparison": "divergent",
+                    "release_base": str(base_row.value),
+                    "local_base": str(base),
+                    "parameter_version": selected.version,
+                    "change_id": selected.change_id,
+                }
+            else:
+                return Result(
+                    INDETERMINATE,
+                    details={
+                        "settings": [_setting_evidence(r) for r in ctx.setting_reads],
+                        "candidate_base": str(base),
+                        "native_base": str(native_base),
+                        "legal_threshold": "unavailable",
+                        "internal_warning": "unavailable",
+                        "portfolio_reconciliation": "review_required",
+                    },
+                    rationale="The approved native base must match the dated release base.",
+                    missing_facts=(f"application:{application_id}:portfolio_reconciliation",),
+                )
+
+    review_details = (
+        {
+            "settings": [_setting_evidence(r) for r in ctx.setting_reads],
+            **({"local_parameter_override": local_override} if local_override is not None else {}),
+            "portfolio_reconciliation": "review_required",
+            "portfolio_reconciliation_missing": f"application:{application_id}:portfolio_reconciliation",
+            "d16_review": _d16_review(ctx, application_id),
+        }
+        if binding == "matched"
+        else {}
+    )
 
     # A recorded own exposure above the limit proves excess without estimating missing attribution.
     recorded = {party: ctx.fact("party", party, "existing_exposure", default=None) for party in borrower_ids}
@@ -86,6 +195,7 @@ def lending_limit(ctx: RuleContext, application_id: str) -> Result:
         return Result(
             OVER_LIMIT,
             details={
+                **review_details,
                 **(extra or {}),
                 "borrower_total": str(bound),
                 "total_is_lower_bound": True,
@@ -113,6 +223,16 @@ def lending_limit(ctx: RuleContext, application_id: str) -> Result:
             for related_id in sorted(related_ids):
                 total += ctx.fact("party", related_id, "existing_exposure")
             guarantee_total, guarantee_parties = _guarantee_liability(ctx, party_id, related_ids)
+        except ReceiptsEvidenceMissing as missing:
+            if strongest is not None:
+                return lower_bound("Receipts attribution evidence needs review.", missing=missing.references)
+            return Result(
+                INDETERMINATE,
+                details={**review_details, "receipts_attribution": "review_required"},
+                rationale="The receipts share alone does not establish the separate attribution conditions.",
+                cites=CITES,
+                missing_facts=missing.references,
+            )
         except MissingFact as missing:
             if strongest is not None:
                 return lower_bound("The remaining exposure needs review.", missing=(missing.reference,))
@@ -141,6 +261,7 @@ def lending_limit(ctx: RuleContext, application_id: str) -> Result:
     hold_limit = _share_of(base, ctx.param("internal_hold_limit_pct"))
 
     details = {
+        **review_details,
         "borrower_total": str(borrower_total),
         "limit": str(limit),
         "available": str(available),
@@ -168,6 +289,92 @@ def lending_limit(ctx: RuleContext, application_id: str) -> Result:
         ),
         cites=CITES,
     )
+
+
+_D16_POLICIES = {
+    "exclusion_review": "documented separately approved abundance-of-caution analysis and standards",
+    "separate_legal_limit": "15 percent legal limit separate",
+    "signed_finance_reconciliation": "signed finance reconciliation with independent total and as-of date",
+    "unique_portfolio": "unique obligations and guarantors; document exclusions and prior inclusion",
+}
+
+
+def _d16_review(ctx: RuleContext, application_id: str) -> dict:
+    """Hold enterprise evidence independently of the legal and warning calculations."""
+    bundle = ctx.matched_release()
+    missing = []
+    before = 0
+    for name, expected in _D16_POLICIES.items():
+        key = f"lender.d16.{name}"
+        adoption = ctx.policy_adoption(key, unit="none", selector="event_date", value_type="text")
+        if adoption.status == "before_adoption" and bundle and adoption.bundle_id == bundle:
+            before += 1
+            continue
+        row = adoption.selected
+        if not (
+            adoption.status == "active"
+            and bundle
+            and adoption.bundle_id == bundle
+            and row is not None
+            and row.bundle_id == bundle
+            and row.value == expected
+        ):
+            missing.append(f"setting:{key}:verified_dated_row")
+    if before == len(_D16_POLICIES):
+        return {"status": "before_adoption", "missing_facts": []}
+    key = "policy.native.lending_limit_base_as_of"
+    row = ctx.setting(key, unit="none", selector="effective_date", value_type="text")
+    try:
+        as_of = date.fromisoformat(row.value) if row is not None and row.bundle_id == bundle else None
+    except (TypeError, ValueError):
+        as_of = None
+    from datetime import timedelta
+
+    prior_month_end = ctx.as_of.replace(day=1) - timedelta(days=1)
+    if as_of != prior_month_end:
+        missing.append(f"setting:{key}:preceding_month_end")
+    missing.extend(
+        (
+            f"application:{application_id}:signed_finance_reconciliation",
+            f"application:{application_id}:unique_portfolio_evidence",
+            f"application:{application_id}:exclusion_analysis",
+        )
+    )
+    return {"status": "review_required", "missing_facts": missing}
+
+
+def _dated_authorities_agree(ctx, limit_row, exposure_row, attribution_row):
+    if exposure_row is None or attribution_row is None:
+        return False
+    exposure, attribution = exposure_row.value, attribution_row.value
+    if not isinstance(exposure, dict) or not isinstance(attribution, dict):
+        return False
+    if (
+        exposure.get("operator") != "gt"
+        or exposure.get("base") != "monthly lending and leasing limit base at preceding month end"
+        or exposure.get("exposure") != "consolidated outstanding loans and undisbursed commitments"
+        or attribution.get("operator") != "ge"
+        or attribution.get("receipts_condition")
+        != "obligation to supply receipts and debt service depends on continuing income"
+        or attribution.get("voting_condition") != "one of the stated control conditions"
+    ):
+        return False
+    try:
+        pairs = (
+            (exposure["percent"], limit_row.value),
+            (attribution["stock_percent"], ctx.param("attribution_control_ownership_pct")),
+            (attribution["voting_percent"], ctx.param("attribution_control_voting_pct")),
+            (attribution["receipts_percent"], ctx.param("attribution_interdependence_pct")),
+        )
+        for source, native in pairs:
+            source_value, native_value = Decimal(source), Decimal(native)
+            if not source_value.is_finite() or not native_value.is_finite():
+                return False
+            if not 0 < source_value <= 100 or source_value / 100 != _fraction(native_value):
+                return False
+    except (KeyError, TypeError, ValueError, InvalidOperation):
+        return False
+    return True
 
 
 def _borrower_party_ids(ctx: RuleContext, application_id: str) -> list[str]:
@@ -391,7 +598,10 @@ def _attributes(ctx: RuleContext, relationship_id: str, outgoing: bool) -> bool:
         return False
     if kind == "supplies_receipts_to":
         share = ctx.fact("party_relationship", relationship_id, "receipts_share_pct")
-        return share >= _fraction(ctx.param("attribution_interdependence_pct"))
+        meets = share >= _fraction(ctx.param("attribution_interdependence_pct"))
+        if meets and ctx.binding_status() == "matched":
+            raise ReceiptsEvidenceMissing(relationship_id)
+        return meets
     if kind == "owns":
         # Either share can show control. Read the voting share only when the ownership share does not decide.
         ownership = ctx.fact("party_relationship", relationship_id, "ownership_pct", default=None)
@@ -436,3 +646,10 @@ def _fraction(value: Any) -> Decimal:
     """
     share = Decimal(value)
     return share / 100 if share > 1 else share
+
+
+def _setting_evidence(row):
+    return {
+        key: getattr(row, key)
+        for key in ("bundle_id", "key", "row_id", "source", "as_of", "start", "end", "unit", "selector")
+    }

@@ -1,0 +1,2 @@
+entity,attribute,type,code_set,obligation_class,spec_id,spec_section,label,help
+credit_request,dti_evidence,Record,,M,038,3.6,Debt to income evidence,The versioned input evidence and source versions for the ATR calculation.

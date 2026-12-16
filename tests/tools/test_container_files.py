@@ -65,7 +65,9 @@ def test_image_copies_the_folders_of_the_product(folder):
 
 def test_image_copies_no_other_folder():
     copied = [part for line in instructions("COPY") if "--from" not in line for part in line.split()[1:-1]]
-    assert sorted(part for part in copied if part.endswith("/")) == ["data/", "docs/", "src/", "tests/"]
+    assert sorted(part for part in copied if part.endswith("/")) == ["data/", "docs/", "src/", "suite_data/", "tests/"]
+    assert "COPY suite_data/ suite_data/" in instructions("COPY")
+    assert "COPY suite.lock.json ./" in instructions("COPY")
     assert "." not in copied
 
 

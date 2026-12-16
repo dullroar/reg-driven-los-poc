@@ -31,6 +31,18 @@
   <ul>{% for item in row.regimes %}<li>{{ item.label }}: {{ compliance_mark(item.mark) }}</li>{% endfor %}</ul>
 {%- elif key == "purpose_reviews" -%}
   {%- if row.purpose_reviews %}<a href="/applications/{{ row.application_id }}/tasks">Review the purpose analysis</a>{% else %}No review needed{% endif -%}
+{%- elif key == "prompt_notice_control" -%}
+  {%- set control = row.prompt_notice_control -%}
+  {%- set labels = {"review": "Needs review", "pending": "Pending", "late": "Late", "met": "Met",
+                    "before_adoption": "Before policy adoption", "same_day": "Sent on decision day",
+                    "escalate": "Escalation needed", "not_applicable": "Does not apply",
+                    "review_unlinked_notice": "Review the unlinked notice"} -%}
+  <ul>
+    <li>Decision target: {{ labels.get(control.decision_target, "Needs review") }}{% if control.target_due %}, due {{ control.target_due }}{% endif %}</li>
+    {% if control.outer_control %}<li>Outer control: {{ labels.get(control.outer_control, "Needs review") }}{% if control.outer_due %}, due {{ control.outer_due }}{% endif %}</li>{% endif %}
+    <li>Notice dispatch: {{ labels.get(control.dispatch, "Needs review") }}</li>
+    <li>Committee notice: {{ labels.get(control.committee_dispatch, "Needs review") }}</li>
+  </ul>
 {%- elif key == "missing_items" -%}
   {{ row.missing_items | yes_no }}
 {%- elif key == "role_task_action" and row.task_id -%}

@@ -68,8 +68,12 @@ FOUR_PLACES = Decimal("0.0001")
 @rule("AR-11", subject="application", depends_on=("AR-10",), version="2", outcomes=OUTCOMES)
 @implements("AR-11", "085", "086", "087")
 def scope_of_financing(ctx: RuleContext, application_id: str) -> Result:
+    if ctx.binding_status() == "review":
+        raise MissingFact("setting", "binding", "matched_release")
     eligibility = ctx.outcome("AR-10", application_id)
     if eligibility.outcome == INDETERMINATE:
+        if ctx.binding_status() == "matched":
+            return _d15_request_screen(ctx, application_id)
         return Result(
             INDETERMINATE,
             details=_details(),
@@ -101,6 +105,10 @@ def scope_of_financing(ctx: RuleContext, application_id: str) -> Result:
             missing_facts=(f"determination:AR-10:{application_id}",),
         )
 
+    binding = ctx.binding_status()
+    if binding == "review":
+        raise MissingFact("setting", "binding", "matched_release")
+
     # An absent or Unknown attestation raises MissingFact: no credit until the underwriter attests.
     if ctx.fact("application", application_id, "speculation_attestation") == "N":
         return Result(
@@ -129,9 +137,16 @@ def scope_of_financing(ctx: RuleContext, application_id: str) -> Result:
     )
     if outside:
         rationale += " Allocations outside the scope: " + ", ".join(f"{pid} ({use})" for pid, use in outside) + "."
+    details = _details(permitted, [pid for pid, _ in outside], share)
+    if binding == "matched":
+        try:
+            screen = _d15_request_screen(ctx, application_id)
+            details["d15_review"] = {**screen.details, "missing_facts": list(screen.missing_facts)}
+        except MissingFact as error:
+            details["d15_review"] = {"status": "review_required", "missing_facts": [error.reference]}
     return Result(
         posture,
-        details=_details(permitted, [pid for pid, _ in outside], share),
+        details=details,
         rationale=rationale,
         cites=(FARMER_CITE,),
     )
@@ -150,19 +165,41 @@ def _details(
 
 def _rural_home_cap(ctx: RuleContext, application_id: str) -> Result:
     """Check the 15 percent portfolio cap of rural home loans (12 CFR 613.3030(d)(2))."""
+    if ctx.binding_status() == "matched":
+        key = "elig.rural_home.direct_lender_portfolio_cap"
+        row = ctx.setting(key, unit="percent", selector="event_date", value_type="decimal")
+        if row is None:
+            raise MissingFact("setting", key, "verified_dated_row")
+        cap_pct = row.value
+        native = {}
+        for name in ("rural_home_loans_outstanding", "outstanding_loans_prior_fye"):
+            key = f"policy.native.{name}"
+            selected = ctx.setting(key, unit="USD", selector="effective_date", value_type="decimal")
+            if selected is None:
+                raise MissingFact("setting", key, "verified_dated_row")
+            native[name] = selected.value
+        rural_review = "review_required"
+    else:
+        rural_review = None
     new_amount = Decimal(0)
     for credit_request_id in ctx.children("application", application_id, "credit_request"):
         new_amount += _loan_amount(ctx, credit_request_id)
     # `rural_home_loans_outstanding` stands in for a portfolio query.
-    existing = ctx.param("rural_home_loans_outstanding")
-    base = ctx.param("outstanding_loans_prior_fye")
-    cap_pct = ctx.param("rural_home_portfolio_cap_pct")
+    if rural_review:
+        existing = native["rural_home_loans_outstanding"]
+        base = native["outstanding_loans_prior_fye"]
+    else:
+        existing = ctx.param("rural_home_loans_outstanding")
+        base = ctx.param("outstanding_loans_prior_fye")
+        cap_pct = ctx.param("rural_home_portfolio_cap_pct")
     if base <= 0:
         raise MissingFact("parameter", "outstanding_loans_prior_fye", "value")
 
     total = existing + new_amount
     used_pct = (total * HUNDRED / base).quantize(FOUR_PLACES)
     details = _details(cap_used=str(used_pct))
+    if rural_review:
+        details["dated_rural_portfolio_reconciliation"] = rural_review
     # Compare by multiplication so that a division does not round the boundary.
     if total * HUNDRED > cap_pct * base:
         return Result(
@@ -256,3 +293,105 @@ def _agricultural_income_share(ctx: RuleContext, party_id: str) -> str:
     if total <= 0:
         return ""
     return str((agricultural / total).quantize(FOUR_PLACES))
+
+
+_D15_POLICIES = {
+    "lender.d15.coverage_separation": "Do not reuse this screen for Regulation Z or HMDA coverage.",
+    "lender.d15.measure_evidence": "Record amounts denominators date and independent judgment for both measures.",
+    "lender.d15.other_needs_cap": "lesser of verified need and demonstrated repayment capacity",
+    "lender.d15.repayment_source_verification": "Verify the repayment source for other needs separately.",
+}
+
+
+def _d15_policy_holds(ctx: RuleContext, application_id: str, other_needs: bool) -> list[str]:
+    """Keep policy and external evidence review separate from the legal posture."""
+    bundle = ctx.matched_release()
+    missing = []
+    pre_adoption = []
+    for key, expected in _D15_POLICIES.items():
+        adoption = ctx.policy_adoption(key, unit="none", selector="event_date", value_type="text")
+        if adoption.status == "before_adoption" and bundle and adoption.bundle_id == bundle:
+            pre_adoption.append(key)
+            continue
+        row = ctx.setting(key, unit="none", selector="event_date", value_type="text")
+        if not (
+            adoption.status == "active"
+            and bundle
+            and adoption.bundle_id == bundle
+            and row is not None
+            and row.bundle_id == bundle
+            and row.value == expected
+        ):
+            missing.append(f"setting:{key}:verified_dated_row")
+    if len(pre_adoption) == len(_D15_POLICIES):
+        return []
+    missing.extend(
+        (
+            f"application:{application_id}:d15_verified_aggregate_measure",
+            f"application:{application_id}:d15_independent_measure_judgment",
+        )
+    )
+    if other_needs:
+        missing.extend(
+            (
+                f"application:{application_id}:d15_verified_other_needs_repayment_source",
+                f"application:{application_id}:d15_verified_other_needs_cap",
+            )
+        )
+    return missing
+
+
+def _d15_request_screen(ctx: RuleContext, application_id: str) -> Result:
+    """Report an internal proceeds screen without asserting the separate legal eligibility."""
+    key = "lender.d15.request_proceeds_screen"
+    row = ctx.setting(key, unit="none", selector="event_date", value_type="text")
+    if row is None or row.value != "more than 50 percent agricultural request allocated proceeds":
+        raise MissingFact("setting", key, "supported_dated_row")
+    requests = ctx.children("application", application_id, "credit_request")
+    if len(requests) != 1:
+        raise MissingFact("application", application_id, "single_request_for_d15_screen")
+    request = requests[0]
+    allocations = ctx.children("credit_request", request, "purpose_allocation")
+    if not allocations:
+        raise MissingFact("credit_request", request, "purpose_allocation")
+    total, agricultural = Decimal(0), Decimal(0)
+    for allocation in allocations:
+        amount = ctx.fact("purpose_allocation", allocation, "amount")
+        purpose = ctx.fact("purpose_allocation", allocation, "purpose_class")
+        if (
+            not isinstance(amount, Decimal)
+            or amount < 0
+            or purpose not in ("agricultural", "business_commercial", "personal_family_household")
+        ):
+            raise MissingFact("purpose_allocation", allocation, "documented_amount_and_class")
+        total += amount
+        if purpose == "agricultural":
+            agricultural += amount
+    requested = ctx.fact("credit_request", request, "requested_amount")
+    if not isinstance(requested, Decimal) or total <= 0 or total != requested:
+        raise MissingFact("credit_request", request, "reconciled_allocation_amount")
+    evidence = {
+        k: getattr(row, k)
+        for k in ("bundle_id", "key", "row_id", "source", "as_of", "start", "end", "unit", "selector")
+    }
+    policy_holds = _d15_policy_holds(ctx, application_id, agricultural < total)
+    return Result(
+        INDETERMINATE,
+        details={
+            "d15_request_agricultural": str(agricultural),
+            "d15_request_total": str(total),
+            "d15_request_screen": "above_half" if agricultural * 2 > total else "review",
+            "d15_aggregate_credit": "unavailable",
+            "d15_second_approval": "review_required",
+            "settings": [evidence],
+        },
+        rationale=(
+            "This is an internal request-proceeds screen, not a legal eligibility determination. "
+            "Aggregate credit evidence needs review."
+        ),
+        missing_facts=(
+            f"application:{application_id}:documented_aggregate_credit",
+            f"application:{application_id}:d15_independent_second_approval",
+            *policy_holds,
+        ),
+    )

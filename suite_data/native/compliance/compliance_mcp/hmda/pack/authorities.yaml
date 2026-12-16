@@ -1,0 +1,1499 @@
+# Generated from specs/regimes/hmda.md by scripts/check_regime_spec.py --export hmda. Do not edit.
+regime: hmda
+spec_revision: 3
+rules:
+  HMDA-INSTITUTION:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-2-2026-10-07:e36a3986
+      source: ecfr-12-cfr-1003-2-2026-10-07
+      cite: 12 CFR 1003.2(g)
+      source_sha256: 5a7075ee315c342fb397e5fd849515b8c2a2ec0def83d2d8fb44827b1dd18860
+      issue_date: '2026-10-07'
+      quote: 'Financial institution means a depository financial institution or a nondepository financial
+        institution, where:'
+    - id: ecfr-12-cfr-1003-3-2026-10-07:39bdf47b
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(a)(1)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: A state-chartered or state-licensed financial institution is exempt from the requirements
+        of this part if the Bureau determines that the institution is subject to a state disclosure law
+        that contains requirements substantially similar to those imposed by this part and that contains
+        adequate provisions for enforcement.
+  HMDA-DWELLING:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-2-2026-10-07:79d2da6f
+      source: ecfr-12-cfr-1003-2-2026-10-07
+      cite: 12 CFR 1003.2(d)
+      source_sha256: 5a7075ee315c342fb397e5fd849515b8c2a2ec0def83d2d8fb44827b1dd18860
+      issue_date: '2026-10-07'
+      quote: Closed-end mortgage loan means an extension of credit that is secured by a lien on a dwelling
+        and that is not an open-end line of credit under paragraph (o) of this section.
+    - id: ecfr-12-cfr-1003-2-2026-10-07:e2b8da23
+      source: ecfr-12-cfr-1003-2-2026-10-07
+      cite: 12 CFR 1003.2(o)
+      source_sha256: 5a7075ee315c342fb397e5fd849515b8c2a2ec0def83d2d8fb44827b1dd18860
+      issue_date: '2026-10-07'
+      quote: 'Open-end line of credit means an extension of credit that: (1) Is secured by a lien on a
+        dwelling; and'
+    - id: ecfr-12-cfr-1003-2-2026-10-07:4bb7eb98
+      source: ecfr-12-cfr-1003-2-2026-10-07
+      cite: 12 CFR 1003.2(f)
+      source_sha256: 5a7075ee315c342fb397e5fd849515b8c2a2ec0def83d2d8fb44827b1dd18860
+      issue_date: '2026-10-07'
+      quote: Dwelling means a residential structure, whether or not attached to real property.
+  HMDA-EXCL-FIDUCIARY-CAPACITY:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-3-2026-10-07:abc3ffe1
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: 'Excluded transactions. The requirements of this part do not apply to:'
+    - id: ecfr-12-cfr-1003-3-2026-10-07:9e51ec96
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(1)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: A closed-end mortgage loan or open-end line of credit originated or purchased by a financial
+        institution acting in a fiduciary capacity;
+    - id: ecfr-12-cfr-1003-2-2026-10-07:7c7f47ea
+      source: ecfr-12-cfr-1003-2-2026-10-07
+      cite: 12 CFR 1003.2(b)(1)
+      source_sha256: 5a7075ee315c342fb397e5fd849515b8c2a2ec0def83d2d8fb44827b1dd18860
+      issue_date: '2026-10-07'
+      quote: Application means an oral or written request for a covered loan that is made in accordance
+        with procedures used by a financial institution for the type of credit requested.
+    - id: ecfr-12-cfr-1003-2-2026-10-07:f312edee
+      source: ecfr-12-cfr-1003-2-2026-10-07
+      cite: 12 CFR 1003.2(e)
+      source_sha256: 5a7075ee315c342fb397e5fd849515b8c2a2ec0def83d2d8fb44827b1dd18860
+      issue_date: '2026-10-07'
+      quote: Covered loan means a closed-end mortgage loan or an open-end line of credit that is not an
+        excluded transaction under § 1003.3(c).
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:a6810b92
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 3(c)(1)-1
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: Section 1003.3(c)(1) provides that a closed-end mortgage loan or an open-end line of credit
+        originated or purchased by a financial institution acting in a fiduciary capacity is an excluded
+        transaction. A financial institution acts in a fiduciary capacity if, for example, the financial
+        institution acts as a trustee.
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:caf51e43
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 3(c)(11)-1
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: However, the closed-end mortgage loans that the bank originated or purchased, or for which
+        it received applications, during 2018 are excluded transactions under § 1003.3(c)(11) and need
+        not be reported.
+  HMDA-EXCL-UNIMPROVED-LAND:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-3-2026-10-07:abc3ffe1
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: 'Excluded transactions. The requirements of this part do not apply to:'
+    - id: ecfr-12-cfr-1003-3-2026-10-07:17eb62fa
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(2)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: A closed-end mortgage loan or open-end line of credit secured by a lien on unimproved land;
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:b3b58ef3
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 3(c)(2)-1
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: A loan or line of credit is secured by a lien on unimproved land if the loan or line of credit
+        is secured by vacant or unimproved property, unless the institution knows, based on information
+        that it receives from the applicant or borrower at the time the application is received or the
+        credit decision is made, that the proceeds of that loan or credit line will be used within two
+        years after closing or account opening to construct a dwelling on, or to purchase a dwelling to
+        be placed on, the land.
+  HMDA-EXCL-TEMPORARY-FINANCING:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-3-2026-10-07:abc3ffe1
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: 'Excluded transactions. The requirements of this part do not apply to:'
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:9ca8011e
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 3(c)(3)-1
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: A loan or line of credit is considered temporary financing and excluded under § 1003.3(c)(3)
+        if the loan or line of credit is designed to be replaced by separate permanent financing extended
+        by any financial institution to the same borrower at a later time.
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:aa1cef85
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 3(c)(3)-1.iv
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: The loan automatically will convert to permanent financing extended to the same borrower
+        with Lender A once the construction phase is complete. Under § 1003.3(c)(3), the loan is not designed
+        to be replaced by separate permanent financing extended to the same borrower, and therefore the
+        temporary financing exclusion does not apply.
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:406c252d
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 3(c)(3)-2
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: A construction-only loan or line of credit is considered temporary financing and excluded
+        under § 1003.3(c)(3) if the loan or line of credit is extended to a person exclusively to construct
+        a dwelling for sale.
+  HMDA-EXCL-POOL-INTEREST-PURCHASE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-3-2026-10-07:abc3ffe1
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: 'Excluded transactions. The requirements of this part do not apply to:'
+    - id: ecfr-12-cfr-1003-3-2026-10-07:c32d6fa9
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(4)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: The purchase of an interest in a pool of closed-end mortgage loans or open-end lines of credit;
+  HMDA-EXCL-SERVICING-RIGHTS-PURCHASE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-3-2026-10-07:abc3ffe1
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: 'Excluded transactions. The requirements of this part do not apply to:'
+    - id: ecfr-12-cfr-1003-3-2026-10-07:4483e86a
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(5)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: The purchase solely of the right to service closed-end mortgage loans or open-end lines of
+        credit;
+  HMDA-EXCL-MERGER-ACQUISITION-PURCHASE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-3-2026-10-07:abc3ffe1
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: 'Excluded transactions. The requirements of this part do not apply to:'
+    - id: ecfr-12-cfr-1003-3-2026-10-07:964eb391
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(6)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: The purchase of closed-end mortgage loans or open-end lines of credit as part of a merger
+        or acquisition, or as part of the acquisition of all of the assets and liabilities of a branch
+        office as defined in § 1003.2(c);
+  HMDA-EXCL-AMOUNT:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-3-2026-10-07:abc3ffe1
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: 'Excluded transactions. The requirements of this part do not apply to:'
+    - id: ecfr-12-cfr-1003-3-2026-10-07:41d17ecd
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(7)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: A closed-end mortgage loan or open-end line of credit, or an application for a closed-end
+        mortgage loan or open-end line of credit, for which the total dollar amount is less than $500;
+  HMDA-EXCL-PARTIAL-INTEREST-PURCHASE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-3-2026-10-07:abc3ffe1
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: 'Excluded transactions. The requirements of this part do not apply to:'
+    - id: ecfr-12-cfr-1003-3-2026-10-07:d51ac91f
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(8)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: The purchase of a partial interest in a closed-end mortgage loan or open-end line of credit;
+  HMDA-EXCL-AGRICULTURAL:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-3-2026-10-07:abc3ffe1
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: 'Excluded transactions. The requirements of this part do not apply to:'
+    - id: ecfr-12-cfr-1003-3-2026-10-07:81744978
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(9)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: A closed-end mortgage loan or open-end line of credit used primarily for agricultural purposes;
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:35107ccf
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 3(c)(9)-1
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: A loan or line of credit is used primarily for agricultural purposes if its funds will be
+        used primarily for agricultural purposes, or if the loan or line of credit is secured by a dwelling
+        that is located on real property that is used primarily for agricultural purposes ( e.g., a farm).
+  HMDA-EXCL-BUSINESS:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-3-2026-10-07:b6f24208
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(10)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: A closed-end mortgage loan or open-end line of credit that is or will be made primarily for
+        a business or commercial purpose, unless the closed-end mortgage loan or open-end line of credit
+        is a home improvement loan under § 1003.2(i), a home purchase loan under § 1003.2(j), or a refinancing
+        under § 1003.2(p);
+    - id: ecfr-12-cfr-1003-2-2026-10-07:2f231ee4
+      source: ecfr-12-cfr-1003-2-2026-10-07
+      cite: 12 CFR 1003.2(p)
+      source_sha256: 5a7075ee315c342fb397e5fd849515b8c2a2ec0def83d2d8fb44827b1dd18860
+      issue_date: '2026-10-07'
+      quote: Refinancing means a closed-end mortgage loan or an open-end line of credit in which a new,
+        dwelling-secured debt obligation satisfies and replaces an existing, dwelling-secured debt obligation
+        by the same borrower.
+  HMDA-EXCL-VOLUME:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-3-2026-10-07:86011816
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(11)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: A closed-end mortgage loan, if the financial institution originated fewer than 25 closed-end
+        mortgage loans in either of the two preceding calendar years;
+    - id: ecfr-12-cfr-1003-3-2026-10-07:bcc97931
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(12)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: An open-end line of credit, if the financial institution originated fewer than 200 open-end
+        lines of credit in either of the two preceding calendar years;
+  HMDA-EXCL-NY-SUPPLEMENTAL-CONSOLIDATION:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-3-2026-10-07:646de1ae
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(13)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: A transaction that provided or, in the case of an application, proposed to provide new funds
+        to the applicant or borrower in advance of being consolidated in a New York State consolidation,
+        extension, and modification agreement classified as a supplemental mortgage under New York Tax
+        Law section 255; the transaction is excluded only if final action on the consolidation was taken
+        in the same calendar year as final action on the new funds transaction.
+  HMDA-COVERAGE:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-2-2026-10-07:f312edee
+      source: ecfr-12-cfr-1003-2-2026-10-07
+      cite: 12 CFR 1003.2(e)
+      source_sha256: 5a7075ee315c342fb397e5fd849515b8c2a2ec0def83d2d8fb44827b1dd18860
+      issue_date: '2026-10-07'
+      quote: Covered loan means a closed-end mortgage loan or an open-end line of credit that is not an
+        excluded transaction under § 1003.3(c).
+    - id: ecfr-12-cfr-1003-3-2026-10-07:abc3ffe1
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: 'Excluded transactions. The requirements of this part do not apply to:'
+    - id: ecfr-12-cfr-1003-3-2026-10-07:f0fd7b3d
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(1)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: (1) A closed-end mortgage loan or open-end line of credit originated or purchased by a financial
+        institution acting in a fiduciary capacity;
+    - id: ecfr-12-cfr-1003-3-2026-10-07:dded3d47
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(4)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: (4) The purchase of an interest in a pool of closed-end mortgage loans or open-end lines
+        of credit;
+    - id: ecfr-12-cfr-1003-3-2026-10-07:f7fb2dac
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(5)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: (5) The purchase solely of the right to service closed-end mortgage loans or open-end lines
+        of credit;
+    - id: ecfr-12-cfr-1003-3-2026-10-07:c24e394d
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(6)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: (6) The purchase of closed-end mortgage loans or open-end lines of credit as part of a merger
+        or acquisition, or as part of the acquisition of all of the assets and liabilities of a branch
+        office as defined in § 1003.2(c);
+    - id: ecfr-12-cfr-1003-3-2026-10-07:8826660d
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(8)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: (8) The purchase of a partial interest in a closed-end mortgage loan or open-end line of
+        credit;
+    - id: ecfr-12-cfr-1003-3-2026-10-07:b2d3f3c9
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(9)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: (9) A closed-end mortgage loan or open-end line of credit used primarily for agricultural
+        purposes;
+    - id: ecfr-12-cfr-1003-3-2026-10-07:f425a924
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(10)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: (10) A closed-end mortgage loan or open-end line of credit that is or will be made primarily
+        for a business or commercial purpose, unless the closed-end mortgage loan or open-end line of
+        credit is a home improvement loan under § 1003.2(i), a home purchase loan under § 1003.2(j), or
+        a refinancing under § 1003.2(p);
+    - id: ecfr-12-cfr-1003-3-2026-10-07:22d30a79
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(11)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: (11) A closed-end mortgage loan, if the financial institution originated fewer than 25 closed-end
+        mortgage loans in either of the two preceding calendar years; a financial institution may collect,
+        record, report, and disclose information, as described in §§ 1003.4 and 1003.5, for such an excluded
+        closed-end mortgage loan as though it were a covered loan, provided that the financial institution
+        complies with such requirements for all applications for closed-end mortgage loans that it receives,
+        closed-end mortgage loans that it originates, and closed-end mortgage loans that it purchases
+        that otherwise would have been covered loans during the calendar year during which final action
+        is taken on the excluded closed-end mortgage loan;
+    - id: ecfr-12-cfr-1003-3-2026-10-07:f715d93b
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(13)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: (13) A transaction that provided or, in the case of an application, proposed to provide new
+        funds to the applicant or borrower in advance of being consolidated in a New York State consolidation,
+        extension, and modification agreement classified as a supplemental mortgage under New York Tax
+        Law section 255; the transaction is excluded only if final action on the consolidation was taken
+        in the same calendar year as final action on the new funds transaction.
+    - id: ecfr-12-cfr-1003-3-2026-10-07:e1914ad5
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(2)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: (2) A closed-end mortgage loan or open-end line of credit secured by a lien on unimproved
+        land;
+    - id: ecfr-12-cfr-1003-3-2026-10-07:69b2da5d
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(7)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: (7) A closed-end mortgage loan or open-end line of credit, or an application for a closed-end
+        mortgage loan or open-end line of credit, for which the total dollar amount is less than $500;
+    - id: ecfr-12-cfr-1003-3-2026-10-07:4d6efc2d
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(c)(12)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: (12) An open-end line of credit, if the financial institution originated fewer than 200 open-end
+        lines of credit in either of the two preceding calendar years;
+  HMDA-ACTION:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:1d314e77
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(8)(i)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: 'The action taken by the financial institution, recorded as one of the following:'
+    - id: ecfr-12-cfr-1003-4-2026-10-07:5a8f4240
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(8)(ii)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: The date of the action taken by the financial institution.
+    - id: ecfr-12-cfr-1003-4-2026-10-07:b3847693
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(1)(ii)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Except for purchased covered loans, the date the application was received or the date shown
+        on the application form.
+    - id: ecfr-12-cfr-1003-4-2026-10-07:d7b8a954
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(8)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: '(8) The following information about the financial institution''s action:'
+  HMDA-RATE-SPREAD:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:ac5e6366
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(12)(i)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: For covered loans and applications that are approved but not accepted, and that are subject
+        to Regulation Z, 12 CFR part 1026, other than assumptions, purchased covered loans, and reverse
+        mortgages, the difference between the covered loan's annual percentage rate and the average prime
+        offer rate for a comparable transaction as of the date the interest rate is set.
+    - id: ecfr-12-cfr-1003-2-2026-10-07:f22b7c8a
+      source: ecfr-12-cfr-1003-2-2026-10-07
+      cite: 12 CFR 1003.2(b)(2)
+      source_sha256: 5a7075ee315c342fb397e5fd849515b8c2a2ec0def83d2d8fb44827b1dd18860
+      issue_date: '2026-10-07'
+      quote: is an application under this section if the request is reviewed under a program in which
+        the financial institution, after a comprehensive analysis of the creditworthiness of the applicant,
+        issues a written commitment to the applicant
+    - id: ecfr-12-cfr-1003-3-2026-10-07:7ec02f28
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(d)(1)(iii)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: Optional data means the data identified in § 1003.4(a)(1)(i), (a)(9)(i), and (a)(12), (15)
+        through (30), and (32) through (38).
+    - id: ecfr-12-cfr-1003-4-2026-10-07:e638a411
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(12)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: (12)(i) For covered loans and applications that are approved but not accepted, and that are
+        subject to Regulation Z, 12 CFR part 1026, other than assumptions, purchased covered loans, and
+        reverse mortgages, the difference between the covered loan's annual percentage rate and the average
+        prime offer rate for a comparable transaction as of the date the interest rate is set.
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:62035038
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 3(c)(10)-2
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: If a closed-end mortgage loan or an open-end line of credit is deemed to be primarily for
+        a business, commercial, or organizational purpose under Regulation Z, 12 CFR 1026.3(a) and its
+        related commentary, then the loan or line of credit also is deemed to be primarily for a business
+        or commercial purpose under § 1003.3(c)(10).
+  HMDA-PARTIAL-EXEMPTION:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-3-2026-10-07:67a198fd
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(d)(2)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: an insured depository institution or insured credit union that, in each of the two preceding
+        calendar years, originated fewer than 500 closed-end mortgage loans that are not excluded from
+        this part pursuant to paragraphs (c)(1) through (10) or paragraph (c)(13) of this section is not
+        required to collect, record, or report optional data
+    - id: ecfr-12-cfr-1003-3-2026-10-07:7b9e77fa
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(d)(3)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: an insured depository institution or insured credit union that, in each of the two preceding
+        calendar years, originated fewer than 500 open-end lines of credit that are not excluded from
+        this part pursuant to paragraphs (c)(1) through (10) of this section is not required to collect,
+        record, or report optional data
+    - id: ecfr-12-cfr-1003-3-2026-10-07:e9a03725
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(d)(6)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: Paragraphs (d)(2) and (3) of this section do not apply to an insured depository institution
+        that, as of the preceding December 31, had received a rating of “needs to improve record of meeting
+        community credit needs” during each of its two most recent examinations or a rating of “substantial
+        noncompliance in meeting community credit needs” on its most recent examination
+    - id: ecfr-12-cfr-1003-3-2026-10-07:7ec02f28
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(d)(1)(iii)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: Optional data means the data identified in § 1003.4(a)(1)(i), (a)(9)(i), and (a)(12), (15)
+        through (30), and (32) through (38).
+    - id: ecfr-12-cfr-1003-3-2026-10-07:c216b6f9
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(d)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: '(d) Partially exempt transactions. (1) For purposes of this paragraph (d), the following
+        definitions apply:'
+  HMDA-LAR-ITEMS:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:f7d06dcd
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a), data to collect
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: A financial institution shall collect data regarding applications for covered loans that
+        it receives, covered loans that it originates, and covered loans that it purchases for each calendar
+        year.
+    - id: ecfr-12-cfr-1003-4-2026-10-07:7721bcdc
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a), items of data
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: 'Except as provided in § 1003.3(d), the data collected shall include the following items:'
+  HMDA-LAR-01:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:bc5fdce9
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(1)(i)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: A universal loan identifier (ULI) or, for a partially exempt transaction under § 1003.3(d),
+        either a ULI or a non-universal loan identifier (NULI) as described in § 1003.3(d)(5) for the
+        covered loan or application that can be used to identify and retrieve the covered loan or application
+        file.
+    - id: ecfr-12-cfr-1003-4-2026-10-07:b46cb52e
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(1)(i)(B)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: 'Follows the LEI with up to 23 additional characters to identify the covered loan or application,
+        which:'
+    - id: ecfr-12-cfr-1003-4-2026-10-07:91cf89dc
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(1)(i)(C)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Ends with a two-character check digit, as prescribed in appendix C to this part.
+    - id: ecfr-12-cfr-1003-appendix-c-2026-10-07:8da2397c
+      source: ecfr-12-cfr-1003-appendix-c-2026-10-07
+      cite: 12 CFR part 1003 Appendix C, example
+      source_sha256: 36b38d46071785c7e5f2e1de3ca5d669cd72c1179805c61f361bad942daaca22
+      issue_date: '2026-10-07'
+      quote: 'For example, assume the LEI for a financial institution is 10Bx939c5543TqA1144M and the
+        financial institution assigned the following string of characters to identify the covered loan:
+        999143X.'
+    - id: ecfr-12-cfr-1003-appendix-c-2026-10-07:50509e17
+      source: ecfr-12-cfr-1003-appendix-c-2026-10-07
+      cite: 12 CFR part 1003 Appendix C, check digit validation
+      source_sha256: 36b38d46071785c7e5f2e1de3ca5d669cd72c1179805c61f361bad942daaca22
+      issue_date: '2026-10-07'
+      quote: If the result is 1, the ULI does not contain transcription errors.
+    - id: ecfr-12-cfr-1003-3-2026-10-07:9186c6fc
+      source: ecfr-12-cfr-1003-3-2026-10-07
+      cite: 12 CFR 1003.3(d)(5)
+      source_sha256: 4f94854550943cc61d3986c9632f9e9da745d3923d452f8da8af10a7ba6c4e75
+      issue_date: '2026-10-07'
+      quote: 'The NULI must be composed of up to 22 characters to identify the covered loan or application,
+        which:'
+    - id: ecfr-12-cfr-1003-4-2026-10-07:7a2f6f04
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(1)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: '(1)(i) A universal loan identifier (ULI) or, for a partially exempt transaction under §
+        1003.3(d), either a ULI or a non-universal loan identifier (NULI) as described in § 1003.3(d)(5)
+        for the covered loan or application that can be used to identify and retrieve the covered loan
+        or application file. Except for a purchased covered loan or application described in paragraphs
+        (a)(1)(i)(D) and (E) of this section or a partially exempt transaction for which a NULI is assigned
+        and reported under § 1003.3(d), the financial institution shall assign and report a ULI that:'
+  HMDA-LAR-02:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:0d878372
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(2)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Whether the covered loan is, or in the case of an application would have been, insured by
+        the Federal Housing Administration, guaranteed by the Department of Veterans Affairs, or guaranteed
+        by the Rural Housing Service or the Farm Service Agency.
+  HMDA-LAR-03:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:906f0397
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(3)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Whether the covered loan is, or the application is for, a home purchase loan, a home improvement
+        loan, a refinancing, a cash-out refinancing, or for a purpose other than home purchase, home improvement,
+        refinancing, or cash-out refinancing.
+  HMDA-LAR-04:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:2da292fe
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(4)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Whether the application or covered loan involved a request for a preapproval of a home purchase
+        loan under a preapproval program.
+    - id: ecfr-12-cfr-1003-2-2026-10-07:ce07a34c
+      source: ecfr-12-cfr-1003-2-2026-10-07
+      cite: 12 CFR 1003.2(b)(2)
+      source_sha256: 5a7075ee315c342fb397e5fd849515b8c2a2ec0def83d2d8fb44827b1dd18860
+      issue_date: '2026-10-07'
+      quote: A request for preapproval for a home purchase loan, other than a home purchase loan that
+        will be an open-end line of credit, a reverse mortgage, or secured by a multifamily dwelling,
+        is an application under this section
+    - id: ecfr-12-cfr-1003-4-2026-10-07:6ce85988
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: A financial institution shall collect data regarding requests under a preapproval program,
+        as defined in § 1003.2(b)(2), only if the preapproval request is denied, is approved by the financial
+        institution but not accepted by the applicant, or results in the origination of a home purchase
+        loan.
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:ea824e98
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 4(a)(4)-2
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: A financial institution reports that the application or covered loan did not involve a preapproval
+        request for a purchased covered loan; an application or covered loan for any purpose other than
+        a home purchase loan; an application for a home purchase loan or a covered loan that is a home
+        purchase loan secured by a multifamily dwelling; an application or covered loan that is an open-end
+        line of credit or a reverse mortgage; or an application that is denied, withdrawn by the applicant,
+        or closed for incompleteness.
+  HMDA-LAR-05:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:c004f095
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(5)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Whether the construction method for the dwelling related to the property identified in paragraph
+        (a)(9) of this section is site-built or a manufactured home.
+  HMDA-LAR-06:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:4a665042
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(6)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Whether the property identified in paragraph (a)(9) of this section is or will be used by
+        the applicant or borrower as a principal residence, as a second residence, or as an investment
+        property.
+  HMDA-LAR-07:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:a2c101a9
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(7)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: The amount of the covered loan or the amount applied for, as applicable.
+  HMDA-LAR-08:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:1d314e77
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(8)(i)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: 'The action taken by the financial institution, recorded as one of the following:'
+    - id: ecfr-12-cfr-1003-4-2026-10-07:5a8f4240
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(8)(ii)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: The date of the action taken by the financial institution.
+    - id: ecfr-12-cfr-1003-4-2026-10-07:d7b8a954
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(8)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: '(8) The following information about the financial institution''s action:'
+  HMDA-LAR-09:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:221e3f0a
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 4(a)(9)(i)-3
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: A financial institution complies with § 1003.4(a)(9)(i) by reporting that the requirement
+        is not applicable if the property address of the property securing the covered loan is not known.
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:0d7f63bc
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 4(a)(9)(ii)(A)-1
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: When reporting an application, a financial institution complies with § 1003.4(a)(9)(ii)(A)
+        by reporting that the requirement is not applicable if the State in which the property is located
+        was not known before the application was denied, withdrawn, or closed for incompleteness.
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:8a6d18c5
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 4(a)(9)(ii)(B)-2
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: When reporting an application, a financial institution complies with § 1003.4(a)(9)(ii)(B)
+        by reporting that the requirement is not applicable if the county in which the property is located
+        was not known before the application was denied, withdrawn, or closed for incompleteness.
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:c6a440e4
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 4(a)(9)(ii)(C)-2
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: When reporting an application, a financial institution complies with § 1003.4(a)(9)(ii)(C)
+        by reporting that the requirement is not applicable if the census tract in which the property
+        is located was not known before the application was denied, withdrawn, or closed for incompleteness.
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:7828dd40
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 4(a)(9)-5
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: If the site of a manufactured home has not been identified, a financial institution complies
+        by reporting that the information required by § 1003.4(a)(9) is not applicable.
+    - id: ecfr-12-cfr-1003-2-2026-10-07:56b88a2a
+      source: ecfr-12-cfr-1003-2-2026-10-07
+      cite: 12 CFR 1003.2(c)(2)
+      source_sha256: 5a7075ee315c342fb397e5fd849515b8c2a2ec0def83d2d8fb44827b1dd18860
+      issue_date: '2026-10-07'
+      quote: A for-profit mortgage-lending institution (other than a bank, savings association, or credit
+        union) is also deemed to have a branch office in an MSA or in an MD, if, in the preceding calendar
+        year, it received applications for, originated, or purchased five or more covered loans related
+        to property located in that MSA or MD, respectively.
+    - id: ecfr-12-cfr-1003-2-2026-10-07:1c74c616
+      source: ecfr-12-cfr-1003-2-2026-10-07
+      cite: 12 CFR 1003.2(g)(2)
+      source_sha256: 5a7075ee315c342fb397e5fd849515b8c2a2ec0def83d2d8fb44827b1dd18860
+      issue_date: '2026-10-07'
+      quote: 'Nondepository financial institution means a for-profit mortgage-lending institution (other
+        than a bank, savings association, or credit union) that:'
+    - id: ecfr-12-cfr-1003-4-2026-10-07:3258cf23
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(9)(i)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: '(9) The following information about the location of the property securing the covered loan
+        or, in the case of an application, proposed to secure the covered loan: (i) The property address;
+        and'
+    - id: ecfr-12-cfr-1003-4-2026-10-07:731d31e7
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(9)(ii)(B)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: '(ii) If the property is located in an MSA or MD in which the financial institution has a
+        home or branch office, or if the institution is subject to paragraph (e) of this section, the
+        location of the property by: (A) State; (B) County; and'
+    - id: ecfr-12-cfr-1003-4-2026-10-07:fb3ee117
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(9)(ii)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: 'If the property is located in an MSA or MD in which the financial institution has a home
+        or branch office, or if the institution is subject to paragraph (e) of this section, the location
+        of the property by:'
+    - id: ecfr-12-cfr-1003-4-2026-10-07:d754cad2
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(9)(ii)(C)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Census tract if the property is located in a county with a population of more than 30,000
+        according to the most recent decennial census conducted by the U.S. Census Bureau.
+    - id: ecfr-12-cfr-1003-4-2026-10-07:3629d996
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(9)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: 'The following information about the location of the property securing the covered loan or,
+        in the case of an application, proposed to secure the covered loan:'
+    - id: ecfr-12-cfr-1003-4-2026-10-07:54ecd3b1
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(e)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: shall also collect the information required by paragraph (a)(9)(ii) of this section for property
+        located outside MSAs and MDs in which the institution has a home or branch office, or outside
+        any MSA.
+    - id: ecfr-12-cfr-1003-4-2026-10-07:e2f25a32
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(9)(ii)(A)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: '(ii) If the property is located in an MSA or MD in which the financial institution has a
+        home or branch office, or if the institution is subject to paragraph (e) of this section, the
+        location of the property by: (A) State;'
+  HMDA-LAR-10:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:1edd97ba
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 4(a)(10)(ii)-2
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: If there is more than one co-applicant, the financial institution reports the age only for
+        the first co-applicant listed on the application form.
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:08515333
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 4(a)(10)(ii)-4
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: A financial institution complies with § 1003.4(a)(10)(ii) by reporting that the requirement
+        is not applicable if the applicant or co-applicant is not a natural person (for example, a corporation,
+        partnership, or trust).
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:a876b921
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 4(a)(10)(iii)-3
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: A financial institution complies with § 1003.4(a)(10)(iii) by reporting that the requirement
+        is not applicable for a covered loan to, or an application from, its employee to protect the employee's
+        privacy
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:ebc44e2c
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 4(a)(10)(iii)-6
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: A financial institution complies with § 1003.4(a)(10)(iii) by reporting that the requirement
+        is not applicable if the application did not or would not have required a credit decision that
+        considered income under the financial institution's policies and procedures.
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:a128a9cc
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 4(a)(10)(iii)-7
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: A financial institution reports that the requirement is not applicable when the applicant
+        or co-applicant is not a natural person
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:fd151ad2
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 4(a)(10)(iii)-8
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: A financial institution complies with § 1003.4(a)(10)(iii) by reporting that the requirement
+        is not applicable when the covered loan is secured by, or application is proposed to be secured
+        by, a multifamily dwelling.
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:ae0e1429
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 4(a)(10)(iii)-9
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: A financial institution complies with § 1003.4(a)(10)(iii) by reporting that the requirement
+        is not applicable when reporting a purchased covered loan for which the institution chooses not
+        to report the income.
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:d9448f20
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 4(a)(10)(iii)-10
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: A financial institution complies by reporting the dollar amount of the income in thousands,
+        rounded to the nearest thousand ($500 rounds up to the next $1,000). For example, $35,500 is reported
+        as 36.
+    - id: ecfr-12-cfr-1003-4-2026-10-07:8a0fef1f
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(10)(i)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Ethnicity, race, and sex, and whether this information was collected on the basis of visual
+        observation or surname;
+    - id: ecfr-12-cfr-1003-4-2026-10-07:4469fc13
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(10)(iii)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Except for covered loans or applications for which the credit decision did not consider or
+        would not have considered income, the gross annual income relied on in making the credit decision
+    - id: ecfr-12-cfr-1003-4-2026-10-07:fcf74515
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(b)(1)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: A financial institution shall collect data about the ethnicity, race, and sex of the applicant
+        or borrower as prescribed in appendix B to this part.
+    - id: ecfr-12-cfr-1003-appendix-b-2026-10-07:900a3774
+      source: ecfr-12-cfr-1003-appendix-b-2026-10-07
+      cite: 12 CFR part 1003 Appendix B, paragraph 3
+      source_sha256: 12e867fc4317a3c871a3c5ed73b919551c326a5163eaf064009f2d6d3a619d4e
+      issue_date: '2026-10-07'
+      quote: If you accept an application through electronic media with a video component, you must treat
+        the application as taken in person. If you accept an application through electronic media without
+        a video component (for example, facsimile), you must treat the application as accepted by mail.
+    - id: ecfr-12-cfr-1003-4-2026-10-07:ec4e31d7
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(b)(2)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Ethnicity, race, sex, age, and income data may but need not be collected for covered loans
+        purchased by a financial institution.
+    - id: ecfr-12-cfr-1003-appendix-b-2026-10-07:d25e0dfd
+      source: ecfr-12-cfr-1003-appendix-b-2026-10-07
+      cite: 12 CFR part 1003 Appendix B, paragraph 5
+      source_sha256: 12e867fc4317a3c871a3c5ed73b919551c326a5163eaf064009f2d6d3a619d4e
+      issue_date: '2026-10-07'
+      quote: If there are no co-applicants, you must report that there is no co-applicant. If there is
+        more than one co-applicant, you must provide the ethnicity, race, and sex only for the first co-applicant
+        listed on the collection form.
+    - id: ecfr-12-cfr-1003-appendix-b-2026-10-07:99702a28
+      source: ecfr-12-cfr-1003-appendix-b-2026-10-07
+      cite: 12 CFR part 1003 Appendix B, paragraph 6
+      source_sha256: 12e867fc4317a3c871a3c5ed73b919551c326a5163eaf064009f2d6d3a619d4e
+      issue_date: '2026-10-07'
+      quote: When you purchase a covered loan and you choose not to report the applicant's or co-applicant's
+        ethnicity, race, and sex, you must report that the requirement is not applicable.
+    - id: ecfr-12-cfr-1003-appendix-b-2026-10-07:f5b6c173
+      source: ecfr-12-cfr-1003-appendix-b-2026-10-07
+      cite: 12 CFR part 1003 Appendix B, paragraph 7
+      source_sha256: 12e867fc4317a3c871a3c5ed73b919551c326a5163eaf064009f2d6d3a619d4e
+      issue_date: '2026-10-07'
+      quote: You must report that the requirement to report the applicant's or co-applicant's ethnicity,
+        race, and sex is not applicable when the applicant or co-applicant is not a natural person
+    - id: ecfr-12-cfr-1003-appendix-b-2026-10-07:56ee718c
+      source: ecfr-12-cfr-1003-appendix-b-2026-10-07
+      cite: 12 CFR part 1003 Appendix B, paragraph 9.i
+      source_sha256: 12e867fc4317a3c871a3c5ed73b919551c326a5163eaf064009f2d6d3a619d4e
+      issue_date: '2026-10-07'
+      quote: except that you must not report more than a total of five aggregate ethnicity categories
+        and ethnicity subcategories combined.
+    - id: ecfr-12-cfr-1003-appendix-b-2026-10-07:b1e0daca
+      source: ecfr-12-cfr-1003-appendix-b-2026-10-07
+      cite: 12 CFR part 1003 Appendix B, paragraph 9.ii
+      source_sha256: 12e867fc4317a3c871a3c5ed73b919551c326a5163eaf064009f2d6d3a619d4e
+      issue_date: '2026-10-07'
+      quote: the Other Hispanic or Latino subcategory and additional information provided by the applicant
+        together constitute only one selection.
+    - id: ecfr-12-cfr-1003-appendix-b-2026-10-07:1690122b
+      source: ecfr-12-cfr-1003-appendix-b-2026-10-07
+      cite: 12 CFR part 1003 Appendix B, paragraph 9.iii
+      source_sha256: 12e867fc4317a3c871a3c5ed73b919551c326a5163eaf064009f2d6d3a619d4e
+      issue_date: '2026-10-07'
+      quote: except that you must not report more than a total of five aggregate race categories and race
+        subcategories combined.
+    - id: ecfr-12-cfr-1003-appendix-b-2026-10-07:7ed769ac
+      source: ecfr-12-cfr-1003-appendix-b-2026-10-07
+      cite: 12 CFR part 1003 Appendix B, paragraph 9.iv
+      source_sha256: 12e867fc4317a3c871a3c5ed73b919551c326a5163eaf064009f2d6d3a619d4e
+      issue_date: '2026-10-07'
+      quote: If the applicant provides only a particular Asian race or Pacific Islander race in the space
+        provided, you are permitted, but are not required, to report Other Asian or Other Pacific Islander,
+        as applicable, in addition to reporting the particular Asian race or Pacific Islander race provided
+        by the applicant.
+    - id: ecfr-12-cfr-1003-appendix-b-2026-10-07:65d7f826
+      source: ecfr-12-cfr-1003-appendix-b-2026-10-07
+      cite: 12 CFR part 1003 Appendix B, paragraph 9.v
+      source_sha256: 12e867fc4317a3c871a3c5ed73b919551c326a5163eaf064009f2d6d3a619d4e
+      issue_date: '2026-10-07'
+      quote: If the applicant provides only a particular American Indian or Alaska Native enrolled or
+        principal tribe in the space provided, you are permitted, but are not required, to report American
+        Indian or Alaska Native in addition to reporting the particular American Indian or Alaska Native
+        enrolled or principal tribe provided by the applicant.
+    - id: ecfr-12-cfr-1003-appendix-b-2026-10-07:f64fb149
+      source: ecfr-12-cfr-1003-appendix-b-2026-10-07
+      cite: 12 CFR part 1003 Appendix B, paragraph 10
+      source_sha256: 12e867fc4317a3c871a3c5ed73b919551c326a5163eaf064009f2d6d3a619d4e
+      issue_date: '2026-10-07'
+      quote: 'When you collect an applicant''s ethnicity, race, and sex on the basis of visual observation
+        or surname, you must select from the following aggregate categories:'
+    - id: ecfr-12-cfr-1003-appendix-b-2026-10-07:a3f9523f
+      source: ecfr-12-cfr-1003-appendix-b-2026-10-07
+      cite: 12 CFR part 1003 Appendix B, paragraph 11
+      source_sha256: 12e867fc4317a3c871a3c5ed73b919551c326a5163eaf064009f2d6d3a619d4e
+      issue_date: '2026-10-07'
+      quote: you must report “information not provided by applicant in mail, internet, or telephone application.”
+    - id: ecfr-12-cfr-1003-4-2026-10-07:20a183d7
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(10)(ii)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: (i) Ethnicity, race, and sex, and whether this information was collected on the basis of
+        visual observation or surname; (ii) Age; and
+    - id: ecfr-12-cfr-1003-4-2026-10-07:61c5b1ea
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(10)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: '(10) The following information about the applicant or borrower:'
+  HMDA-LAR-11:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:3b0ba7d6
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(11)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: The type of entity purchasing a covered loan that the financial institution originates or
+        purchases and then sells within the same calendar year.
+  HMDA-LAR-12:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:ac5e6366
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(12)(i)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: For covered loans and applications that are approved but not accepted, and that are subject
+        to Regulation Z, 12 CFR part 1026, other than assumptions, purchased covered loans, and reverse
+        mortgages, the difference between the covered loan's annual percentage rate and the average prime
+        offer rate for a comparable transaction as of the date the interest rate is set.
+    - id: ecfr-12-cfr-1003-4-2026-10-07:e638a411
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(12)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: (12)(i) For covered loans and applications that are approved but not accepted, and that are
+        subject to Regulation Z, 12 CFR part 1026, other than assumptions, purchased covered loans, and
+        reverse mortgages, the difference between the covered loan's annual percentage rate and the average
+        prime offer rate for a comparable transaction as of the date the interest rate is set.
+  HMDA-LAR-13:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:0cb54b71
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(13)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: For covered loans subject to the Home Ownership and Equity Protection Act of 1994, as implemented
+        in Regulation Z, 12 CFR 1026.32, whether the covered loan is a high-cost mortgage under Regulation
+        Z, 12 CFR 1026.32(a).
+  HMDA-LAR-14:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:601896e3
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(14)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: The lien status (first or subordinate lien) of the property identified under paragraph (a)(9)
+        of this section.
+  HMDA-LAR-15:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:ac3db694
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(15)(i)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Except for purchased covered loans, the credit score or scores relied on in making the credit
+        decision and the name and version of the scoring model used to generate each credit score.
+    - id: ecfr-12-cfr-1003-4-2026-10-07:c0261d07
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(15)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: (15)(i) Except for purchased covered loans, the credit score or scores relied on in making
+        the credit decision and the name and version of the scoring model used to generate each credit
+        score.
+  HMDA-LAR-16:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:882157fb
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(16)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: The principal reason or reasons the financial institution denied the application, if applicable.
+  HMDA-LAR-DENIAL-REASON-LIMIT:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:b21a52bc
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 4(a)(16)-1
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: A financial institution complies with § 1003.4(a)(16) by reporting the principal reason or
+        reasons it denied the application, indicating up to four reasons.
+  HMDA-LAR-17:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:b6e099ff
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(17)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: 'For covered loans subject to Regulation Z, 12 CFR 1026.43(c), the following information:'
+    - id: ecfr-12-cfr-1003-4-2026-10-07:f8e93702
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(17)(i)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: If a disclosure is provided for the covered loan pursuant to Regulation Z, 12 CFR 1026.19(f),
+        the amount of total loan costs, as disclosed pursuant to Regulation Z, 12 CFR 1026.38(f)(4); or
+    - id: ecfr-12-cfr-1003-4-2026-10-07:232a0f27
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(17)(ii)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: If the covered loan is not subject to the disclosure requirements in Regulation Z, 12 CFR
+        1026.19(f), and is not a purchased covered loan, the total points and fees charged in connection
+        with the covered loan
+  HMDA-LAR-18:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:c58c6dd1
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(18)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: For covered loans subject to the disclosure requirements in Regulation Z, 12 CFR 1026.19(f),
+        the total of all itemized amounts that are designated borrower-paid at or before closing, as disclosed
+        pursuant to Regulation Z, 12 CFR 1026.38(f)(1).
+  HMDA-LAR-19:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:b7683029
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(19)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: For covered loans subject to the disclosure requirements in Regulation Z, 12 CFR 1026.19(f),
+        the points paid to the creditor to reduce the interest rate, expressed in dollars
+  HMDA-LAR-20:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:6184e75d
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(20)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: For covered loans subject to the disclosure requirements in Regulation Z, 12 CFR 1026.19(f),
+        the amount of lender credits, as disclosed pursuant to Regulation Z, 12 CFR 1026.38(h)(3).
+  HMDA-LAR-21:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:0beee8de
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(21)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: The interest rate applicable to the approved application, or to the covered loan at closing
+        or account opening.
+  HMDA-LAR-22:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:47b97af2
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 4(a)(22)-2
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: For covered loans or applications that have no prepayment penalty, a financial institution
+        complies with § 1003.4(a)(22) by reporting that the requirement is not applicable to the transaction.
+    - id: ecfr-12-cfr-1003-4-2026-10-07:a7b92974
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(22)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: For covered loans or applications subject to Regulation Z, 12 CFR part 1026, other than reverse
+        mortgages or purchased covered loans, the term in months of any prepayment penalty
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:a1118137
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 4(a)(22)-1
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: Section 1003.4(a)(22) does not require financial institutions to report the term of any prepayment
+        penalty for transactions not subject to Regulation Z, 12 CFR part 1026, such as loans or lines
+        of credit made primarily for business or commercial purposes, or for reverse mortgages or purchased
+        covered loans.
+  HMDA-LAR-23:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:b5a883b1
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(23)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Except for purchased covered loans, the ratio of the applicant's or borrower's total monthly
+        debt to the total monthly income relied on in making the credit decision.
+  HMDA-LAR-24:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:0a068f17
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(24)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Except for purchased covered loans, the ratio of the total amount of debt secured by the
+        property to the value of the property relied on in making the credit decision.
+  HMDA-LAR-25:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:25e40e9b
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 4(a)(25)-5
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: For a covered loan or application without a definite term, such as a reverse mortgage, a
+        financial institution complies with § 1003.4(a)(25) by reporting that the requirement is not applicable.
+    - id: ecfr-12-cfr-1003-4-2026-10-07:eda9df8b
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(25)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: The scheduled number of months after which the legal obligation will mature or terminate
+        or would have matured or terminated.
+  HMDA-LAR-26:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:a3b934e8
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(26)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: The number of months, or proposed number of months in the case of an application, until the
+        first date the interest rate may change after closing or account opening.
+  HMDA-LAR-27:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:27d70ffd
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(27)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: 'Whether the contractual terms include or would have included any of the following:'
+    - id: ecfr-12-cfr-1003-4-2026-10-07:03c4edea
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(27)(iv)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Any other contractual term that would allow for payments other than fully amortizing payments,
+        as defined in Regulation Z, 12 CFR 1026.43(b)(2), during the loan term
+  HMDA-LAR-28:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:4708d54f
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(28)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: The value of the property securing the covered loan or, in the case of an application, proposed
+        to secure the covered loan relied on in making the credit decision.
+  HMDA-LAR-29:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:1c84bd25
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(29)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: If the dwelling related to the property identified in paragraph (a)(9) of this section is
+        a manufactured home and not a multifamily dwelling, whether the covered loan is, or in the case
+        of an application would have been, secured by a manufactured home and land, or by a manufactured
+        home and not land.
+  HMDA-LAR-30:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:632f3a1f
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(30)(i)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Owns the land on which it is or will be located or, in the case of an application, did or
+        would have owned the land on which it would have been located, through a direct or indirect ownership
+        interest; or
+    - id: ecfr-12-cfr-1003-4-2026-10-07:45f110c4
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(30)(ii)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Leases or, in the case of an application, leases or would have leased the land through a
+        paid or unpaid leasehold.
+    - id: ecfr-12-cfr-1003-4-2026-10-07:b1e281bf
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(30)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: '(30) If the dwelling related to the property identified in paragraph (a)(9) of this section
+        is a manufactured home and not a multifamily dwelling, whether the applicant or borrower:'
+  HMDA-LAR-31:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:bb204685
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(31)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: The number of individual dwelling units related to the property securing the covered loan
+        or, in the case of an application, proposed to secure the covered loan.
+    - id: ecfr-12-cfr-1003-2-2026-10-07:cd3bda8e
+      source: ecfr-12-cfr-1003-2-2026-10-07
+      cite: 12 CFR 1003.2(n)
+      source_sha256: 5a7075ee315c342fb397e5fd849515b8c2a2ec0def83d2d8fb44827b1dd18860
+      issue_date: '2026-10-07'
+      quote: Multifamily dwelling means a dwelling, regardless of construction method, that contains five
+        or more individual dwelling units.
+  HMDA-LAR-32:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:2e002b38
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(32)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: the number of individual dwelling units related to the property that are income-restricted
+        pursuant to Federal, State, or local affordable housing programs.
+  HMDA-LAR-33:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:76bf9fbb
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 4(a)(33)(ii)-2
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: A financial institution complies with § 1003.4(a)(33)(ii) by reporting that the requirement
+        is not applicable if the institution had not determined whether the covered loan would have been
+        initially payable to the institution reporting the application when the application was withdrawn,
+        denied, or closed for incompleteness.
+    - id: ecfr-12-cfr-1003-4-2026-10-07:9c448d22
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(33)(i)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Whether the applicant or borrower submitted the application for the covered loan directly
+        to the financial institution; and
+    - id: ecfr-12-cfr-1003-4-2026-10-07:62675b58
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(33)(ii)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Whether the obligation arising from the covered loan was, or in the case of an application,
+        would have been initially payable to the financial institution.
+    - id: ecfr-12-cfr-1003-4-2026-10-07:deeef413
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(33)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: '(33) Except for purchased covered loans, the following information about the application
+        channel of the covered loan or application:'
+  HMDA-LAR-34:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:d8f4132c
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 4(a)(34)-2
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: An NMLSR ID for the mortgage loan originator is not required by § 1003.4(a)(34) to be reported
+        by a financial institution if the mortgage loan originator is not required to obtain and has not
+        been assigned an NMLSR ID.
+    - id: ecfr-12-cfr-1003-supplement-i-2026-12-10:1eef7a88
+      source: ecfr-12-cfr-1003-supplement-i-2026-12-10
+      cite: Supplement I to 12 CFR part 1003, comment 4(a)(34)-4
+      source_sha256: c19f12c0a50155397529d08bf29185a7e49da018b2a0605d24e4a95510537c28
+      issue_date: '2026-12-10'
+      quote: if a financial institution purchases a covered loan that does not satisfy the coverage criteria
+        of Regulation Z, 12 CFR 1026.36(g), and that was originated prior to January 1, 2018, the financial
+        institution complies with § 1003.4(a)(34) by reporting that the requirement is not applicable.
+    - id: ecfr-12-cfr-1003-4-2026-10-07:9aa7d9bf
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(34)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: For a covered loan or application, the unique identifier assigned by the Nationwide Mortgage
+        Licensing System and Registry for the mortgage loan originator
+  HMDA-LAR-35:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:eae8a73c
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(35)(i)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Except for purchased covered loans, the name of the automated underwriting system used by
+        the financial institution to evaluate the application and the result generated by that automated
+        underwriting system.
+    - id: ecfr-12-cfr-1003-4-2026-10-07:df301b9f
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(35)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: (35)(i) Except for purchased covered loans, the name of the automated underwriting system
+        used by the financial institution to evaluate the application and the result generated by that
+        automated underwriting system.
+  HMDA-LAR-36:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:67c3e4a6
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(36)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Whether the covered loan is, or the application is for, a reverse mortgage.
+  HMDA-LAR-37:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:84612b05
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(37)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Whether the covered loan is, or the application is for, an open-end line of credit.
+  HMDA-LAR-38:
+    basis: regulatory
+    mark: V
+    authority:
+    - id: ecfr-12-cfr-1003-4-2026-10-07:43e8c402
+      source: ecfr-12-cfr-1003-4-2026-10-07
+      cite: 12 CFR 1003.4(a)(38)
+      source_sha256: 17af917158adb9327720cca949f8c040acfad73cf515977e23d6ab341a332f4d
+      issue_date: '2026-10-07'
+      quote: Whether the covered loan is, or the application is for a covered loan that will be, made
+        primarily for a business or commercial purpose.

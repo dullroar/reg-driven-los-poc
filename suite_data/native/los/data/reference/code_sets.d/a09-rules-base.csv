@@ -1,0 +1,4 @@
+code_set,code,label,external_scheme,external_code,sort_order,spec_section
+party.farming_posture,full_time,Full-time farmer: farming is the primary business and vocation,,,1,5 AR-11
+party.farming_posture,part_time,Part-time farmer,,,2,5 AR-11
+party.farming_posture,essentially_other_than_farming,Business is essentially other than farming,,,3,5 AR-11

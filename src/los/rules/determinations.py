@@ -15,6 +15,7 @@ from typing import Any
 from los.clock import Clock
 from los.db.connection import transaction
 from los.errors import ControlError, FactError
+from los.params import release_evidence
 from los.rules.base import INDETERMINATE, RULES, Result, RuleContext
 from los.spec import implements
 
@@ -104,6 +105,12 @@ def store(
                 _dump(list(result.cites)),
                 now,
             ),
+        )
+        bundle, status, reads = release_evidence(conn, ctx.parameter_reads)
+        conn.execute(
+            "INSERT INTO rdd_determination_history (determination_id, bundle_id, reads_json, status) "
+            "VALUES (?, ?, ?, ?)",
+            (cursor.lastrowid, bundle, _dump(reads), status),
         )
     return int(cursor.lastrowid)  # type: ignore[arg-type]
 
