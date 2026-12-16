@@ -1,6 +1,6 @@
 ---
 id: 19-screen
-status: pending
+status: done
 depends_on: [18a-directory]
 touches:
   - src/los/web/routes/applications.py
@@ -17,9 +17,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/web/test_rdd_review.py tests/web/test_applications.py tests/web/test_compliance.py && python3 scripts/check_api_parity.py --docs
 requirements: [R3]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-16T13:56:20Z"
+evidence: gate passed 2026-12-16 at tree ba06b9099a91 (driver-verified)
 ---
 
 # Give each audience one action on an existing screen
@@ -51,3 +51,7 @@ complete-case checks.
 ### Resolution directives · 2026-12-16
 
 After `18a-directory` is `done`, verify the officer and examiner disclosures, 18-domain + separate auditor headings/links, hidden-role refusals, offline fallback, empty/mixed results, and keyboard/ARIA/escaping checks within `touches` (reusing the booked five-role Chromium witness from `21c-march-booked.md`). Run the unchanged header gate and mark `19-screen` `done`.
+
+## Closure evidence
+
+The unchanged screen gate passed 25 tests and API parity reported zero problems. Five additional independent-review tests passed. The local directory remains available when the independent review is unavailable or stale. The real booked Chromium witness passed for both review roles and denied three other roles. At 375 pixels the pages did not overflow. Keyboard activation opened all 18 links. Chromium print media with print events showed the domain list and restored the collapsed state afterward.
