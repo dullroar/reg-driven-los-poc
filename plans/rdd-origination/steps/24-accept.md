@@ -1,6 +1,6 @@
 ---
 id: 24-accept
-status: pending
+status: done
 depends_on: [23-readers]
 touches:
   - test-cases/results/cycle-11-summary.md
@@ -9,9 +9,9 @@ gate: python3 scripts/import_rdd.py --check && python3 scripts/project_rdd.py --
 requirements: [R4]
 agent: script
 run: python3 scripts/dev.py check && python3 test-cases/run.py
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: script cli-default
+claimed_at: "2026-12-16T15:07:31Z"
+evidence: gate passed 2026-12-16 at tree 75cf248952f1 (driver-verified)
 ---
 
 # Run the LOS suite against the joined baseline
