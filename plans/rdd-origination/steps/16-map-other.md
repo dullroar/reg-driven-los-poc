@@ -4,6 +4,10 @@ status: pending
 depends_on: [11-snapshot]
 touches:
   - src/los/review/other.py
+  - src/los/review/hmda.py
+  - src/los/review/respa.py
+  - tests/review/test_hmda_mapping.py
+  - tests/review/test_snapshot.py
   - tests/review/test_other.py
   - docs/mapping/other.csv
 lane: none
@@ -32,4 +36,22 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The plan lead added the routed HMDA and RESPA readers and two existing
+fixtures to the scope. Both readers now require uniquely scoped, dated,
+versioned evidence for the fields they reuse. RESPA withholds foreign
+optional HPML facts. HMDA withholds foreign optional BRR intake. The
+frozen register lineage rules and existing assertions stay in place.
+
+The exact gate passed 12 tests at `ef075a44`. Lint and 73 supplementary
+mapping and snapshot tests passed. A simulated locked-row source proves
+that scoped FIG-59 spread can be projected. A separate real locked-row
+case verifies that a register lock cannot create an unbooked action or
+imply a filing. Local tests cover the MLA rate boundary, add-ons, dated
+policy and fictional status. The wire does not assert covered status,
+safe harbor or MAPR from those local facts.
+
+Full mapping acceptance remains open. Local referral review does not
+prove completed counseling, and the wire has no sourced referral or
+counseling facts in these cases. The positive FIG-59 test uses a
+simulated source. Reproduce a fully linked locked export and verify
+the remaining native paths before claiming equivalence.
