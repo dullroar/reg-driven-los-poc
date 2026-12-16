@@ -4,6 +4,7 @@ status: pending
 depends_on: [11-snapshot]
 touches:
   - src/los/review/mortgage.py
+  - src/los/review/atr.py
   - tests/review/test_mortgage.py
   - docs/mapping/mortgage.csv
 lane: none
@@ -32,4 +33,21 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The plan lead added the existing `src/los/review/atr.py` reader to the
+scope for the proof check. A TRID source from another request cannot
+create an ATR case. A foreign or unproved HPML source cannot add
+pricing to an otherwise supported TRID case.
+
+The gate passed 19 tests at `f0f37854`. Lint and 44 supplementary
+mapping tests passed. The tests cover both recorded HPML probes,
+unobserved rate dates, resale dates and thresholds, dated local policy,
+TRID receipt, and mismatched scope. The legacy March witness uses the
+December carry-forward APOR of 7.280 percent. The separate 2027 local
+continuity schedule uses 7.30 percent for the same product term.
+
+Full mapping acceptance remains open. The available ATR mapper does
+not project payment, QM designation, balloon, or simultaneous-debt
+facts. The sealed 1.1 wire does not carry the later county-limit
+supplement. The two dated probes cover fixed 30-year products. Continue
+with an independently recorded source for any new native fact and
+run the exact mortgage mapping gate again.
