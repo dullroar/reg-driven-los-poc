@@ -131,6 +131,40 @@ def flood_case(rt, application, request, request_ref, now, secret):
                 }
             )
 
+        # The original balance is a separate fact from the current loan balance.
+        # A single executed term set is the only supported source at closing.
+        executed = fetch(
+            "SELECT term_set_id, amount, recorded_at, recorded_by FROM term_set "
+            "WHERE credit_request_id=? AND stage='executed'",
+            (request,),
+        )
+        if len(executed) == 1:
+            term = executed[0]
+            try:
+                amount = Decimal(term["amount"])
+                term_at = _instant(term["recorded_at"])
+                close = closes[0]
+                if (
+                    amount.is_finite()
+                    and amount > 0
+                    and term_at <= origin.value
+                    and bool(term["recorded_by"])
+                    and origin.source == "system_derived"
+                    and origin.collected_by == close.recorded_by
+                    and close.payload.get("consummation_date") == origin.value.astimezone(zone).date().isoformat()
+                    and close.occurred_at <= close.recorded_at <= now
+                ):
+                    case["original_principal_balance"] = amount
+                    proof(
+                        "/original_principal_balance",
+                        f"term:{term['term_set_id']}",
+                        term_at,
+                        term_at,
+                        unit="USD",
+                    )
+            except (InvalidOperation, TypeError, ValueError, KeyError, AttributeError):
+                pass
+
         for field in ("transaction_type", "transaction_date"):
             proof(
                 "/" + field,

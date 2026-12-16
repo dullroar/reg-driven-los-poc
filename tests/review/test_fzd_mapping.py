@@ -26,6 +26,7 @@ def sample(monkeypatch):
         ("flood_determination", "f", "structure_id"): fact("s", 7),
     }
     groups = {
+        "term_set": [],
         "credit_request": [{"id": "r"}],
         "collateral_link": [{"id": "link", "collateral_id": "c"}],
         "loan": [{"id": "l"}],

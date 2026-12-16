@@ -4,6 +4,8 @@ status: pending
 depends_on: [11-snapshot]
 touches:
   - src/los/review/collateral.py
+  - src/los/review/fzd.py
+  - tests/review/test_fzd_mapping.py
   - tests/review/test_collateral.py
   - docs/mapping/collateral.csv
 lane: none
@@ -32,4 +34,24 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
-None yet.
+The plan lead added the existing flood reader and its older fixture to
+the scope. The snapshot now projects original principal from a single
+executed term set for the request, recorded by consummation and bound
+to the matched closing act. It omits missing, foreign, later, multiple,
+or invalid terms. The earlier mapper tests keep all assertions.
+
+The exact gate passed 31 tests at `5aaad703`. Lint, context, and 39
+supplementary mapping tests passed. The tests include the three cent
+boundaries for YBS and flood, the 12/13-month flood term, building and
+contents sources, and HVCRE dates in 2026. The LOS YBS arithmetic and
+money display retain cents. The snapshot withholds YBS annual income
+when signed normal-year evidence and unique-source reconciliation are
+absent.
+
+Full mapping acceptance remains open. The matched office calendar
+does not support the earlier HVCRE end-to-end fixtures. The HVCRE
+projection lacks ADC, project LTV, capital, and reclassification facts.
+CEV mapping covers one original valuation on a booked mortgage. Flood
+policy approval, borrower discretion, and reasonable-time evidence
+remain separate from the observed balances and allocations. Resume
+with the missing scoped records and run the exact collateral gate.
