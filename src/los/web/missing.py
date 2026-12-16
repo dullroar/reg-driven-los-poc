@@ -71,4 +71,8 @@ def _reports(match: re.Match) -> str:
 
 def facts_in_words(text: str) -> str:
     """Replace each machine reference of a stored text."""
+    text = text.replace(
+        "setting:lender.d15.request_proceeds_screen:supported_dated_row",
+        "a supported dated credit request proceeds screen setting",
+    )
     return _REPORTS.sub(_reports, _FACT.sub(_fact, text))

@@ -80,7 +80,7 @@ def render(notice_id: str, data: dict[str, Any]) -> Rendered:
 
 
 def _param(rt: Runtime, name: str) -> Any:
-    if name in {"institution_address", "ecoa_agency_name_address"}:
+    if name == "ecoa_agency_name_address":
         from los.rules.sources import DatabaseSource
         from los.suite_data import read_los_setting
 
