@@ -1,6 +1,6 @@
 ---
 id: 17-client
-status: pending
+status: done
 depends_on: [12-map-farm, 13-map-collateral, 14-map-mortgage, 15-map-notices, 16-map-other, 03b-repin-review-wire]
 touches:
   - src/los/review/client.py
@@ -11,9 +11,9 @@ touches:
 lane: none
 gate: python3 scripts/dev.py test tests/review/test_client.py tests/review/test_mappings.py
 requirements: [R3]
-claimed_by: ""
-claimed_at: ""
-evidence: ""
+claimed_by: codex gpt-6.1-terra
+claimed_at: "2026-12-16T13:38:31Z"
+evidence: gate passed 2026-12-16 at tree ded2a3bb1ed2 (driver-verified)
 ---
 
 # Call the actual review command safely
@@ -43,3 +43,7 @@ Some slots still lack a supported LOS source and their mapping steps remain open
 ### Resolution directives · 2026-12-15
 
 Target the installed Foundation 1.1 review wire contract (`contract_version: "1.1"`). Do **NOT** block waiting for optional 1.2 or 1.3 review contracts. For any domain slot where minimized v1.1 intentionally excludes PII or raw documents (e.g., YBS DOB/age), emit the explicit structured `withheld` / `wire_scope_limit` marker and verify all 18 registered domain mappings pass the exact gate.
+
+## Closure evidence
+
+The unchanged client and mapping gate passed 34 tests, including all 18 slots. The supplemental transport and contract suite passed 44 tests. The LOS response flags the Foundation 1.1 YBS privacy limit when a YBS case reaches the reviewer. The sealed request, reviewer response, and stale and unavailable results keep their existing shape.
