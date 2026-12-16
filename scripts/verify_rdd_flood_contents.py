@@ -30,7 +30,9 @@ def observe():
             _initialize(database, root / f"seed-{label}")
             _stage_synthetic_apor(database)
             with _http(database) as api:
-                app, request = _book(api, "2027-03-11", contents_amount=amount)
+                app, request = _book(
+                    api, "2027-03-11", contents_amount=amount, missing_probe=label == "missing", database=database
+                )
                 _mark_fixture(database, request)
 
                 def verify(db, application, credit_request, examiner, *, expected=amount):

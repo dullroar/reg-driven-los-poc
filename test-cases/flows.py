@@ -639,7 +639,7 @@ def clear_closing_gate(c: Case, app, ids, notice_body) -> list[str]:
                 c.need(
                     bool(choices),
                     "current flood insurance evidence supports a condition",
-                    c.api.get(f"/applications/{app}/closing", OFFICER).body,
+                    "No current adequate policy evidence was offered.",
                 )
                 for duty in choices:
                     c.ok(

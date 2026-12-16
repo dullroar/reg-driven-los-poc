@@ -657,6 +657,9 @@ def observe(*, full_decisions=False):
         # Explicit transitive helpers imported by the witness test shards.
         for name in (
             "scripts/check_rdd_issues.py",
+            "docs/rdd-issues.csv",
+            "docs/rdd-issues.json",
+            "docs/rdd-mapping.csv",
             "tests/deadlines/test_score_duty_regression.py",
             "tests/notices/test_n04_n11.py",
             "tests/reports/test_reports.py",
@@ -759,6 +762,9 @@ def observe(*, full_decisions=False):
     if full_decisions:
         witnessed = run_witnesses()
         decision_results = _decision_results(witnessed)
+        for result in decision_results:
+            if result["status"] == "failed":
+                print(f"{result['decision']}: {result['reason']}", file=sys.stderr, flush=True)
     if (
         _reviewer_identity() != (identity, digest)
         or input_hash() != source

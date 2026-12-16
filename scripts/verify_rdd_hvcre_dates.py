@@ -115,8 +115,10 @@ def observe():
                             day >= "2026-01-01"
                             or result.checks[-1].text != "take the application (HTTP 200)"
                             or detail
-                            != ("HTTP 403: {'error': {'code': 'role', "
-                                "'message': 'The dated role catalog needs review.'}}")
+                            != (
+                                "HTTP 403: {'error': {'code': 'role', "
+                                "'message': 'The dated role catalog needs review.'}}"
+                            )
                         ):
                             raise ValueError(f"historical setup failed: {detail}") from error
                         rows.append(
