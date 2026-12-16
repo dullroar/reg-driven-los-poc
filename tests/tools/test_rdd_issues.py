@@ -75,3 +75,49 @@ def test_live_ledger_rejects_missing_evidence_and_invalid_disposition(script, tm
             writer.writerows(changed)
         with pytest.raises(ValueError, match=reason):
             module.check_document(tmp_path)
+
+
+def test_live_rows_and_archive_are_checked(script, tmp_path):
+    import csv
+
+    module = script("scripts/check_rdd_issues.py")
+    for name in (
+        "suite_data/contracts/issue-disposition.json",
+        "suite_data/inventory/issues.csv",
+        "suite_data/inventory/policy.csv",
+        "docs/rdd-issues.json",
+        "docs/rdd-issues.csv",
+        "docs/rdd-mapping.csv",
+    ):
+        target = tmp_path / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / name, target)
+    path = tmp_path / "docs/rdd-issues.csv"
+    with path.open(newline="", encoding="utf-8") as stream:
+        reader = csv.DictReader(stream)
+        fields, rows = reader.fieldnames, list(reader)
+    for row in rows:
+        for ref in row["live_evidence"].split(" | "):
+            if ref.startswith("https://"):
+                continue
+            rel = ref.split(":", 1)[0]
+            target = tmp_path / rel
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if not target.exists():
+                target.symlink_to(ROOT / rel)
+    assert len(module.check_document(tmp_path)[0]) == 63
+    for field, value, reason in (
+        ("live_disposition", "evidence_review_required", "invalid live"),
+        ("live_disposition", "policy_implemented", "invalid live"),
+        ("live_wire_scope", "foundation-1.1:anything", "unsupported Foundation"),
+        ("live_evidence", "docs/spec/issues/missing.md", "missing native issue evidence"),
+        ("owner", "changed", "CSV and Foundation"),
+    ):
+        changed = [row.copy() for row in rows]
+        changed[0][field] = value
+        with path.open("w", newline="", encoding="utf-8") as stream:
+            writer = csv.DictWriter(stream, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(changed)
+        with pytest.raises(ValueError, match=reason):
+            module.check_document(tmp_path)
