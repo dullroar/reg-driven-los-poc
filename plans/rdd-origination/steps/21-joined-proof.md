@@ -32,6 +32,25 @@ The exact Bash gate is in the header. Use isolated temporary files and synthetic
 
 ## Resume notes
 
+### Paired check after the snapshot step · 2026-12-15
+
+The unchanged live-local gate ran against LOS `df5199e6` and
+Compliance `b6d89505` with matching lock bytes. It reproduced native
+results for all 18 domains and a like-for-like comparison. The paired
+strict check passed for the Compliance supported-reader scope. The
+gate then reported `the full case run must exercise D01 through D25
+in the native readers`. The current portfolio producer emits four
+partial decision rows (D03, D04, D06, and D20). It does not consume the
+separate bounded decision witnesses. Those witnesses retain their own
+scope and evidence holds. A passing witness does not close an unproved
+decision or a missing applicable-reader case.
+
+Keep this step pending. Resume after the dependencies pass. Add the
+portfolio producer and focused tests to the step scope before changing
+them. Bind each decision to same-pair evidence from its applicable
+reader, retain any scope limits, and rerun the unchanged live-local
+gate. No unscoped witness artifacts were recorded for this run.
+
 The bounded [HTTP proof](21a-poc-proof.md) and
 [Chromium proof](21b-poc-browser.md) replay on the pinned local
 Compliance reviewer. The scoped driver requires `--scope poc` and
