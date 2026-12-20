@@ -29,3 +29,13 @@ export PYTHONTZPATH=<that folder>/tzdata/zoneinfo
 ## Time of the main commands
 
 - `python3 scripts/dev.py los demo --db var/x.sqlite3 --reset --prepare-only`: 45 seconds.
+
+## The index tool
+
+On Windows, `python3 scripts/build_indexes.py` writes `plans/AGENTS.md` and `memory/AGENTS.md` with the line endings of Windows.
+After each run, give the two files their line endings again before a commit: `sed -i 's/\r$//' plans/AGENTS.md memory/AGENTS.md`.
+`git ls-files --eol` shows the line endings of a file in the index and in the worktree.
+
+## Use Linux for the gates and the images
+
+Run the gates and the walks on Linux, for example in WSL with a clone of the branch. On Windows, some tests fail for these causes only: file mode bits, the path separator and the right to make a link to a file. The images of the walks come from Linux.
