@@ -1,5 +1,5 @@
 ---
-gist: "Read me when: you add, change or continue the sample loan (John and Mary Smith, application A-2026-0001), its walk, its images or the page SAMPLE_LOAN.md."
+gist: "Read me when: you add, change or continue the sample loan (John and Mary Smith, application A-2026-0002), its walk, its images or the page SAMPLE_LOAN.md."
 ---
 
 # Plan: sample-loan
@@ -10,7 +10,7 @@ This file is the high-level plan. The detail is in `steps/`. The facts and the d
 
 The sample loan of the Compliance repository becomes one file of the demonstration portfolio: `data/demo/portfolio/20-sample-loan.json`. A portfolio file is a list of operation calls, so the loan gets its records the same way as a loan that people enter. `los demo` runs the portfolio in the Docker image too. Thus one file puts the loan in each environment.
 
-The application is received on 2026-12-30. The product then gives it the number `A-2026-0001`, and no number of 2027 changes (decision D-1).
+The application is received on 2026-12-30. The product then gives it the number `A-2026-0002`, and no number of 2027 changes (decision D-1).
 
 One walk (`sample-loan`) opens the loan as each job role and stores the images. The job aids and the root page `SAMPLE_LOAN.md` name these images. The existing check of the tool then proves that each image has a walk and a reader.
 

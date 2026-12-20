@@ -32,7 +32,7 @@ evidence: ""
 
 - `data/demo/portfolio/20-sample-loan.json`: the steps of the sample loan, from the receipt on 2026-12-30 to the accepted commitment on 2027-03-02. Follow the story of decision D-2 and the state of decision D-3.
 - `tests/demo/test_sample_loan.py`: a new test. It makes a demonstration database one time and proves these results:
-  - the application `A-2026-0001` exists, and its two applicants are `John Smith` and `Mary Smith`;
+  - the application `A-2026-0002` exists, and its two applicants are `John Smith` and `Mary Smith`;
   - the requested amount is 425000.00, the note rate is 7.850 and the term is 360 months;
   - the collateral has 240 acres, a home, and a completed valuation of 590000.00;
   - the flood determination gives zone AE in a special flood hazard area;
@@ -41,7 +41,7 @@ evidence: ""
   - the closing check does not pass, and the flood insurance condition is open;
   - no deadline of the application has the status `missed`;
   - the highest application number of 2027 is the same as with the portfolio files 01 to 19 only.
-- `data/demo/README.md`: add the file to the tables. Say that it is the sample loan and that its number is `A-2026-0001`.
+- `data/demo/README.md`: add the file to the tables. Say that it is the sample loan and that its number is `A-2026-0002`.
 - `data/demo/generate_loan_estimate_schedules.py`: add the file to its list, if the Loan Estimate of the sample loan uses a generated schedule.
 - An existing test in `touches` that counts the applications of the portfolio: change the count only. Do not remove a check.
 
@@ -72,7 +72,7 @@ Set `status: done`. Fill `evidence` with the gate command, the result and the da
 
 ## Resume notes
 
-- 2026-12-19: `data/demo/portfolio/20-sample-loan.json` runs alone on a loaded database with no error. The application is `A-2026-0002` (the seed `s08-hvcre-facility` has `A-2026-0001`). It ends in `closing_prep`.
+- 2026-12-19: `data/demo/portfolio/20-sample-loan.json` runs alone on a loaded database with no error. The application is `A-2026-0002` (the seed `s08-hvcre-facility` has `A-2026-0002`). It ends in `closing_prep`.
 - The property is two collaterals: the home site (`dwelling_1_4`, 5 acres) and the farm land (`farm_real_estate`, 235 acres). The ability-to-repay rule and the RESPA rule know a home only as `dwelling_1_4`.
 - AR-08 (HMDA) stays `indeterminate` on purpose: the primary agricultural use of the home site is not recorded. This is the open question of the narrative.
 - The main function of `data/demo/generate_loan_estimate_schedules.py` fails on `main` before this plan: files 07 and 08 have two pricing steps. Call its function `refresh` for one file to make the schedule of file 20.

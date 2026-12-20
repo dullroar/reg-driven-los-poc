@@ -35,11 +35,11 @@ Narrative link for documents: <https://github.com/dullroar/compliance_poc/blob/m
 | Stage | Originated and closed | In the closing stage on the demonstration date | The owner wants the loan in flight, so that each role has work to show. |
 | Place | Shelby County, Illinois | Hardin County, Iowa (`19083`) | The chartered territory of the demonstration lender is in Iowa. |
 | Annual percentage rate | 8.12, with a prime offer rate of 6.86 | The product calculates it. The prime offer rate is 6.520. | The rate tables differ. The loan stays below the limit of a higher-priced mortgage loan in the two products. |
-| Numbers | Case `TEST-2024-001`, loan `LN-2024-001` | Application `A-2026-0001` | Each product gives its own numbers. |
+| Numbers | Case `TEST-2024-001`, loan `LN-2024-001` | Application `A-2026-0002` | Each product gives its own numbers. |
 
 ## Decisions
 
-- **D-1 Number.** The application is received on 2026-12-30. The product gives the number `A-2026-0001`, because numbers start again each year. No number of 2027 changes. A new application of 2027 in the middle of the portfolio changes the number of each later application, and the walks, the job aids and the tests name those numbers.
+- **D-1 Number.** The application is received on 2026-12-30. The product gives the number `A-2026-0002`, because numbers start again each year and the seed `s08-hvcre-facility` has the first number of 2026. No number of 2027 changes. A new application of 2027 in the middle of the portfolio changes the number of each later application, and the walks, the job aids and the tests name those numbers.
 - **D-2 Story.** The Smiths ask for the loan on 2026-12-30 before they have a property. The lender sends a notice of incompleteness. The purchase contract and the other items arrive on 2027-02-22. The Loan Estimate goes out, the valuation and the flood determination follow, an approver approves the loan on 2027-03-01, and the Smiths accept the commitment on 2027-03-02. The expected closing date is 2027-03-19.
 - **D-3 State on the demonstration date.** The application is approved and accepted, and it waits for closing. One condition or more before closing is open. The flood insurance policy is the preferred open condition. No legal deadline of the application is late on the demonstration date.
 - **D-4 Purpose.** The proceeds have two parts: the home and its site (personal, family or household) and the farm land (agricultural). A documented primary purpose analysis concludes `consumer`, because the Smiths will live in the home. Thus the consumer rules apply, as in the narrative. The scope of the young, beginning and small farmer rule comes from the lending authority and the reporting basis, not from the purpose.

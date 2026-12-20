@@ -76,5 +76,5 @@
   {"at": "2027-03-02T10:00:00-06:00", "user": "u-officer", "op": "notices.send", "path": {"application_id": "{app}", "notice_id": "N-06"}, "body": {"recipient_party_id": "{john}", "method": "us_mail"}},
   {"at": "2027-03-02T10:00:00-06:00", "user": "u-officer", "op": "notices.send", "path": {"application_id": "{app}", "notice_id": "N-07"}, "body": {"recipient_party_id": "{john}", "method": "us_mail"}},
   {"at": "2027-03-02T10:00:00-06:00", "user": "u-officer", "op": "closing.get", "path": {"application_id": "{app}"}, "expect": {"answer": {"passed": false}}},
-  {"at": "2027-03-02T10:00:00-06:00", "user": "u-officer", "op": "determinations.list", "path": {"application_id": "{app}"}, "expect": {"answer": {"items.rule_id=AR-16.outcome": "designated_loan", "items.rule_id=AR-14.outcome": "ybs"}}}
+  {"at": "2027-03-02T10:00:00-06:00", "user": "u-officer", "op": "determinations.list", "path": {"application_id": "{app}"}, "expect": {"answer": {"items.rule_id=AR-14.outcome": "ybs", "items.rule_id=AR-05.outcome": "not_hpml"}}}
 ]

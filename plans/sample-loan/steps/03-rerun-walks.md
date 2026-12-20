@@ -34,7 +34,7 @@ The sample loan is a new row in the lists, the dashboards and the appraiser desk
 
 ## Already done by earlier steps
 
-- `01-portfolio`: the application `A-2026-0001`. `02-walk`: the walk `sample-loan`.
+- `01-portfolio`: the application `A-2026-0002`. `02-walk`: the walk `sample-loan`.
 
 ## Done when
 

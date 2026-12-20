@@ -24,7 +24,7 @@ The loan of the sample narrative of the Compliance repository (`sample_loan_narr
 
 ## Done when
 
-- `python3 scripts/dev.py test tests/demo/test_sample_loan.py` passes: a new demonstration database holds application `A-2026-0001` with the facts of `reference/design.md`.
+- `python3 scripts/dev.py test tests/demo/test_sample_loan.py` passes: a new demonstration database holds application `A-2026-0002` with the facts of `reference/design.md`.
 - `python3 scripts/dev.py run -- python tools/capture_screens.py --check` passes, and the walk `sample-loan` passes in a browser.
 - `SAMPLE_LOAN.md` is in the root. It links to the narrative. Each image that it names exists.
 - Each job aid has a part that shows the sample loan, with images of the walk `sample-loan`.

@@ -28,7 +28,7 @@ evidence: ""
 
 ## Change
 
-- `docs/job-aids/walks/sample-loan.json`: one task for each job role. Each task starts as the user of that role, opens application `A-2026-0001`, goes to the main screens of that role and stores one to three images. The walk reads. It changes no data, so that it can run on a demonstration that a person uses.
+- `docs/job-aids/walks/sample-loan.json`: one task for each job role. Each task starts as the user of that role, opens application `A-2026-0002`, goes to the main screens of that role and stores one to three images. The walk reads. It changes no data, so that it can run on a demonstration that a person uses.
 - `docs/job-aids/images/sample-loan/`: the tool makes the images. Do not make an image by hand.
 - Each `docs/job-aids/Job Aid-*.md`: add one part, "See the sample loan", before the last part of the job aid. It says what the sample loan is, gives the steps of the task of that role in the walk, and names the images of that role. The file `Job Aid-Other Roles.md` gets the tasks of the approver and the closer.
 - Each image of the walk must be in one job aid. The check fails for an image that no job aid names.
@@ -41,7 +41,7 @@ evidence: ""
 
 ## Already done by earlier steps
 
-- `01-portfolio`: a new demonstration has application `A-2026-0001`.
+- `01-portfolio`: a new demonstration has application `A-2026-0002`.
 
 ## Done when
 
