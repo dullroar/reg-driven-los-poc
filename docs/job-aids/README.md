@@ -96,6 +96,11 @@ For each walk, the tool makes a new demonstration database and starts a server o
 It runs the tasks in order in a browser with no window. The window is 1280 pixels wide.
 When the walk passes, the tool replaces the images in the folder of the walk.
 
+A second run of a walk gives the same images, byte for byte, when no screen changed.
+Thus a changed image shows a changed screen.
+If an image changes and you changed no screen, find the cause before you keep the image.
+The usual cause is a list that sorts its rows by an ID. An ID is random, so use the sequence of the inserts (`ORDER BY rowid`).
+
 To use a server that runs, add `--url`. Then the tool makes no database.
 The walk changes the data of that server, so use a new demonstration.
 
