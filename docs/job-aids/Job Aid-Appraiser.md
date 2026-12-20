@@ -140,6 +140,28 @@ You cannot open the credit request.
 
 ![The home page has no link to the applications](images/appraiser/09-home-limits.png)
 
+## See the sample loan
+
+The sample loan is application **A-2026-0002** of John Smith and Mary Smith.
+They buy a farm with a home, and they ask for 425,000.00 USD.
+Each new demonstration has this loan. The page `SAMPLE_LOAN.md` in the main folder of the repository tells its story.
+
+Do this task to see the work of your role on one example. You change no data in this task.
+
+1. Click **Appraiser desk** at the top of the page.
+2. Find the two rows with the address "1234 Rural Route 2, Eldora, IA 50627" in the list **Complete valuations**.
+
+Result: one row is the home site with a value of 325,000.00 USD. The other row is the farm land with a value of 265,000.00 USD.
+
+![The appraiser desk with the two appraisals of the sample loan](images/sample-loan/09-appraiser-desk.png)
+
+3. Click **Show the value** in the row of the farm land.
+
+Result: the page shows the appraisal of 235 acres of farm land with no home.
+The page does not show the amount of the credit, the pricing or the decision.
+
+![The appraisal of the farm land](images/sample-loan/10-appraiser-value.png)
+
 ## What the product stops, and why
 
 | What you do | What you see | Why | What to do next |

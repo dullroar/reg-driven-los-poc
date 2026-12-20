@@ -306,6 +306,36 @@ Result: the screen shows "The change was approved."
 16. Click **Sign out**. <!-- check_terms: ignore the name of a button -->
 17. Click **Start as Colette Compton**.
 
+## See the sample loan
+
+The sample loan is application **A-2026-0002** of John Smith and Mary Smith.
+They buy a farm with a home, and they ask for 425,000.00 USD.
+Each new demonstration has this loan. The page `SAMPLE_LOAN.md` in the main folder of the repository tells its story.
+
+Do this task to see the work of your role on one example. You change no data in this task.
+
+1. Click **Compliance dashboard**.
+2. Find the row **A-2026-0002**.
+
+Result: the row shows the compliance mark of each regulation for the sample loan.
+
+![The compliance dashboard with the sample loan](images/sample-loan/11-compliance-dashboard.png)
+
+3. Click **A-2026-0002**.
+4. Click **AR-08** in the table "Determinations".
+
+Result: the outcome of the HMDA rule is "Not determined". The part "Missing facts" names the fact "HMDA primary agricultural use".
+The loan cannot close until a person records this fact.
+
+![The HMDA determination that waits for a fact](images/sample-loan/12-compliance-hmda.png)
+
+5. Click **Back to the application**.
+6. Click **Compliance file**.
+
+Result: the compliance file shows the determinations, the deadlines and the sent notices of each regulation.
+
+![The compliance file of the sample loan](images/sample-loan/13-compliance-file.png)
+
 ## What the product stops, and why
 
 | What you see | Why | What to do next |

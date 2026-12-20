@@ -367,6 +367,38 @@ provider's attributed total, and tests why stale evidence must be refreshed. End
 does not erase the earlier calculation. The demo records staff evidence and does not verify the
 signed document itself. See the [guarantee API](../api.md).
 
+## See the sample loan
+
+The sample loan is application **A-2026-0002** of John Smith and Mary Smith.
+They buy a farm with a home, and they ask for 425,000.00 USD.
+Each new demonstration has this loan. The page `SAMPLE_LOAN.md` in the main folder of the repository tells its story.
+
+Do this task to see the work of your role on one example. You change no data in this task.
+
+1. Click **Applications**.
+2. Click **A-2026-0002**.
+
+Result: the application page shows the status "Closing preparation".
+The part "Purposes" shows 325,000.00 USD for the home and 100,000.00 USD for the farm land.
+The part "Collateral" shows two records: the home site and the farm land.
+The table "Determinations" shows what each rule decided for this loan.
+
+![The application page of the sample loan](images/sample-loan/04-officer-application.png)
+
+3. Click **Notices**.
+4. Find the first row "Loan Estimate (N-08-LE)" in the list **Sent notices**.
+5. Click **Open** in that row.
+
+Result: the page shows the Loan Estimate as sent to John Smith on 2027-02-22.
+
+![The Loan Estimate as sent](images/sample-loan/05-officer-loan-estimate.png)
+
+6. Click **Disclosures and tolerance for this credit request**.
+
+Result: the page shows each sent Loan Estimate. The Closing Disclosure is not sent, because the loan is not ready to close.
+
+![The disclosures and the tolerance of the sample loan](images/sample-loan/06-officer-disclosures.png)
+
 ## What the product stops, and why
 
 | What you do | What you see | Why | What to do next |

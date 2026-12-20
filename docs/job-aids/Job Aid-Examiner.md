@@ -234,6 +234,38 @@ Do this task one time, to learn the limits of your role.
 Result: no page has a button that changes the application.
 Each page says that your role cannot do the act, or names the role that can.
 
+## See the sample loan
+
+The sample loan is application **A-2026-0002** of John Smith and Mary Smith.
+They buy a farm with a home, and they ask for 425,000.00 USD.
+Each new demonstration has this loan. The page `SAMPLE_LOAN.md` in the main folder of the repository tells its story.
+
+Do this task to see the work of your role on one example. You change no data in this task.
+
+1. Click **Applications**.
+2. Type `A-2026-0002` in the field **Application number or name**.
+3. Click **Show**.
+4. Click **A-2026-0002**.
+5. Click **Events**.
+
+Result: the page shows each event of the loan and the user who did it. The newest event is first.
+
+![The events of the sample loan](images/sample-loan/14-examiner-events.png)
+
+6. Click **Back to the application**.
+7. Click the first **AR-16** in the table "Determinations".
+
+Result: the outcome of the flood rule for the home site is "Designated loan".
+Flood insurance of 240,000.00 USD or more must be in force before the loan is made.
+
+![The flood determination of the sample loan](images/sample-loan/15-examiner-flood.png)
+
+8. Click **Lineage**.
+
+Result: the page shows each fact that the rule read, its source, and the user who recorded it.
+
+![The lineage of the flood determination](images/sample-loan/16-examiner-lineage.png)
+
 ## What the product stops, and why
 
 You are the Examiner, and the role of the Examiner only reads.

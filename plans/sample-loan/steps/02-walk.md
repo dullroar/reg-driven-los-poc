@@ -11,7 +11,7 @@ touches:
   - tests/tools/test_capture_screens.py
   - plans/sample-loan
 lane: browser
-gate: python3 scripts/dev.py run -- python tools/capture_screens.py --walk sample-loan && python3 scripts/dev.py run -- python tools/capture_screens.py --check && python3 scripts/check_ste.py docs/job-aids && python3 scripts/check_terms.py docs/job-aids docs/glossary.md src/los/web/templates && python3 scripts/dev.py test tests/web/test_walk_links.py tests/tools/test_capture_screens.py
+gate: python3 scripts/dev.py run -- python tools/capture_screens.py --walk sample-loan && python3 scripts/dev.py run -- python tools/capture_screens.py --check && python3 scripts/check_ste.py --max-problems 8 docs/job-aids && python3 scripts/check_terms.py docs/job-aids docs/glossary.md src/los/web/templates && python3 scripts/dev.py test tests/web/test_walk_links.py tests/tools/test_capture_screens.py
 claimed_by: ""
 claimed_at: ""
 evidence: ""

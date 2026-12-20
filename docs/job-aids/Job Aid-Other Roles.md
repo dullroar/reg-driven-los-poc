@@ -356,6 +356,47 @@ If a later approved correction puts the classification in review, the earlier ac
 history but its weight is no longer shown as current.
 The product records evidence and the acting user. It does not verify the underlying documents.
 
+## See the sample loan
+
+The sample loan is application **A-2026-0002** of John Smith and Mary Smith.
+They buy a farm with a home, and they ask for 425,000.00 USD.
+Each new demonstration has this loan. The page `SAMPLE_LOAN.md` in the main folder of the repository tells its story.
+
+Do this task to see the work of your role on one example. You change no data in this task.
+
+### Approver
+
+1. Start as Avery Ashford.
+2. Click **Applications**.
+3. Click **A-2026-0002**.
+4. Click **Term real estate loan, 425,000.00 USD**.
+
+Result: the record of the credit request shows the approved amount and the user who recorded it.
+
+![The record of the credit request with the approved amount](images/sample-loan/17-approver-credit-request.png)
+
+5. Click **Applications**.
+6. Click **A-2026-0002**.
+7. Click **Notices**.
+8. Find the first row with the code "N-01" in the list **Sent notices**.
+9. Click **Open** in that row.
+
+Result: the page shows the notice of action taken as sent on 2027-03-01.
+
+![The notice of action taken as sent](images/sample-loan/18-approver-notice-of-action.png)
+
+### Closer
+
+1. Start as Corin Cedar.
+2. Click **Applications**.
+3. Click **A-2026-0002**.
+4. Click **Closing**.
+
+Result: the closing check does not pass. The part "Flood" shows that the flood insurance is not in force.
+The part "Determinations" shows the open HMDA question.
+
+![The closing check of the sample loan](images/sample-loan/19-closer-closing-check.png)
+
 ## What the product stops, and why
 
 | What you see | Why | What to do next |

@@ -6,7 +6,7 @@
       { "expect": "Welcome, Cora Sorrel" },
       { "expect": "A-2026-0002" },
       { "shot": "csr-home", "caption": "The home page of the Customer Service Representative, with the sample loan" },
-      { "open": { "application": "A-2026-0002" } },
+      { "click": "A-2026-0002" },
       { "expect": "Application A-2026-0002 John Smith" },
       { "click": "Notices" },
       { "expect": "Notices of A-2026-0002 John Smith" },
@@ -22,7 +22,8 @@
     "title": "Loan Officer: read the application and the Loan Estimate",
     "actions": [
       { "start_as": "Olivia Oakridge" },
-      { "open": { "application": "A-2026-0002" } },
+      { "click": "Applications", "number": 1 },
+      { "click": "A-2026-0002" },
       { "expect": "Status: Closing preparation" },
       { "expect": "Purchase dwelling: 325,000.00 USD" },
       { "expect": "Purchase real estate: 100,000.00 USD" },
@@ -42,7 +43,8 @@
     "title": "Credit Analyst: read the valuations and the determinations",
     "actions": [
       { "start_as": "Ulysses Underhill" },
-      { "open": { "application": "A-2026-0002" } },
+      { "click": "Applications", "number": 1 },
+      { "click": "A-2026-0002" },
       { "click": "Valuations", "within": "Dwelling for 1 to 4 families, first lien" },
       { "expect": "Appraisal (USPAP)" },
       { "expect": "the decision relies on this valuation" },

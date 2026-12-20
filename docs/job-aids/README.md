@@ -26,6 +26,10 @@ Thus a walk that fails shows that the job aid is not true. Do not make an image 
 
 The walk `sample` proves the tool. No job aid names its images.
 
+The walk `sample-loan` shows the sample loan, application `A-2026-0002`, in each job role. It changes no data.
+Each job aid names the images of its role in the part "See the sample loan".
+The page `SAMPLE_LOAN.md` in the main folder of the repository names the same images.
+
 ## The form of a walk
 
 A walk is a JSON list of tasks. A task has a `title` and a list of `actions`. Use one task for each task of the job aid.
