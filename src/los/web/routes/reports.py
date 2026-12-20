@@ -315,6 +315,27 @@ CATEGORIES = {
 }
 
 
+# The channel and the presence of the inquiry (`collection_context`). The lender decision D-23 makes them necessary.
+CHANNELS = {
+    "in_person": "In person",
+    "mail": "Mail",
+    "telephone": "Telephone",
+    "online_video": "Online, with video",
+    "online_no_video": "Online, with no video",
+}
+PRESENT = {"yes": True, "no": False}
+
+
+def _context_value(posted: dict) -> dict[str, str]:
+    """The collection context from the two fields of the form, in the form that the operation takes."""
+    context: dict[str, Any] = {}
+    if posted.get("context_channel"):
+        context["channel"] = posted["context_channel"]
+    if posted.get("context_present") in PRESENT:
+        context["present"] = PRESENT[posted["context_present"]]
+    return {"collection_context": json.dumps(context)} if context else {}
+
+
 def _category_values(posted: dict) -> dict[str, str]:
     """The selected categories of each list, in the form that the operation takes."""
     chosen = {name: [code for code in codes if posted.get(f"{name}_{code}")] for name, (_, codes) in CATEGORIES.items()}
@@ -344,6 +365,7 @@ def _record_page(request: Request, application_id: str, *, posted=None, error=No
         # Not `fields`: `render` reads that name as the fields of an entity form.
         monitoring_fields=fields,
         categories=CATEGORIES,
+        channels=CHANNELS,
         posted=posted or {},
     )
 
@@ -358,6 +380,7 @@ async def monitoring_record(request: Request, application_id: str, _user: UserDe
     posted = _posted(await request.form())
     values = {key[2:]: text for key, text in posted.items() if key.startswith("v_") and text}
     values |= _category_values(posted)
+    values |= _context_value(posted)
     body = {"party_id": posted.get("party_id", ""), "values": values}
     outcome = operate(request, "monitoring.record", path={"application_id": application_id}, body=body)
     if outcome.ok:

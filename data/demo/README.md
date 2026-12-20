@@ -30,6 +30,14 @@ If a step fails, the command stops. The database then holds a part of the portfo
 | `09-booked-farm` | A booked loan of a limited liability company with two owners. One owner is a young farmer. |
 | `10-denied-scored` | A scored denial with a score of 610. |
 
+The sample loan is the example loan for documents and demonstrations. Its number is `A-2026-0002`.
+
+| File | What it shows |
+| --- | --- |
+| `20-sample-loan` | John and Mary Smith buy a farm with a home for 425000.00. The loan is approved and waits for closing. The flood insurance is not in force. [The sample loan page](../../SAMPLE_LOAN.md) describes it. |
+
+The sample loan is received on 2026-12-30. The product gives a new number for each year, so the loan does not change the number of an application of 2027. Keep its first step in 2026.
+
 These applications show the compliance marks. Some are not in order on purpose.
 
 | File | What it shows | Mark |
@@ -79,7 +87,7 @@ Rules:
 - The daily job reads each application. A new late deadline in any file becomes `missed`.
 - A Loan Estimate must go out after the sixth element of the application, for example the value of the property.
 
-The Loan Estimates in files 07, 08, 13 and 16 use generated disclosure schedules.
+The Loan Estimates in files 07, 08, 13, 16 and 20 use generated disclosure schedules.
 The monthly payment worksheet treats regular months as equal. The separate ACT/365
 stub uses the estimated settlement date and the start of the first scheduled accrual
 period. The dated APR input uses those same scheduled payment amounts. The generator

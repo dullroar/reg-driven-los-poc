@@ -22,6 +22,7 @@ Edit this index by hand. Add one line each time you add a file.
 | [mapping/](./mapping/README.md) | Recorded sources and limitations for the independent review input. |
 | [rdd-issues.md](./rdd-issues.md) | Disposition, source revision and remaining work for each LOS issue in the frozen inventory. |
 | [openapi.json](./openapi.json) | The OpenAPI description of the API, which the Swagger page `/api/docs` shows. Made by `scripts/gen_api_docs.py`. |
+| [../SAMPLE_LOAN.md](../SAMPLE_LOAN.md) | The sample loan `A-2026-0002`: its facts, its source in the Compliance repository, and its screens in each job role. |
 | [demo-script.md](./demo-script.md) | A 20-minute tour of the demonstration portfolio: who you are, where to go, what to point at. |
 | [walkthrough/](./walkthrough/README.md) | Seven pages that follow a regulation to code, a test and a screen. |
 | [traceability.md](./traceability.md) | Each specification ID with its code and its tests. Made by `python3 scripts/trace.py matrix`. |

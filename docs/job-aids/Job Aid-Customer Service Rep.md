@@ -264,6 +264,36 @@ The page has no button to mark the application complete.
 
 ![The application page does not let you set the pricing](images/customer-service-rep/19-no-pricing.png)
 
+## See the sample loan
+
+The sample loan is application **A-2026-0002** of John Smith and Mary Smith.
+They buy a farm with a home, and they ask for 425,000.00 USD.
+Each new demonstration has this loan. The page `SAMPLE_LOAN.md` in the main folder of the repository tells its story.
+
+Do this task to see the work of your role on one example. You change no data in this task.
+
+1. Click **Home**.
+2. Find **A-2026-0002** in the list **Applications that wait for data or a notice**.
+
+![The home page of the Customer Service Representative, with the sample loan](images/sample-loan/01-csr-home.png)
+
+Result: the row shows the status "Closing preparation" and the two notices that are due before closing.
+
+3. Click **A-2026-0002**.
+4. Click **Notices**.
+
+Result: the list **Sent notices** shows each notice that the applicants got.
+The first notice is the notice of incompleteness of 2027-01-26.
+
+![The notices of the sample loan](images/sample-loan/02-csr-notices.png)
+
+5. Click **Open** in the first row of the list **Sent notices**.
+
+Result: the page shows the text of the notice as sent. The text names the three items that were missing.
+The applicants supplied the items on 2027-02-22, three days before the end of the 30 days.
+
+![The notice of incompleteness as sent](images/sample-loan/03-csr-incompleteness-notice.png)
+
 ## What the product stops, and why
 
 | What you see | Why | What to do next |

@@ -81,6 +81,44 @@ def test_the_access_log_is_for_compliance_only(recorded):
     assert 'role="alert"' in response.text
 
 
+def test_the_form_records_the_inquiry_channel_and_the_presence_of_the_applicant(client, db_path):
+    # The lender decision D-23 makes the two values necessary, so the form must be able to send them.
+    determine(db_path, "AR-07", "applies", monitoring_information_required=True)
+    determine(db_path, "AR-08", "excluded", collect_demographics=False)
+    sign_in(client, OFFICER)
+    form = client.get(f"{APP}/monitoring/record").text
+    for text in ('name="context_channel"', 'name="context_present"', "Inquiry channel", "Applicant present"):
+        assert text in form
+    for code in ("in_person", "mail", "telephone", "online_video", "online_no_video"):
+        assert f'<option value="{code}"' in form
+    response = client.post(
+        f"{APP}/monitoring/record",
+        data={"party_id": PARTY, "v_sex": "female", "context_channel": "in_person", "context_present": "yes"},
+    )
+    assert response.status_code == 303, response.text
+    conn = connect(db_path)
+    try:
+        row = conn.execute(
+            "SELECT value, source FROM fact WHERE entity='monitoring_information' "
+            "AND attribute='collection_context' AND superseded_at IS NULL"
+        ).fetchone()
+    finally:
+        conn.close()
+    assert row["source"] == "staff_observed"
+    assert json.loads(row["value"]) == {"channel": "in_person", "present": True}
+
+
+def test_the_form_refuses_an_inquiry_channel_that_is_not_in_the_list(client, db_path):
+    determine(db_path, "AR-07", "applies", monitoring_information_required=True)
+    determine(db_path, "AR-08", "excluded", collect_demographics=False)
+    sign_in(client, OFFICER)
+    response = client.post(
+        f"{APP}/monitoring/record", data={"party_id": PARTY, "v_sex": "female", "context_channel": "fax"}
+    )
+    assert response.status_code != 303
+    assert 'role="alert"' in response.text
+
+
 def test_the_form_is_closed_when_no_rule_asks(client, db_path):
     determine(db_path, "AR-07", "does_not_apply", monitoring_information_required=False)
     determine(db_path, "AR-08", "excluded", collect_demographics=False)

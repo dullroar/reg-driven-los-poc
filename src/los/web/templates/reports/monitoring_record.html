@@ -17,6 +17,17 @@
   <select id="party_id" name="party_id">
     {% for p in parties %}<option value="{{ p.party_id }}"{% if posted.party_id == p.party_id %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
   </select>
+  <label for="context_channel">Inquiry channel</label>
+  <select id="context_channel" name="context_channel">
+    <option value="">Choose</option>
+    {% for code, label in channels.items() %}<option value="{{ code }}"{% if posted.context_channel == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <label for="context_present">Applicant present</label>
+  <select id="context_present" name="context_present">
+    <option value="">Choose</option>
+    <option value="yes"{% if posted.context_present == "yes" %} selected{% endif %}>Yes</option>
+    <option value="no"{% if posted.context_present == "no" %} selected{% endif %}>No</option>
+  </select>
   {% for f in monitoring_fields %}
   <label for="v_{{ f.attribute }}">{{ f.label }}</label>
   <select id="v_{{ f.attribute }}" name="v_{{ f.attribute }}">

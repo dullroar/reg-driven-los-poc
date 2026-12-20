@@ -55,7 +55,7 @@ See [What this proof of concept proves, and what it does not](docs/what-this-pro
 | If you are… | Read or try this next |
 | --- | --- |
 | **An executive or sponsor** | [Executive overview](docs/executive-overview.md), [editable briefing deck](docs/executive-briefing.pptx), and [accessible slide outline](docs/executive-briefing.md) |
-| **A business, ops, or compliance leader** | [20-minute guided tour](docs/demo-script.md) and [role-based job aids](docs/job-aids/README.md) |
+| **A business, ops, or compliance leader** | [20-minute guided tour](docs/demo-script.md), [role-based job aids](docs/job-aids/README.md), and [the sample loan in each job role](SAMPLE_LOAN.md) |
 | **An examiner or auditor** | [What this proves](docs/what-this-proves.md), [regulatory reporting boundaries](docs/regulatory-reporting.md), and the [shared 18-domain authority directory](https://github.com/dullroar/rdd-foundation/blob/main/docs/coverage.md) |
 | **A business analyst or product lead** | [Regulatory specification](docs/spec/regulation-driven-loan-origination-requirements.md) and [glossary](docs/glossary.md) |
 | **A developer or technical evaluator** | **[GETTING_STARTED.md](GETTING_STARTED.md)** (Docker launch, local Python/API setup, tests, repository map, and paired reviewer setup) and the [7-page technical walkthrough](docs/walkthrough/README.md) |

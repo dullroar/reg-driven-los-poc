@@ -31,6 +31,7 @@ EXPECTED = {
     "17-over-lending-limit": ("underwriting", "u-officer"),
     "18-override-waits": ("underwriting", "u-officer"),
     "19-fictional-mla-screen": ("received", "u-officer"),
+    "20-sample-loan": ("closing_prep", "u-officer"),
 }
 
 # These rows give the earliest date of an act. A date in the past is not a late duty.

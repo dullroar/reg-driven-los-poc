@@ -240,6 +240,31 @@ It is not the requested amount of this credit request.
 The product has no button that sends the application to an Approver.
 The Approver opens the decision screen of the application.
 
+## See the sample loan
+
+The sample loan is application **A-2026-0002** of John Smith and Mary Smith.
+They buy a farm with a home, and they ask for 425,000.00 USD.
+Each new demonstration has this loan. The page `SAMPLE_LOAN.md` in the main folder of the repository tells its story.
+
+Do this task to see the work of your role on one example. You change no data in this task.
+
+1. Click **Applications**.
+2. Click **A-2026-0002**.
+3. Click **Valuations** in the line "Dwelling for 1 to 4 families, first lien".
+
+Result: the page shows two valuations of the home site.
+The decision relies on the appraisal of 325,000.00 USD. The price that the applicants pay is on record for the Loan Estimate.
+
+![The valuations of the home site](images/sample-loan/07-analyst-valuations.png)
+
+4. Click **Back to the application A-2026-0002 John Smith**.
+5. Click **AR-14** in the table "Determinations".
+
+Result: the outcome is "YBS". The page shows each fact that the rule read.
+John Smith was born in 1992 and began to farm in 2023. The gross cash farm income of 2026 is 185,000.00 USD for the two applicants.
+
+![The determination of the young, beginning and small farmer rule](images/sample-loan/08-analyst-ybs.png)
+
 ## What the product stops, and why
 
 | What you see | Why | What to do next |

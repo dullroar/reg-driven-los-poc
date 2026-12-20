@@ -79,6 +79,8 @@
       { "click": "Record", "within": "A-2027-0015" },
       { "expect": "Must the lender ask? Yes." },
       { "select": "Party", "value": "Dominic A. Ferreira-Lund" },
+      { "select": "Inquiry channel", "value": "In person" },
+      { "select": "Applicant present", "value": "Yes" },
       { "select": "Sex", "value": "Female" },
       { "select": "Marital status", "value": "Married" },
       { "check": "Not Hispanic or Latino" },

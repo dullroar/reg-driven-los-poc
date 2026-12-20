@@ -151,23 +151,27 @@ Do this task when a rule asks the lender to collect the monitoring information.
 3. Click **Record** in that row.
 4. Read "Must the lender ask?" and its basis. It must show "Yes".
 5. Select **Dominic A. Ferreira-Lund** in **Party**. Examine this field each time.
-6. Select the answers of the applicant, here **Female**, **Married**, **Not Hispanic or Latino** and **White**.
+6. Select how the lender asked in **Inquiry channel**, here **In person**.
+7. Select **Yes** in **Applicant present** when the applicant was there. If not, select **No**.
+8. Select the answers of the applicant, here **Female**, **Married**, **Not Hispanic or Latino** and **White**.
 
 ![The form of the monitoring information](images/compliance-specialist/11-monitoring-record.png)
 
-7. Click **Record**.
+9. Click **Record**.
 
 Result: the screen shows "The monitoring information was recorded."
 
-8. Click **Compliance**.
-9. Click **Parties** in the row of **A-2027-0015**.
-10. Click **Dominic A. Ferreira-Lund**.
+If you do not select the channel and the presence, the product stops and shows "Record the inquiry channel and presence for this applicant."
+
+10. Click **Compliance**.
+11. Click **Parties** in the row of **A-2027-0015**.
+12. Click **Dominic A. Ferreira-Lund**.
 
 Result: the page shows the values of the party. The product records this view.
 
 ![The monitoring information of one party](images/compliance-specialist/12-monitoring-values.png)
 
-11. Click **Access log**.
+13. Click **Access log**.
 
 Result: the log shows each record and each view, with the time, the user and the party.
 
@@ -305,6 +309,36 @@ Result: the screen shows "The change was approved."
 
 16. Click **Sign out**. <!-- check_terms: ignore the name of a button -->
 17. Click **Start as Colette Compton**.
+
+## See the sample loan
+
+The sample loan is application **A-2026-0002** of John Smith and Mary Smith.
+They buy a farm with a home, and they ask for 425,000.00 USD.
+Each new demonstration has this loan. The page `SAMPLE_LOAN.md` in the main folder of the repository tells its story.
+
+Do this task to see the work of your role on one example. You change no data in this task.
+
+1. Click **Compliance dashboard**.
+2. Find the row **A-2026-0002**.
+
+Result: the row shows the compliance mark of each regulation for the sample loan.
+
+![The compliance dashboard with the sample loan](images/sample-loan/11-compliance-dashboard.png)
+
+3. Click **A-2026-0002**.
+4. Click **AR-08** in the table "Determinations".
+
+Result: the outcome of the HMDA rule is "Not determined". The part "Missing facts" names the fact "HMDA primary agricultural use".
+The loan cannot close until a person records this fact.
+
+![The HMDA determination that waits for a fact](images/sample-loan/12-compliance-hmda.png)
+
+5. Click **Back to the application**.
+6. Click **Compliance file**.
+
+Result: the compliance file shows the determinations, the deadlines and the sent notices of each regulation.
+
+![The compliance file of the sample loan](images/sample-loan/13-compliance-file.png)
 
 ## What the product stops, and why
 
