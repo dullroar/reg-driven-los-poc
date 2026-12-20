@@ -91,19 +91,21 @@ def payload(steps: list[dict], pricing: dict) -> dict:
 def refresh(path: Path) -> str:
     original = path.read_text(encoding="utf-8")
     steps = json.loads(original)
-    (pricing,) = (step for step in steps if step["op"] == "applications.price")
+    # A file can price the loan again after the decision, with no terms.
+    # The schedule goes on the step that sets the rate.
+    (pricing,) = (step for step in steps if step["op"] == "applications.price" and "note_rate" in step["body"]["terms"])
     additions = payload(steps, pricing)
     pricing["body"]["terms"].update({key: json.dumps(value, separators=(",", ":")) for key, value in additions.items()})
     output = original.splitlines(keepends=True)
-    (index,) = (i for i, line in enumerate(output) if '"op": "applications.price"' in line)
+    (index,) = (i for i, line in enumerate(output) if '"op": "applications.price"' in line and '"note_rate"' in line)
     output[index] = "  " + json.dumps(pricing, ensure_ascii=False) + ",\n"
     return "".join(output)
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="check for stale inputs without rewriting them")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     for name in CASES:
         path = PORTFOLIO / name
         value = refresh(path)
@@ -111,7 +113,7 @@ def main() -> None:
             if value != path.read_text(encoding="utf-8"):
                 raise SystemExit(f"{name}: stale Loan Estimate pricing schedule")
         else:
-            path.write_text(value, encoding="utf-8")
+            path.write_text(value, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":
