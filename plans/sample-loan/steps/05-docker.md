@@ -1,6 +1,6 @@
 ---
 id: 05-docker
-status: pending
+status: done
 depends_on: [04-page]
 touches:
   - plans/sample-loan/records/docker.md
@@ -10,7 +10,7 @@ agent: operator
 gate: test -s plans/sample-loan/records/docker.md && grep -q "^result: pass$" plans/sample-loan/records/docker.md && grep -q "^application: A-2026-0002$" plans/sample-loan/records/docker.md
 claimed_by: ""
 claimed_at: ""
-evidence: ""
+evidence: "2026-12-19: the gate command: pass. A container of the image from Dockerfile.demo answered for A-2026-0002. See records/docker.md."
 ---
 
 # Prove that a container of the demonstration image serves the sample loan
@@ -55,6 +55,8 @@ Add the status of the application and the names of the two applicants from the a
 
 Set `status: done`. Fill `evidence` with the gate command, the result and the date.
 
-## Resume notes
+## Result
 
-(none)
+- The image built from the worktree with `Dockerfile.demo`. The container was ready after 32 seconds.
+- The API gave `A-2026-0002` with the status `closing_prep` and the two applicants. The help pages served an image of the walk `sample-loan`.
+- The container and the image of the check are removed.

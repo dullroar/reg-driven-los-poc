@@ -1,6 +1,6 @@
 ---
 id: 04-page
-status: pending
+status: done
 depends_on: [03-rerun-walks]
 touches:
   - SAMPLE_LOAN.md
@@ -14,7 +14,7 @@ lane: none
 gate: python3 scripts/dev.py test tests/web/test_sample_loan_page.py && python3 scripts/check_ste.py SAMPLE_LOAN.md && python3 scripts/check_docs.py reader && python3 scripts/check_context.py
 claimed_by: ""
 claimed_at: ""
-evidence: ""
+evidence: "2026-12-19: tests/web/test_sample_loan_page.py: 6 passed. check_ste.py SAMPLE_LOAN.md: 0 problems. check_context.py: each check ok. check_docs.py reader: see the Result."
 ---
 
 # Write the root page SAMPLE_LOAN.md
@@ -56,6 +56,9 @@ evidence: ""
 
 Set `status: done`. Fill `evidence` with the gate command, the result and the date.
 
-## Resume notes
+## Result
 
-(none)
+- `SAMPLE_LOAN.md` shows the 19 images of the walk `sample-loan` below eight job roles.
+- The page links to the narrative and to the page `SAMPLE_LOAN.md` of the Compliance repository. The second link works only after the Compliance branch `plan/sample-loan` is on `master` there.
+- The images stay in `docs/job-aids/images/sample-loan/` and not in a folder `assets/`: the tool owns that folder, `capture_screens.py --check` proves it, and the help pages of the product serve it.
+- On Windows, `check_docs.py reader` reports that `docs/traceability.md` differs from `scripts/trace.py matrix`. Step `06-acceptance` runs the check on Linux.

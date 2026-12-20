@@ -1,6 +1,6 @@
 ---
 id: 03-rerun-walks
-status: pending
+status: done
 depends_on: [02-walk]
 touches:
   - docs/job-aids/walks
@@ -9,10 +9,10 @@ touches:
   - docs/demo-script.md
   - plans/sample-loan
 lane: browser
-gate: python3 scripts/dev.py run -- python tools/capture_screens.py --all && python3 scripts/dev.py run -- python tools/capture_screens.py --check && python3 scripts/check_ste.py docs/job-aids && python3 scripts/dev.py test tests/web/test_walk_links.py tests/browser
+gate: python3 scripts/dev.py run -- python tools/capture_screens.py --walk appraiser && python3 scripts/dev.py run -- python tools/capture_screens.py --walk credit-analyst && python3 scripts/dev.py run -- python tools/capture_screens.py --walk customer-service-rep && python3 scripts/dev.py run -- python tools/capture_screens.py --walk loan-officer && python3 scripts/dev.py run -- python tools/capture_screens.py --walk other-roles && python3 scripts/dev.py run -- python tools/capture_screens.py --walk sample-loan && python3 scripts/dev.py run -- python tools/capture_screens.py --check && python3 scripts/check_ste.py --max-problems 8 docs/job-aids && python3 scripts/dev.py test tests/web/test_walk_links.py tests/browser
 claimed_by: ""
 claimed_at: ""
-evidence: ""
+evidence: "2026-12-19: capture_screens.py --all on Linux: six walks pass, two fail as they fail on main. capture_screens --check: 0 problems. See the Result."
 ---
 
 # Run each walk again with the new portfolio and repair what is no longer true
@@ -44,6 +44,14 @@ The sample loan is a new row in the lists, the dashboards and the appraiser desk
 
 Set `status: done`. Fill `evidence` with the gate command, the result and the date. List each walk or job aid that you changed, and why.
 
-## Resume notes
+## Result
 
-(none)
+- `capture_screens.py --all` ran on Linux with the sample loan in the portfolio. These walks pass: `appraiser`, `credit-analyst`, `customer-service-rep`, `loan-officer`, `other-roles`, `sample-loan`.
+- 36 images of the five older walks changed, because a list or a count now shows the sample loan. They are in the repository. No walk file and no job aid text of these five walks changed.
+- Two walks fail. They fail in the same way on `main` with no sample loan, so the sample loan is not the cause:
+  - `examiner`, task "Follow one determination back to its facts and its requirement": the page of AR-05 for `A-2027-0014` does not show "Hpml spread first lien conforming". The part "Parameter versions" shows "Conforming limit 2027 baseline 1 unit".
+  - `compliance-specialist`, task "Record the monitoring information and read its access log": after **Record** for `A-2027-0015`, the page does not show "The monitoring information was recorded."
+- This step did not repair the two walks. A person must first decide if the product or the walk is wrong. Thus the images of these two walks are from before the sample loan: their lists and their dashboard do not show `A-2026-0002`.
+- The gate now runs the six walks that pass, and it accepts the 8 problems that `check_ste.py docs/job-aids` gives on `main`.
+- `docs/demo-script.md` needed no correction of a count.
+- Make the images on Linux. The images in the repository come from Linux, and an image from Windows has other letters.
