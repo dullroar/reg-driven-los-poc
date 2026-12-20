@@ -374,7 +374,7 @@ class DatabaseSource:
         if parent_entity == "party" and child_entity == "credit_enhancement":
             rows = self.conn.execute(
                 "SELECT enhancement_id, credit_request_id, provider_party_id, protected_party_id "
-                "FROM credit_guarantee_scope WHERE provider_party_id = ? ORDER BY enhancement_id",
+                "FROM credit_guarantee_scope WHERE provider_party_id = ? ORDER BY rowid",
                 (parent_id,),
             ).fetchall()
             for eid, request_id, provider_id, protected_id in rows:
@@ -396,7 +396,7 @@ class DatabaseSource:
             return []
         where = " OR ".join(f"{quote_identifier(column)} = ?" for column in columns)
         rows = self.conn.execute(
-            f"SELECT id FROM {quote_identifier(child_entity)} WHERE {where} ORDER BY id", (parent_id,) * len(columns)
+            f"SELECT id FROM {quote_identifier(child_entity)} WHERE {where} ORDER BY rowid", (parent_id,) * len(columns)
         ).fetchall()
         return [row["id"] for row in rows]
 

@@ -33,7 +33,7 @@ def _principal_applicant(call: Call, application_id: str, facts: dict[str, Any])
     party_id = facts.get("notice_recipient_party_id")
     if not party_id:
         for link in call.rt.conn.execute(  # read model
-            "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
+            "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY rowid", (application_id,)
         ).fetchall():
             if _facts(call, "application_party", link["id"]).get("role") in APPLICANT_ROLES:
                 party_id = link["party_id"]
@@ -121,7 +121,7 @@ def regime_dashboard(call: Call) -> dict:
         wanted_user = call.user["user_id"]
     counts = {item.regime_id: dict.fromkeys(regimes.MARKS, 0) for item in shown}
     items = []
-    for found in call.rt.conn.execute("SELECT id FROM application ORDER BY id").fetchall():  # read model
+    for found in call.rt.conn.execute("SELECT id FROM application ORDER BY rowid").fetchall():  # read model
         application_id = found["id"]
         facts = _facts(call, "application", application_id)
         if wanted_status and status_of(call.rt, application_id) != wanted_status:

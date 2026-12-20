@@ -365,7 +365,7 @@ def accept_counteroffer(rt: Runtime, application_id: str, *, by: str, accepted_a
     request_ids = [
         row["id"]
         for row in rt.conn.execute(
-            "SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,)
+            "SELECT id FROM credit_request WHERE application_id = ? ORDER BY rowid", (application_id,)
         ).fetchall()
     ]
     # The same helpers that `record_decision` uses, so that an accepted counteroffer and an approval agree.

@@ -91,7 +91,7 @@ def borrowers(rt, app):
 def request_scope(rt, app):
     """Bind the send to the exact requests and current AR-03 determinations."""
     requests = [
-        row[0] for row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id=? ORDER BY id", (app,))
+        row[0] for row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id=? ORDER BY rowid", (app,))
     ]
     return {
         request: {

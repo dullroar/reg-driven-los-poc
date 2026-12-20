@@ -26,7 +26,7 @@ def list_guarantees(call: Call) -> dict:
         raise NotFound("The application does not exist.")
     rows = call.rt.conn.execute(
         "SELECT s.* FROM credit_guarantee_scope s JOIN credit_request r ON r.id = s.credit_request_id "
-        "WHERE r.application_id = ? ORDER BY s.enhancement_id",
+        "WHERE r.application_id = ? ORDER BY s.rowid",
         (call.path["application_id"],),
     )
     items = []

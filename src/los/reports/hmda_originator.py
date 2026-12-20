@@ -15,7 +15,7 @@ def originator_cell(rt: Runtime, request_id: str, action_date: date, evidence: E
     if not isinstance(action_date, date):
         return None
     rows = rt.conn.execute(
-        "SELECT id FROM mortgage_originator_involvement WHERE credit_request_id = ? ORDER BY id", (request_id,)
+        "SELECT id FROM mortgage_originator_involvement WHERE credit_request_id = ? ORDER BY rowid", (request_id,)
     ).fetchall()
     if not rows:
         return None

@@ -113,7 +113,9 @@ def completed_escrow_delivery(rt: Runtime, app: str) -> Event | None:
 
     events = []
     reversal = lifecycle(rt, app).epoch
-    requests = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (app,)).fetchall()
+    requests = rt.conn.execute(
+        "SELECT id FROM credit_request WHERE application_id = ? ORDER BY rowid", (app,)
+    ).fetchall()
     for row in requests:
         projection = request_escrow(rt, row["id"])
         if projection.notice_required == "Unknown" or projection.unknown_notice:

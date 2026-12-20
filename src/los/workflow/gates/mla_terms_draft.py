@@ -45,7 +45,7 @@ def _violation_label(citation, clauses):
 
 def terms_blockers(rt, app, gate, proposed_terms=None, *, expected_advance_on=None):
     blockers = []
-    for row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id=? ORDER BY id", (app,)):
+    for row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id=? ORDER BY rowid", (app,)):
         req = row["id"]
         if coverage_state(rt, app, req) != "covered":
             continue

@@ -35,14 +35,14 @@ def _forms(rt: Runtime, app: str, request: str, building: str, epoch_id: int | N
         return []
     links = rt.conn.execute(
         "SELECT DISTINCT c.id FROM collateral c JOIN collateral_link l ON l.collateral_id = c.id "
-        "JOIN credit_request r ON r.id = l.credit_request_id WHERE r.application_id = ? AND r.id = ? ORDER BY c.id",
+        "JOIN credit_request r ON r.id = l.credit_request_id WHERE r.application_id = ? AND r.id = ? ORDER BY c.rowid",
         (app, request),
     ).fetchall()
     choices = []
     for link in links:
         collateral = link["id"]
         structures = rt.conn.execute(
-            "SELECT id FROM structure WHERE collateral_id = ? ORDER BY id", (collateral,)
+            "SELECT id FROM structure WHERE collateral_id = ? ORDER BY rowid", (collateral,)
         ).fetchall()
         for structure_row in structures:
             structure = structure_row["id"]
@@ -55,7 +55,7 @@ def _forms(rt: Runtime, app: str, request: str, building: str, epoch_id: int | N
             else:
                 label = ""
             for row in rt.conn.execute(
-                "SELECT id FROM flood_determination WHERE collateral_id = ? ORDER BY id", (collateral,)
+                "SELECT id FROM flood_determination WHERE collateral_id = ? ORDER BY rowid", (collateral,)
             ):
                 form = row["id"]
                 target = _value(rt, "flood_determination", form, "structure_id")
@@ -292,7 +292,7 @@ def _order_payload(
             "SELECT count(*) FROM structure WHERE collateral_id=?", (collateral,)
         ).fetchone()[0]
         for candidate in rt.conn.execute(
-            "SELECT id FROM flood_determination WHERE collateral_id=? ORDER BY id", (collateral,)
+            "SELECT id FROM flood_determination WHERE collateral_id=? ORDER BY rowid", (collateral,)
         ):
             candidate_id = candidate["id"]
             target = _value(rt, "flood_determination", candidate_id, "structure_id")

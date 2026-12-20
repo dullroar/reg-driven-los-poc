@@ -41,7 +41,7 @@ def inventory_sources(rt, application, subject, owners, when, *, loan_day=None):
         return fact.value
 
     links = rt.conn.execute(
-        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application,)
+        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY rowid", (application,)
     )
     primary = []
     for link in links:
@@ -60,7 +60,7 @@ def inventory_sources(rt, application, subject, owners, when, *, loan_day=None):
 
     recorded = {}
     links = rt.conn.execute(
-        "SELECT id, from_party_id FROM party_relationship WHERE to_party_id = ? ORDER BY id", (subject,)
+        "SELECT id, from_party_id FROM party_relationship WHERE to_party_id = ? ORDER BY rowid", (subject,)
     )
     for link in links:
         link_id, owner = link["id"], link["from_party_id"]

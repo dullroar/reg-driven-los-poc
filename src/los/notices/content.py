@@ -77,7 +77,7 @@ def n02_data(rt: Runtime, application_id: str, sent_at: datetime | None = None) 
 
 
 def _children(rt: Runtime, table: str, column: str, parent_id: str) -> list[str]:
-    rows = rt.conn.execute(f'SELECT id FROM "{table}" WHERE "{column}" = ? ORDER BY id', (parent_id,)).fetchall()
+    rows = rt.conn.execute(f'SELECT id FROM "{table}" WHERE "{column}" = ? ORDER BY rowid', (parent_id,)).fetchall()
     return [row["id"] for row in rows]
 
 

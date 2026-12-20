@@ -437,7 +437,9 @@ def mapr_evidence(call: Call) -> dict:
     terms = normalize_proposed_terms({req: b["terms"]})
     if not terms or b["months"] != 1 or not isinstance(b["fee_inventory"], list):
         raise FactError("This assessment supports one monthly payment and a documented fee inventory.")
-    known = [r["id"] for r in call.rt.conn.execute("SELECT id FROM fee WHERE credit_request_id=? ORDER BY id", (req,))]
+    known = [
+        r["id"] for r in call.rt.conn.execute("SELECT id FROM fee WHERE credit_request_id=? ORDER BY rowid", (req,))
+    ]
     supplied = b["fee_inventory"]
     if (
         any(

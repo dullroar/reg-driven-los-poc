@@ -144,7 +144,7 @@ def record_involvement(call: Call) -> dict:
         raise FactError("Record the primary responsibility assessment.")
     with transaction(call.rt.conn):
         rows = call.rt.conn.execute(
-            "SELECT id FROM mortgage_originator_involvement WHERE credit_request_id=? ORDER BY created_at,id",
+            "SELECT id FROM mortgage_originator_involvement WHERE credit_request_id=? ORDER BY created_at,rowid",
             (request_id,),
         ).fetchall()
         expected = {"originator_user_id": person, "nmlsr_identifier": identifier or None, "reporting_basis": basis}
@@ -222,7 +222,9 @@ def record_profile(call: Call) -> dict:
             "nmlsr_identifier": call.body["nmlsr_identifier"],
             "assignment_evidence": basis,
         }
-        rows = call.rt.conn.execute("SELECT id FROM loan_officer_originator_profile ORDER BY created_at,id").fetchall()
+        rows = call.rt.conn.execute(
+            "SELECT id FROM loan_officer_originator_profile ORDER BY created_at,rowid"
+        ).fetchall()
         for row in rows:
             if _same(call, "loan_officer_originator_profile", row["id"], expected):
                 return {"ok": True, "profile_id": row["id"]}
@@ -450,7 +452,7 @@ def corrections(call: Call) -> dict:
     request = _scope(call)
     rows = call.rt.conn.execute(
         "SELECT * FROM hmda_originator_correction WHERE application_id=? AND credit_request_id=? "
-        "ORDER BY reviewed_at, correction_id",
+        "ORDER BY reviewed_at, rowid",
         (call.path["application_id"], request),
     ).fetchall()
     items = []

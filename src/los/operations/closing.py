@@ -115,7 +115,7 @@ def get_closing(call: Call) -> dict:
     blockers = blocker_data(result)
     requests = call.rt.conn.execute(  # read model
         "SELECT c.id AS credit_request_id, l.id AS loan_id FROM credit_request c"
-        " LEFT JOIN loan l ON l.credit_request_id = c.id WHERE c.application_id = ? ORDER BY c.id",
+        " LEFT JOIN loan l ON l.credit_request_id = c.id WHERE c.application_id = ? ORDER BY c.rowid",
         (application_id,),
     ).fetchall()
     return {

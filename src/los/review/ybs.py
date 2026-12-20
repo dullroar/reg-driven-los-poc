@@ -36,7 +36,7 @@ def experience_case(rt, application, request, request_ref, now, secret):
         if when > now or recorded > now or recorded < when:
             return None
         links = rt.conn.execute(
-            "SELECT id, party_id FROM application_party WHERE application_id=? ORDER BY id", (application,)
+            "SELECT id, party_id FROM application_party WHERE application_id=? ORDER BY rowid", (application,)
         ).fetchall()
         primary = []
         for link in links:

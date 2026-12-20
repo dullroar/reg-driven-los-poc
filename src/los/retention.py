@@ -580,10 +580,10 @@ def disposal_report(rt: Runtime, today: date) -> list[DisposalItem]:
         ):
             raise FactError("Verify the retention reporting policy before listing disposal candidates.")
 
-    ids = [("document", r["id"]) for r in rt.conn.execute("SELECT id FROM document ORDER BY id").fetchall()]
+    ids = [("document", r["id"]) for r in rt.conn.execute("SELECT id FROM document ORDER BY rowid").fetchall()]
     ids += [
         ("communication", r["communication_id"])
-        for r in rt.conn.execute("SELECT communication_id FROM communication ORDER BY communication_id").fetchall()
+        for r in rt.conn.execute("SELECT communication_id FROM communication ORDER BY rowid").fetchall()
     ]
     items: list[DisposalItem] = []
     for _kind, record_id in ids:

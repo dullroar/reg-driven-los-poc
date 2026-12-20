@@ -40,7 +40,7 @@ def _pending(call: Call, name: str | None = None) -> list[dict]:
     if name is not None:
         sql += " WHERE parameter = ?"
         args = (name,)
-    rows = call.rt.conn.execute(sql + " ORDER BY proposed_at, change_id", args).fetchall()
+    rows = call.rt.conn.execute(sql + " ORDER BY proposed_at, rowid", args).fetchall()
     return [dict(row) for row in rows]
 
 
@@ -150,6 +150,6 @@ def list_delegations(call: Call) -> dict:
     "can_approve_exceptions", "effective_from", "effective_to", "spec_id"}]}`. `max_exposure` is money as text.
     `user_id` is empty for a delegation to a whole role."""
     # read model
-    rows = call.rt.conn.execute("SELECT * FROM delegation ORDER BY delegation_id").fetchall()
+    rows = call.rt.conn.execute("SELECT * FROM delegation ORDER BY rowid").fetchall()
     items = [{**dict(row), "can_approve_exceptions": bool(row["can_approve_exceptions"])} for row in rows]
     return {"items": items}

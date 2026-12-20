@@ -154,16 +154,16 @@ def subjects(rt: Runtime, application_id: str, subject_entity: str) -> list[str]
     if subject_entity == "application":
         return [application_id] if _ids(rt, "SELECT id FROM application WHERE id = ?", application_id) else []
     if subject_entity == "credit_request":
-        return _ids(rt, f"{requests} ORDER BY id", application_id)
+        return _ids(rt, f"{requests} ORDER BY rowid", application_id)
     if subject_entity == "collateral_link":
         return _ids(
-            rt, f"SELECT id FROM collateral_link WHERE credit_request_id IN ({requests}) ORDER BY id", application_id
+            rt, f"SELECT id FROM collateral_link WHERE credit_request_id IN ({requests}) ORDER BY rowid", application_id
         )
     if subject_entity == "collateral":
         return _ids(
             rt,
-            f"SELECT DISTINCT collateral_id FROM collateral_link WHERE credit_request_id IN ({requests})"
-            " ORDER BY collateral_id",
+            f"SELECT collateral_id FROM collateral_link WHERE credit_request_id IN ({requests})"
+            " GROUP BY collateral_id ORDER BY MIN(rowid)",
             application_id,
         )
     return []
@@ -334,7 +334,7 @@ def refresh_flood_escrow(rt: Runtime, collateral_link_id: str, by: str) -> None:
         return
     collateral_id = row["collateral_id"]
     links = rt.conn.execute(
-        "SELECT id, credit_request_id FROM collateral_link WHERE collateral_id = ? ORDER BY id", (collateral_id,)
+        "SELECT id, credit_request_id FROM collateral_link WHERE collateral_id = ? ORDER BY rowid", (collateral_id,)
     ).fetchall()
     results = [
         (item, link_escrow(item, link["credit_request_id"], collateral_id))
@@ -343,7 +343,7 @@ def refresh_flood_escrow(rt: Runtime, collateral_link_id: str, by: str) -> None:
     ]
     # A missing result for a link is different from a completed result of no duty.
     missing_link = len(links) != len(results)
-    forms = _ids(rt, "SELECT id FROM flood_determination WHERE collateral_id = ? ORDER BY id", collateral_id)
+    forms = _ids(rt, "SELECT id FROM flood_determination WHERE collateral_id = ? ORDER BY rowid", collateral_id)
     _, latest_forms = current_escrow_forms(rt, collateral_id)
     current_forms = latest_forms or set()
     open_scope = missing_link or any(projection.required == UNKNOWN for _, projection in results)

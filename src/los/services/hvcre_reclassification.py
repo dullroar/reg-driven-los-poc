@@ -229,7 +229,7 @@ def reclassifications(rt, request_id):
     current = determinations.current(rt.conn, "AR-19", request_id)
     effective = determinations.effective_outcome(rt.conn, "AR-19", request_id)
     records = rt.conn.execute(
-        "SELECT id FROM hvcre_reclassification WHERE credit_request_id=? ORDER BY created_at,id", (request_id,)
+        "SELECT id FROM hvcre_reclassification WHERE credit_request_id=? ORDER BY created_at,rowid", (request_id,)
     ).fetchall()
     items = []
     for row in records:

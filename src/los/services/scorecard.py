@@ -143,7 +143,7 @@ def _value(rt: Runtime, entity: str, entity_id: str, attribute: str) -> Any:
 
 def _amount(rt: Runtime, application_id: str, amounts: Mapping[str, Decimal]) -> Decimal | None:
     """The total of the largest known amount of each credit request, or `None` when one has no amount."""
-    rows = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,))
+    rows = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY rowid", (application_id,))
     totals: list[Decimal] = []
     for row in rows.fetchall():
         known = [_value(rt, "credit_request", row["id"], name) for name in AMOUNT_FACTS]

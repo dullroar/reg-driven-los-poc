@@ -47,7 +47,7 @@ def list_groups(call: Call) -> dict:
     aid = call.path["application_id"]
     require_application(call, aid)
     rows = call.rt.conn.execute(
-        "SELECT group_id FROM eir_closing_group WHERE application_id = ? ORDER BY recorded_at, group_id", (aid,)
+        "SELECT group_id FROM eir_closing_group WHERE application_id = ? ORDER BY recorded_at, rowid", (aid,)
     )
     return {"items": [closing_groups.group_details(call.rt, aid, row["group_id"]) for row in rows]}
 

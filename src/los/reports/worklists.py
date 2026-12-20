@@ -93,7 +93,9 @@ class _Reader:
                 self.notice_rules.add(rule.spec_id)
         self.regimes = regimes.load_regimes(rt.reference_dir)
         self._marks: dict[str, list[regimes.RegimeStatus]] = {}
-        self.applications = [row["id"] for row in rt.conn.execute("SELECT id FROM application ORDER BY id").fetchall()]
+        self.applications = [
+            row["id"] for row in rt.conn.execute("SELECT id FROM application ORDER BY rowid").fetchall()
+        ]
         # The IDs are random. The number gives a fixed order.
         self.applications.sort(key=lambda item: str(self.facts("application", item).get("application_number") or item))
         self.status = {application_id: status_of(rt, application_id) for application_id in self.applications}
@@ -117,7 +119,7 @@ class _Reader:
         party_id = self.facts("application", application_id).get("notice_recipient_party_id")
         if not party_id:
             for link in self.rt.conn.execute(
-                "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
+                "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY rowid", (application_id,)
             ).fetchall():
                 if self.facts("application_party", link["id"]).get("role") in APPLICANT_ROLES:
                     party_id = link["party_id"]
@@ -141,7 +143,7 @@ class _Reader:
         }
 
     def requests(self, application_id: str) -> list[str]:
-        return self.ids("SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", application_id)
+        return self.ids("SELECT id FROM credit_request WHERE application_id = ? ORDER BY rowid", application_id)
 
     def amount(self, application_id: str) -> Any:
         """The sum of the requested amounts, or `None` when no credit request has one."""
@@ -152,12 +154,12 @@ class _Reader:
     def loans(self, application_id: str) -> list[str]:
         return self.ids(
             "SELECT l.id FROM loan l JOIN credit_request c ON c.id = l.credit_request_id"
-            " WHERE c.application_id = ? ORDER BY l.id",
+            " WHERE c.application_id = ? ORDER BY l.rowid",
             application_id,
         )
 
     def disbursements(self, loan_id: str) -> list[str]:
-        return self.ids("SELECT id FROM disbursement WHERE loan_id = ? ORDER BY created_at, id", loan_id)
+        return self.ids("SELECT id FROM disbursement WHERE loan_id = ? ORDER BY created_at, rowid", loan_id)
 
     def deadline(self, item: Deadline) -> Row:
         rule = self.rules.get(item.deadline_rule_id)
@@ -386,14 +388,14 @@ def _appraiser(read: _Reader) -> list[Row]:
     if not party_id:
         return []
     rows = []
-    for found in read.rt.conn.execute("SELECT id, collateral_id FROM valuation ORDER BY id").fetchall():
+    for found in read.rt.conn.execute("SELECT id, collateral_id FROM valuation ORDER BY rowid").fetchall():
         valuation = read.facts("valuation", found["id"])
         if valuation.get("evaluator_party_id") != party_id or valuation.get("completed_at") is not None:
             continue
         collateral = read.facts("collateral", found["collateral_id"])
         applications = read.ids(
             "SELECT DISTINCT c.application_id FROM collateral_link l JOIN credit_request c"
-            " ON c.id = l.credit_request_id WHERE l.collateral_id = ? ORDER BY c.application_id",
+            " ON c.id = l.credit_request_id WHERE l.collateral_id = ? ORDER BY c.rowid",
             found["collateral_id"],
         )
         for application_id in applications:

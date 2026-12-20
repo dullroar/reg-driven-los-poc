@@ -242,7 +242,7 @@ def _consumer_report_content(
             continue
         scores = []
         for score_id in rt.conn.execute(
-            "SELECT id FROM credit_score WHERE credit_report_id = ? ORDER BY id", (report_id,)
+            "SELECT id FROM credit_score WHERE credit_report_id = ? ORDER BY rowid", (report_id,)
         ).fetchall():
             if score_id["id"] not in score_ids:
                 continue

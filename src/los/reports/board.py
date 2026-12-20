@@ -68,7 +68,7 @@ def overrides_and_exceptions(rt: Runtime, period_start: date, period_end: date) 
                     },
                 }
             )
-    decisions = rt.conn.execute("SELECT id, application_id FROM credit_decision ORDER BY id").fetchall()
+    decisions = rt.conn.execute("SELECT id, application_id FROM credit_decision ORDER BY rowid").fetchall()
     for decision in decisions:
         exceptions = rt.store.get("credit_decision", decision["id"], "exceptions")
         decided = rt.store.get("credit_decision", decision["id"], "decided_at")
@@ -86,7 +86,7 @@ def overrides_and_exceptions(rt: Runtime, period_start: date, period_end: date) 
                     "details": {"decision_id": decision["id"], "number": number, "exception": found},
                 }
             )
-    controls = rt.conn.execute("SELECT * FROM compensating_control ORDER BY control_id").fetchall()
+    controls = rt.conn.execute("SELECT * FROM compensating_control ORDER BY rowid").fetchall()
     for row in controls:
         day = _day(row["approved_at"])
         if _in_period(day, period_start, period_end):

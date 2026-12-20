@@ -33,7 +33,7 @@ def assessed_quote(rt, application_id, request, terms, *, expected_advance_on=No
         and event.payload.get("document_id") in event.evidence_document_ids
         and rt.conn.execute("SELECT 1 FROM document WHERE id=?", (event.payload.get("document_id"),)).fetchone()
         and event.payload.get("fee_ids")
-        == [r["id"] for r in rt.conn.execute("SELECT id FROM fee WHERE credit_request_id=? ORDER BY id", (request,))]
+        == [r["id"] for r in rt.conn.execute("SELECT id FROM fee WHERE credit_request_id=? ORDER BY rowid", (request,))]
     )
     fees = []
     if valid:
@@ -104,7 +104,9 @@ def assessed_quote(rt, application_id, request, terms, *, expected_advance_on=No
 @implements("246")
 def mapr_blockers(rt, application_id, gate_id, proposed_terms=None, *, expected_advance_on=None):
     blockers = []
-    for row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id=? ORDER BY id", (application_id,)):
+    for row in rt.conn.execute(
+        "SELECT id FROM credit_request WHERE application_id=? ORDER BY rowid", (application_id,)
+    ):
         request = row["id"]
         coverage, consumer_review = coverage_evaluation(rt, application_id, request)
         if coverage == "covered" and consumer_review:
@@ -153,7 +155,9 @@ def mapr_blockers(rt, application_id, gate_id, proposed_terms=None, *, expected_
 def prepayment_blockers(rt, application_id):
     """Positive recorded penalty blocks; absence or zero does not prove actual terms."""
     found = []
-    for row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id=? ORDER BY id", (application_id,)):
+    for row in rt.conn.execute(
+        "SELECT id FROM credit_request WHERE application_id=? ORDER BY rowid", (application_id,)
+    ):
         request = row["id"]
         coverage = coverage_state(rt, application_id, request)
         months = rt.store.get("credit_request", request, "prepayment_penalty_months")

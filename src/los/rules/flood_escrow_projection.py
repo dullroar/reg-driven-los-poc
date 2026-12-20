@@ -46,7 +46,7 @@ def _tri(value: Any) -> bool | str:
 
 def current_escrow_forms(rt: Runtime, collateral_id: str, *, strict: bool = False) -> tuple[set[str], set[str] | None]:
     """Eligible buildings and their latest forms. A strict read rejects an unknown date among rivals."""
-    structures = rt.conn.execute("SELECT id FROM structure WHERE collateral_id = ? ORDER BY id", (collateral_id,))
+    structures = rt.conn.execute("SELECT id FROM structure WHERE collateral_id = ? ORDER BY rowid", (collateral_id,))
 
     def value(entity: str, row_id: str, attribute: str) -> Any:
         fact = rt.store.get(entity, row_id, attribute)
@@ -54,7 +54,9 @@ def current_escrow_forms(rt: Runtime, collateral_id: str, *, strict: bool = Fals
 
     recorded = [row["id"] for row in structures]
     buildings = {s for s in recorded if value("structure", s, "structure_kind") != "other"}
-    forms = rt.conn.execute("SELECT id FROM flood_determination WHERE collateral_id = ? ORDER BY id", (collateral_id,))
+    forms = rt.conn.execute(
+        "SELECT id FROM flood_determination WHERE collateral_id = ? ORDER BY rowid", (collateral_id,)
+    )
     by_scope: dict[str | None, list[tuple[str, Any]]] = {}
     for row in forms:
         form = row["id"]
@@ -124,7 +126,7 @@ def link_escrow(item: Determination | None, credit_request_id: str, collateral_i
 def request_escrow(rt: Runtime, credit_request_id: str) -> EscrowProjection:
     """Join the credit request's current collateral without guessing about an absent determination."""
     links = rt.conn.execute(
-        "SELECT id, collateral_id FROM collateral_link WHERE credit_request_id = ? ORDER BY id", (credit_request_id,)
+        "SELECT id, collateral_id FROM collateral_link WHERE credit_request_id = ? ORDER BY rowid", (credit_request_id,)
     )
     scoped = [_current_link(rt, link["id"], credit_request_id, link["collateral_id"]) for link in links]
     required = escrow_join(result.required for result in scoped)

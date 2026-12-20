@@ -160,7 +160,7 @@ def _decisions(rt: Runtime, application_id: str) -> list[str]:
 def _released_disbursements(rt: Runtime, application_id: str) -> list[str]:
     rows = rt.conn.execute(
         "SELECT d.id FROM disbursement d JOIN loan l ON l.id = d.loan_id"
-        " JOIN credit_request c ON c.id = l.credit_request_id WHERE c.application_id = ? ORDER BY d.id",
+        " JOIN credit_request c ON c.id = l.credit_request_id WHERE c.application_id = ? ORDER BY d.rowid",
         (application_id,),
     ).fetchall()
     return [row["id"] for row in rows if rt.store.get("disbursement", row["id"], "released_by") is not None]
@@ -169,7 +169,7 @@ def _released_disbursements(rt: Runtime, application_id: str) -> list[str]:
 def _booked_loans(rt: Runtime, application_id: str) -> list[str]:
     rows = rt.conn.execute(
         "SELECT l.id FROM loan l JOIN credit_request c ON c.id = l.credit_request_id"
-        " JOIN origination_snapshot s ON s.loan_id = l.id WHERE c.application_id = ? ORDER BY l.id",
+        " JOIN origination_snapshot s ON s.loan_id = l.id WHERE c.application_id = ? ORDER BY l.rowid",
         (application_id,),
     ).fetchall()
     return [row["id"] for row in rows]

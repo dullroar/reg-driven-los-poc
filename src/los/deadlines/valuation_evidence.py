@@ -43,7 +43,7 @@ def electronic_copy_evidence(rt: Runtime, application_id: str, party: str, valua
 def eligible_valuation_applicants(rt: Runtime, application_id: str) -> set[str]:
     """Select the apparent primary applicant, or the designated recipient when needed."""
     rows = rt.conn.execute(
-        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
+        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY rowid", (application_id,)
     ).fetchall()
     applicants = []
     primary = []

@@ -85,14 +85,14 @@ def _present(value: Any) -> bool:
 
 def request_ids(rt: Runtime, application_id: str) -> list[str]:
     """The credit requests of an application, in ID order."""
-    rows = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,))
+    rows = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY rowid", (application_id,))
     return [row["id"] for row in rows.fetchall()]
 
 
 def links_of(rt: Runtime, credit_request_id: str) -> list[dict[str, str]]:
     """The collateral links of a credit request: `{"id": ..., "collateral_id": ...}`, in ID order."""
     rows = rt.conn.execute(
-        "SELECT id, collateral_id FROM collateral_link WHERE credit_request_id = ? ORDER BY id", (credit_request_id,)
+        "SELECT id, collateral_id FROM collateral_link WHERE credit_request_id = ? ORDER BY rowid", (credit_request_id,)
     )
     return [{"id": row["id"], "collateral_id": row["collateral_id"]} for row in rows.fetchall()]
 
@@ -319,7 +319,7 @@ def _territory_review_blocker(
     counties = current.details.get("operations_counties")
     institutions = review.get("institution_ids")
     links = rt.conn.execute(
-        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
+        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY rowid", (application_id,)
     )
     link_rows = links.fetchall()
     linked = {
@@ -432,7 +432,7 @@ def _territory_review_blocker(
 
 
 def _policies_of(rt: Runtime, collateral_id: str) -> list[str]:
-    rows = rt.conn.execute("SELECT id FROM insurance_policy WHERE collateral_id = ? ORDER BY id", (collateral_id,))
+    rows = rt.conn.execute("SELECT id FROM insurance_policy WHERE collateral_id = ? ORDER BY rowid", (collateral_id,))
     return [row["id"] for row in rows.fetchall()]
 
 
@@ -461,7 +461,7 @@ def _flood_money(value: Any) -> Decimal | None:
 def _other_live_flood_exposure(rt: Runtime, request_id: str, designated: dict[str, dict[str, Any]]) -> bool:
     """Find another known live request secured by a covered physical building."""
     collateral_ids = set().union(*(item["collaterals"] for item in designated.values()))
-    for other in rt.conn.execute("SELECT id FROM credit_request WHERE id != ? ORDER BY id", (request_id,)):
+    for other in rt.conn.execute("SELECT id FROM credit_request WHERE id != ? ORDER BY rowid", (request_id,)):
         other_id = other["id"]
         has_loan = rt.conn.execute("SELECT 1 FROM loan WHERE credit_request_id = ? LIMIT 1", (other_id,)).fetchone()
         live_amounts = (
@@ -1169,7 +1169,7 @@ def _roles(value: Any) -> list[str]:
 def _party_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
     blockers: list[Blocker] = []
     rows = rt.conn.execute(
-        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
+        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY rowid", (application_id,)
     ).fetchall()
     applicants = [
         r for r in rows if set(_roles(fact_value(rt, "application_party", r["id"], "role"))) & set(APPLICANT_ROLES)
@@ -1208,7 +1208,7 @@ def _stock_blockers(rt: Runtime, credit_request_ids: list[str]) -> list[Blocker]
     blockers: list[Blocker] = []
     for credit_request_id in credit_request_ids:
         rows = rt.conn.execute(
-            "SELECT id FROM stock_purchase WHERE credit_request_id = ? ORDER BY id", (credit_request_id,)
+            "SELECT id FROM stock_purchase WHERE credit_request_id = ? ORDER BY rowid", (credit_request_id,)
         ).fetchall()
         for row in rows:
             if not _present(fact_value(rt, "stock_purchase", row["id"], "at_risk_disclosure_id")):

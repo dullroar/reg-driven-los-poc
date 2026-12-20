@@ -91,7 +91,7 @@ FIXED_REASONS = {
 def _links(rt: Runtime, application_id: str) -> list[str]:
     rows = rt.conn.execute(
         "SELECT id FROM collateral_link WHERE credit_request_id IN"
-        " (SELECT id FROM credit_request WHERE application_id = ?) ORDER BY id",
+        " (SELECT id FROM credit_request WHERE application_id = ?) ORDER BY rowid",
         (application_id,),
     ).fetchall()
     return [r["id"] for r in rows]

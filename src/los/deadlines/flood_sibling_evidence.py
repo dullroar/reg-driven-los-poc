@@ -180,7 +180,7 @@ def _coverage_fingerprint(rt: Runtime, request: str) -> str:
     from los.rules.determinations import current
 
     links = rt.conn.execute(
-        "SELECT id, collateral_id FROM collateral_link WHERE credit_request_id=? ORDER BY id", (request,)
+        "SELECT id, collateral_id FROM collateral_link WHERE credit_request_id=? ORDER BY rowid", (request,)
     ).fetchall()
     designated = {}
     required = set()
@@ -202,7 +202,7 @@ def _coverage_fingerprint(rt: Runtime, request: str) -> str:
     designated_collaterals = {item[1] for item in designated.values()}
     policy_rows = rt.conn.execute(
         "SELECT DISTINCT p.id,p.collateral_id FROM insurance_policy p JOIN collateral_link l "
-        "ON l.collateral_id=p.collateral_id WHERE l.credit_request_id=? ORDER BY p.id",
+        "ON l.collateral_id=p.collateral_id WHERE l.credit_request_id=? ORDER BY p.rowid",
         (request,),
     )
     facts = []

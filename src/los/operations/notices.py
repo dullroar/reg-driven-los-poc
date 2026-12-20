@@ -232,7 +232,7 @@ def applicable_notices(call: Call) -> dict:
 def _sent(call: Call, application_id: str, notices: dict[str, dict[str, str]]) -> list[dict[str, Any]]:
     rows = call.rt.conn.execute(  # read model
         "SELECT communication_id, template_id, recipient_party_id, is_copy, method, sent_at, received_at"
-        " FROM communication WHERE application_id = ? ORDER BY sent_at, communication_id",
+        " FROM communication WHERE application_id = ? ORDER BY sent_at, rowid",
         (application_id,),
     ).fetchall()
     found = []
@@ -517,7 +517,7 @@ def get_communication(call: Call) -> dict:
             }
             for item in call.rt.conn.execute(
                 "SELECT e.* FROM electronic_delivery_evidence e JOIN communication_electronic_evidence l "
-                "ON l.evidence_id = e.evidence_id WHERE l.communication_id = ? ORDER BY e.evidence_id",
+                "ON l.evidence_id = e.evidence_id WHERE l.communication_id = ? ORDER BY e.rowid",
                 (row["communication_id"],),
             ).fetchall()
         ],

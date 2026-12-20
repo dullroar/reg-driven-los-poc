@@ -26,7 +26,7 @@ def grouped_notice_status(rt, application_id, *, no_later_than=None):
     from los.notices.send import recipients_of
     from los.services.closing_groups import group_cost_shares
 
-    requests = rt.conn.execute("SELECT id FROM credit_request WHERE application_id=? ORDER BY id", (application_id,))
+    requests = rt.conn.execute("SELECT id FROM credit_request WHERE application_id=? ORDER BY rowid", (application_id,))
     groups = {row["id"]: group_cost_shares(rt, row["id"]) for row in requests}
     if not any(group.group_id for group in groups.values()):
         return None

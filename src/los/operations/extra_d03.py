@@ -25,7 +25,7 @@ def list_valuations(call: Call) -> dict:
     if conn.execute("SELECT 1 FROM collateral WHERE id = ?", (collateral_id,)).fetchone() is None:  # read model
         raise NotFound(f"there is no collateral {collateral_id}")
     rows = conn.execute(  # read model
-        "SELECT id FROM valuation WHERE collateral_id = ? ORDER BY id", (collateral_id,)
+        "SELECT id FROM valuation WHERE collateral_id = ? ORDER BY rowid", (collateral_id,)
     ).fetchall()
     return {"items": [{"valuation_id": row[0], **current_values(call, "valuation", row[0])} for row in rows]}
 
@@ -44,7 +44,7 @@ def list_evaluators(call: Call) -> dict:
     conn = call.rt.conn
     if conn.execute("SELECT 1 FROM collateral WHERE id = ?", (collateral_id,)).fetchone() is None:  # read model
         raise NotFound(f"there is no collateral {collateral_id}")
-    links = conn.execute("SELECT id, party_id FROM application_party ORDER BY id").fetchall()  # read model
+    links = conn.execute("SELECT id, party_id FROM application_party ORDER BY rowid").fetchall()  # read model
     parties = {
         link["party_id"]
         for link in links
