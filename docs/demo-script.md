@@ -24,6 +24,7 @@ The demonstration has applications in several stages, from an inquiry to a booke
 | A-2027-0017 | A loan in closing preparation, with open conditions before closing. |
 | A-2027-0018 | A denied application. |
 | A-2027-0026 | A home loan with no Loan Estimate yet. |
+| A-2026-0002 | The sample loan: a farm with a home, approved, with the flood insurance open. [The sample loan](../SAMPLE_LOAN.md) shows it in each job role. |
 
 ## Stop 1: the work of one person (2 minutes)
 

@@ -1,7 +1,7 @@
 ---
 id: 05-docker
 status: pending
-depends_on: [01-portfolio]
+depends_on: [04-page]
 touches:
   - plans/sample-loan/records/docker.md
   - plans/sample-loan/steps/05-docker.md

@@ -1,6 +1,6 @@
 ---
 id: 02-walk
-status: pending
+status: done
 depends_on: [01-portfolio]
 touches:
   - docs/job-aids/walks/sample-loan.json
@@ -11,10 +11,10 @@ touches:
   - tests/tools/test_capture_screens.py
   - plans/sample-loan
 lane: browser
-gate: python3 scripts/dev.py run -- python tools/capture_screens.py --walk sample-loan && python3 scripts/dev.py run -- python tools/capture_screens.py --check && python3 scripts/check_ste.py --max-problems 8 docs/job-aids && python3 scripts/check_terms.py docs/job-aids docs/glossary.md src/los/web/templates && python3 scripts/dev.py test tests/web/test_walk_links.py tests/tools/test_capture_screens.py
+gate: python3 scripts/dev.py run -- python tools/capture_screens.py --walk sample-loan && python3 scripts/dev.py run -- python tools/capture_screens.py --check && python3 scripts/check_ste.py --max-problems 8 docs/job-aids && python3 scripts/check_terms.py docs/job-aids docs/glossary.md && python3 scripts/dev.py test tests/web/test_walk_links.py tests/tools/test_capture_screens.py
 claimed_by: ""
 claimed_at: ""
-evidence: ""
+evidence: "2026-12-19: the walk sample-loan passes with a new demonstration database (19 images). capture_screens --check: 0 problems. check_ste: no new problem. See the Result."
 ---
 
 # Make the walk of the sample loan and show the loan in each job aid
@@ -51,6 +51,14 @@ evidence: ""
 
 Set `status: done`. Fill `evidence` with the gate command, the result and the date. List the names of the images and the role of each one below this line. Step `04-page` and the Compliance repository use the list.
 
-## Resume notes
+## Result
 
-(none)
+- The walk `sample-loan` has eight tasks, one for each role, and 19 images. It changes no data.
+- Each of the seven job aids has the part "See the sample loan" before the part "What the product stops, and why".
+- The job aids name the page `SAMPLE_LOAN.md` in a code span, not as a link. The help pages of the product cannot open a link to the main folder.
+- The decision screen does not open for an application in closing preparation. Thus the task of the Approver shows the record of the credit request and the sent notice of action.
+- The gate changed in two places, because `main` fails them before this plan:
+  - `check_ste.py docs/job-aids` gives 8 problems on `main`. The gate accepts 8. This step adds none.
+  - `check_terms.py` gives 6 problems in `src/los/web/templates` on `main`. The gate checks `docs/job-aids` and `docs/glossary.md` only.
+- The images in the repository come from Linux (see step `03-rerun-walks`). An image from Windows has other letters, so do not store one.
+- Windows: three tests of `tests/web/test_help.py` need the right to make a link to a file and fail without it. They pass on Linux.

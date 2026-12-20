@@ -19,7 +19,7 @@ uv run los demo            # make the demonstration database and serve the scree
 
 Then open the start page at <http://127.0.0.1:8000/start>. Choose your job role. There is no password: the users are demonstration users. The demonstration date is 2027-03-03.
 
-`uv run los demo` makes the database `var/demo.sqlite3` the first time and keeps your work after that. `uv run los demo --reset` makes it again. [The demonstration tour](./docs/demo-script.md) takes 20 minutes. The [job aids](./docs/job-aids/README.md) tell a person in each role what to do.
+`uv run los demo` makes the database `var/demo.sqlite3` the first time and keeps your work after that. `uv run los demo --reset` makes it again. [The demonstration tour](./docs/demo-script.md) takes 20 minutes. The [job aids](./docs/job-aids/README.md) tell a person in each role what to do. [The sample loan](./SAMPLE_LOAN.md) is the example application, `A-2026-0002`, with its screens in each job role.
 
 To run the steps one at a time, use these commands. They use the database `var/los.sqlite3`.
 
