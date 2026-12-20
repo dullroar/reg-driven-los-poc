@@ -9,7 +9,7 @@ from los.services import organizations
 def list_organizations(call: Call) -> dict:
     """List named offices and their parent institutions."""
     items = []
-    for row in call.rt.conn.execute("SELECT id, originating_institution_id FROM originating_office ORDER BY id"):
+    for row in call.rt.conn.execute("SELECT id, originating_institution_id FROM originating_office ORDER BY rowid"):
         office, institution = row[0], row[1]
         if organizations.valid_pair(call.rt, institution, office):
             items.append(

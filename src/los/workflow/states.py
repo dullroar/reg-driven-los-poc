@@ -158,7 +158,9 @@ def _set_action_taken(rt: Runtime, application_id: str, state: str, *, by: str, 
             occurred_at=when,
             payload={"source_transition_event_id": transition_event.event_id, "final_action": action},
         )
-    for row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,)):
+    for row in rt.conn.execute(
+        "SELECT id FROM credit_request WHERE application_id = ? ORDER BY rowid", (application_id,)
+    ):
         record_event(
             rt,
             application_id,

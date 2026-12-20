@@ -201,7 +201,7 @@ def _desk(call: Call) -> list:
     if not party_id:
         return []
     rows = call.rt.conn.execute(  # read model
-        "SELECT id, collateral_id, created_at, created_by FROM valuation ORDER BY created_at, id"
+        "SELECT id, collateral_id, created_at, created_by FROM valuation ORDER BY created_at, rowid"
     ).fetchall()
     return [row for row in rows if current_values(call, "valuation", row["id"]).get("evaluator_party_id") == party_id]
 

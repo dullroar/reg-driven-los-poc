@@ -302,7 +302,7 @@ def territory_recipients(rt: Runtime, application_id: str) -> list[str]:
     """Return each FCS institution identified for this application."""
     recipients = []
     for row in rt.conn.execute(
-        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
+        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY rowid", (application_id,)
     ):
         role = rt.store.get("application_party", row["id"], "role")
         if role and role.value == TERRITORY_ROLE:
@@ -323,7 +323,7 @@ def recipients_of(rt: Runtime, application_id: str) -> list[str]:
     of the application that has the liability `primary`, else the first party.
     """
     rows = rt.conn.execute(
-        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
+        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY rowid", (application_id,)
     ).fetchall()
     if not rows:
         raise FactError(f"The application '{application_id}' has no party.")

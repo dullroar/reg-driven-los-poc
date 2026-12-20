@@ -86,7 +86,7 @@ def _roles_of(rt: Runtime, user_id: str) -> list[str]:
 
 
 def _request_ids(rt: Runtime, application_id: str) -> list[str]:
-    rows = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,))
+    rows = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY rowid", (application_id,))
     return [row["id"] for row in rows.fetchall()]
 
 
@@ -117,7 +117,7 @@ def _term_defaults(rt: Runtime, credit_request_id: str) -> dict[str, Any]:
         if value is not None:
             terms[name] = value
     row = rt.conn.execute(
-        "SELECT id FROM pricing_terms WHERE credit_request_id = ? ORDER BY id LIMIT 1", (credit_request_id,)
+        "SELECT id FROM pricing_terms WHERE credit_request_id = ? ORDER BY rowid LIMIT 1", (credit_request_id,)
     ).fetchone()
     if row is not None:
         note_rate = _fact_value(rt, "pricing_terms", row["id"], "note_rate")
@@ -754,7 +754,7 @@ def decisions_without_delegation(rt: Runtime) -> list[str]:
     a role of the decider, or the exposure or the risk rating of the event EV-10 is outside the row.
     """
     problems: list[str] = []
-    rows = rt.conn.execute("SELECT id, application_id FROM credit_decision ORDER BY id").fetchall()
+    rows = rt.conn.execute("SELECT id, application_id FROM credit_decision ORDER BY rowid").fetchall()
     for row in rows:
         decision_id = row["id"]
         basis = _fact_value(rt, "credit_decision", decision_id, "authority_basis")

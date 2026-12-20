@@ -11,7 +11,7 @@ def blockers(rt, application, gate_id, *, proposed_terms=None, at=None, decision
     closing = gate_id == "G-05"
     prefix = "G05" if closing else "G03"
     results = []
-    for row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id=? ORDER BY id", (application,)):
+    for row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id=? ORDER BY rowid", (application,)):
         request = row["id"]
         result, fact = atr.assessment(rt, request, at=at)
         if result.details.get("scope") == "not_applicable":

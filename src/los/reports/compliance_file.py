@@ -545,7 +545,7 @@ def _consummation_audit(rt: Runtime, application_id: str) -> tuple[list[dict], l
             and request in event.payload["tolerance_results"]
             and event.payload.get("credit_request_id", request) == request
         ]
-        loans = _ids(rt, "SELECT id FROM loan WHERE credit_request_id = ? ORDER BY id", request)
+        loans = _ids(rt, "SELECT id FROM loan WHERE credit_request_id = ? ORDER BY rowid", request)
         if len(scoped) != 1 or len(loans) != 1:
             not_run.append(
                 {

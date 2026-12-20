@@ -125,14 +125,14 @@ def _principal(rt: Runtime, request_id: str):
 def _active(rt: Runtime, application_id: str) -> list[Any]:
     return rt.conn.execute(
         "SELECT g.* FROM eir_closing_group g WHERE g.application_id = ? AND NOT EXISTS "
-        "(SELECT 1 FROM eir_closing_group newer WHERE newer.replaces_group_id = g.group_id) ORDER BY g.group_id",
+        "(SELECT 1 FROM eir_closing_group newer WHERE newer.replaces_group_id = g.group_id) ORDER BY g.rowid",
         (application_id,),
     ).fetchall()
 
 
 def _borrower_versions(rt: Runtime, application_id: str, party_id: str) -> dict[str, Any] | None:
     links = rt.conn.execute(
-        "SELECT id FROM application_party WHERE application_id = ? AND party_id = ? ORDER BY id",
+        "SELECT id FROM application_party WHERE application_id = ? AND party_id = ? ORDER BY rowid",
         (application_id, party_id),
     ).fetchall()
     for link in links:

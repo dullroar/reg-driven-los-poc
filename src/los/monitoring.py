@@ -55,7 +55,7 @@ class AccessLogRow:
 
 def _credit_requests(rt: Runtime, application_id: str) -> list[str]:
     rows = rt.conn.execute(
-        "SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,)
+        "SELECT id FROM credit_request WHERE application_id = ? ORDER BY rowid", (application_id,)
     ).fetchall()
     return [row["id"] for row in rows]
 

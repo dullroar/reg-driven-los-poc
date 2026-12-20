@@ -61,7 +61,8 @@ def list_disbursements(call: Call) -> dict:
     require_application(call, application_id)
     rows = call.rt.conn.execute(  # read model
         "SELECT d.id AS id, d.loan_id AS loan_id FROM disbursement d JOIN loan l ON l.id = d.loan_id"
-        " JOIN credit_request c ON c.id = l.credit_request_id WHERE c.application_id = ? ORDER BY d.created_at, d.id",
+        " JOIN credit_request c ON c.id = l.credit_request_id WHERE c.application_id = ?"
+        " ORDER BY d.created_at, d.rowid",
         (application_id,),
     ).fetchall()
     return {"items": [_item(call, row, application_id) for row in rows]}

@@ -46,7 +46,7 @@ class Summary:
 
 
 def _application_ids(rt: Runtime) -> list[str]:
-    return [row["id"] for row in rt.conn.execute("SELECT id FROM application ORDER BY id").fetchall()]
+    return [row["id"] for row in rt.conn.execute("SELECT id FROM application ORDER BY rowid").fetchall()]
 
 
 @implements("DL-09a")

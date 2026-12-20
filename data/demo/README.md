@@ -86,6 +86,7 @@ Rules:
 - A legal deadline must not be late on the demonstration date, but in files 11 and 12. A test checks this.
 - The daily job reads each application. A new late deadline in any file becomes `missed`.
 - A Loan Estimate must go out after the sixth element of the application, for example the value of the property.
+- Each build gives the same IDs to the records of the portfolio. The Loan Estimate shows the ID of the credit request as its loan ID. Thus the notices and the images of the walks are the same in each build. If you add, remove or move a step, the IDs of the later records change. Then run the walks again and keep the new images.
 
 The Loan Estimates in files 07, 08, 13, 16 and 20 use generated disclosure schedules.
 The monthly payment worksheet treats regular months as equal. The separate ACT/365

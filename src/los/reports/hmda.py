@@ -146,7 +146,7 @@ def fact_value(rt: Runtime, entity: str, entity_id: str, attribute: str) -> Any:
 
 
 def request_ids(rt: Runtime, application_id: str) -> list[str]:
-    rows = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,))
+    rows = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY rowid", (application_id,))
     return [row["id"] for row in rows.fetchall()]
 
 
@@ -212,7 +212,7 @@ def classify_final_actions(rt: Runtime, quarter: str) -> list[FinalAction]:
     """Classify recorded actions before applying AR-08 or any exclusion."""
     start, end = quarter_bounds(quarter)
     found: list[FinalAction] = []
-    for app in rt.conn.execute("SELECT id FROM application ORDER BY id").fetchall():
+    for app in rt.conn.execute("SELECT id FROM application ORDER BY rowid").fetchall():
         application_id = app["id"]
         action = fact_value(rt, "application", application_id, "action_taken")
         taken_on = fact_value(rt, "application", application_id, "action_taken_date")
@@ -310,7 +310,7 @@ def _application_date(rt: Runtime, application_id: str, evidence: Evidence | Non
 def chosen_link(rt: Runtime, credit_request_id: str, evidence: Evidence | None = None) -> tuple[str, str] | None:
     """`(link_id, collateral_id)` of the dwelling that the register describes: the first Regulation C dwelling."""
     links = rt.conn.execute(
-        "SELECT id, collateral_id FROM collateral_link WHERE credit_request_id = ? ORDER BY id", (credit_request_id,)
+        "SELECT id, collateral_id FROM collateral_link WHERE credit_request_id = ? ORDER BY rowid", (credit_request_id,)
     ).fetchall()
     for link in links:
         if evidence:
@@ -337,7 +337,7 @@ def chosen_link(rt: Runtime, credit_request_id: str, evidence: Evidence | None =
 def applicant_ids(rt: Runtime, application_id: str, evidence: Evidence | None = None) -> list[str]:
     """The applicants and borrowers, without parties that only act in another capacity."""
     rows = rt.conn.execute(
-        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
+        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY rowid", (application_id,)
     ).fetchall()
     found: list[str] = []
     for row in rows:
@@ -359,7 +359,7 @@ def income_inputs(rt: Runtime, party_ids: Iterable[str], evidence: Evidence | No
     facts = []
     for party_id in party_ids:
         statements = rt.conn.execute(
-            "SELECT id FROM financial_statement WHERE party_id = ? ORDER BY id", (party_id,)
+            "SELECT id FROM financial_statement WHERE party_id = ? ORDER BY rowid", (party_id,)
         ).fetchall()
         dated = []
         for statement in statements:

@@ -411,7 +411,7 @@ def _snapshot_content(rt: Runtime, loan_id: str) -> dict[str, Any]:
         "term_sets": {stage: current_terms(rt, credit_request_id, stage) for stage in STAGES},
     }
     for row in rt.conn.execute(
-        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
+        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY rowid", (application_id,)
     ).fetchall():
         content["parties"].append(
             {
@@ -423,7 +423,7 @@ def _snapshot_content(rt: Runtime, loan_id: str) -> dict[str, Any]:
         subjects.append(request_id)
         content["credit_requests"].append({"id": request_id, "facts": snapshot_facts("credit_request", request_id)})
         for pricing in rt.conn.execute(
-            "SELECT id FROM pricing_terms WHERE credit_request_id = ? ORDER BY id", (request_id,)
+            "SELECT id FROM pricing_terms WHERE credit_request_id = ? ORDER BY rowid", (request_id,)
         ).fetchall():
             from los.services.pricing import assess_current_eir
 
@@ -459,14 +459,14 @@ def _snapshot_content(rt: Runtime, loan_id: str) -> dict[str, Any]:
                 }
             )
             for valuation in rt.conn.execute(
-                "SELECT id FROM valuation WHERE collateral_id = ? ORDER BY id", (link["collateral_id"],)
+                "SELECT id FROM valuation WHERE collateral_id = ? ORDER BY rowid", (link["collateral_id"],)
             ).fetchall():
                 if fact_value(rt, "valuation", valuation["id"], "relied_on_for_decision") is True:
                     content["valuations_relied_on"].append(
                         {"id": valuation["id"], "facts": snapshot_facts("valuation", valuation["id"])}
                     )
     for decision in rt.conn.execute(
-        "SELECT id FROM credit_decision WHERE application_id = ? ORDER BY id", (application_id,)
+        "SELECT id FROM credit_decision WHERE application_id = ? ORDER BY rowid", (application_id,)
     ).fetchall():
         facts = snapshot_facts("credit_decision", decision["id"])
         content["ratings"].append({"decision_id": decision["id"], "risk_rating": facts.get("risk_rating")})

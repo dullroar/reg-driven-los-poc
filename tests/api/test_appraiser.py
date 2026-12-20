@@ -172,3 +172,13 @@ def test_the_evaluator_list_holds_only_independent_parties_with_the_role(api):
     assert api.get(path, OFFICER).json()["items"] == []
     assert api.post(COLLATERAL, {"evaluator_party_id": APPRAISER_PARTY}, OFFICER).status_code == 422
     assert api.get("/collateral/nothing/evaluators", OFFICER).status_code == 404
+
+
+@pytest.mark.spec("053")
+@pytest.mark.operation("valuations.mine")
+def test_orders_of_the_same_time_are_on_the_desk_in_the_sequence_of_the_orders(api):
+    # The clock of the test does not move, so each order has the same time. The IDs are random.
+    ordered = [order(api) for _ in range(6)]
+    listed = api.get("/valuations/mine", APPRAISER)
+    assert listed.status_code == 200, listed.text
+    assert [row["valuation_id"] for row in listed.json()["items"]] == ordered

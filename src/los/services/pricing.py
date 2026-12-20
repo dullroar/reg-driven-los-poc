@@ -81,7 +81,7 @@ def _terms_id(rt: Runtime, credit_request_id: str) -> str | None:
 
 
 def _rows(rt: Runtime, entity: str, credit_request_id: str) -> list[str]:
-    sql = f"SELECT id FROM {entity} WHERE credit_request_id = ? ORDER BY id"
+    sql = f"SELECT id FROM {entity} WHERE credit_request_id = ? ORDER BY rowid"
     return [row[0] for row in rt.conn.execute(sql, (credit_request_id,)).fetchall()]
 
 
@@ -330,7 +330,7 @@ def _with_report_use(
     ).fetchone()
     if found is None:
         raise _refused("used_credit_report_id", "The credit report is not a report of a party of the application.")
-    rows = rt.conn.execute("SELECT id FROM credit_score WHERE credit_report_id = ? ORDER BY id", (report_id,))
+    rows = rt.conn.execute("SELECT id FROM credit_score WHERE credit_report_id = ? ORDER BY rowid", (report_id,))
     scores = [row[0] for row in rows.fetchall()]
     if score_id is None:
         if len(scores) > 1:

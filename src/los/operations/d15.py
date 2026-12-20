@@ -42,7 +42,7 @@ def _money(value):
 def _proceeds(rt, request):
     requested = rt.store.get("credit_request", request, "requested_amount")
     rows = rt.conn.execute(
-        "SELECT id FROM purpose_allocation WHERE credit_request_id=? ORDER BY id", (request,)
+        "SELECT id FROM purpose_allocation WHERE credit_request_id=? ORDER BY rowid", (request,)
     ).fetchall()
     if not requested or not rows:
         return None

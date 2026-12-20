@@ -52,7 +52,7 @@ def _fact(rt: Runtime, entity: str, entity_id: str, attribute: str) -> Any:
 
 
 def _request_ids(rt: Runtime, application_id: str) -> list[str]:
-    rows = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,))
+    rows = rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY rowid", (application_id,))
     return [row["id"] for row in rows.fetchall()]
 
 
@@ -174,7 +174,7 @@ def verification_documents_gate(rt: Runtime, application_id: str, **context: Any
 def _borrower_ids(rt: Runtime, application_id: str) -> list[str]:
     """The parties with primary liability. A link with no liability fact counts (the more restrictive reading)."""
     rows = rt.conn.execute(
-        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
+        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY rowid", (application_id,)
     ).fetchall()
     return [
         row["party_id"] for row in rows if _fact(rt, "application_party", row["id"], "liability") in (None, "primary")
@@ -218,7 +218,7 @@ def _valuation_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
     blockers: list[Blocker] = []
     links = rt.conn.execute(
         "SELECT id, collateral_id FROM collateral_link WHERE credit_request_id IN"
-        " (SELECT id FROM credit_request WHERE application_id = ?) ORDER BY id",
+        " (SELECT id FROM credit_request WHERE application_id = ?) ORDER BY rowid",
         (application_id,),
     ).fetchall()
     for link in links:
@@ -233,7 +233,7 @@ def _valuation_blockers(rt: Runtime, application_id: str) -> list[Blocker]:
         valuations = [
             row["id"]
             for row in rt.conn.execute(
-                "SELECT id FROM valuation WHERE collateral_id = ? ORDER BY id", (link["collateral_id"],)
+                "SELECT id FROM valuation WHERE collateral_id = ? ORDER BY rowid", (link["collateral_id"],)
             ).fetchall()
             if _fact(rt, "valuation", row["id"], "relied_on_for_decision") is True
         ]
@@ -336,7 +336,9 @@ def decision_gate(rt: Runtime, application_id: str, **context: Any) -> GateResul
     if not valid_pair(rt, institution, office):
         blockers.append(Blocker("G03_ORGANIZATION_MISSING", "Record the institution and its office.", "028"))
     activity_codes = {item.code for item in rt.catalog.codes("credit_request.business_activity_class")}
-    for row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,)):
+    for row in rt.conn.execute(
+        "SELECT id FROM credit_request WHERE application_id = ? ORDER BY rowid", (application_id,)
+    ):
         request_id = row["id"]
         purpose = determinations.effective_outcome(rt.conn, "AR-01", request_id)
         if purpose in {"business_commercial", "agricultural"}:

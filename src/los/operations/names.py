@@ -57,7 +57,7 @@ def _application(call: Call, application_id: str) -> str | None:
     party_id = facts.get("notice_recipient_party_id")
     if not party_id:
         links = call.rt.conn.execute(  # read model
-            "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
+            "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY rowid", (application_id,)
         ).fetchall()
         party_id = next(
             (x["party_id"] for x in links if _facts(call, "application_party", x["id"]).get("role") in APPLICANT_ROLES),

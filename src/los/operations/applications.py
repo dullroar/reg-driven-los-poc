@@ -220,7 +220,7 @@ def list_applications(call: Call) -> dict:
     waiting = {rule.spec_id for rule in rules if rule.method == "not_before"}
     titles = {rule.spec_id: rule.title for rule in rules}
     items = []
-    for row in rt.conn.execute("SELECT id FROM application ORDER BY id").fetchall():  # read model
+    for row in rt.conn.execute("SELECT id FROM application ORDER BY rowid").fetchall():  # read model
         application_id = row[0]
         status = status_of(rt, application_id)
         if (wanted and status != wanted) or (open_text == "true" and is_terminal(status)):
@@ -234,7 +234,7 @@ def list_applications(call: Call) -> dict:
         party_id = facts.get("notice_recipient_party_id")
         if not party_id:
             for link in rt.conn.execute(  # read model
-                "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
+                "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY rowid", (application_id,)
             ):
                 if current_values(call, "application_party", link["id"]).get("role") in ("borrower", "applicant"):
                     party_id = link["party_id"]
@@ -321,7 +321,7 @@ def get_application(call: Call) -> dict:
     facts = current_values(call, "application", application_id)
     parties = []
     for link in rt.conn.execute(  # read model
-        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
+        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY rowid", (application_id,)
     ).fetchall():
         party = current_values(call, "party", link["party_id"])
         parties.append(
@@ -335,12 +335,14 @@ def get_application(call: Call) -> dict:
         )
     parties.sort(key=_party_order)
     requests = []
-    for row in rt.conn.execute("SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,)):
+    for row in rt.conn.execute(
+        "SELECT id FROM credit_request WHERE application_id = ? ORDER BY rowid", (application_id,)
+    ):
         request_id = row[0]
         purposes = [
             {"purpose_allocation_id": r[0], **current_values(call, "purpose_allocation", r[0])}
             for r in rt.conn.execute(
-                "SELECT id FROM purpose_allocation WHERE credit_request_id = ? ORDER BY id", (request_id,)
+                "SELECT id FROM purpose_allocation WHERE credit_request_id = ? ORDER BY rowid", (request_id,)
             )
         ]
         collateral = [
@@ -351,7 +353,8 @@ def get_application(call: Call) -> dict:
                 **current_values(call, "collateral", r["collateral_id"]),
             }
             for r in rt.conn.execute(
-                "SELECT id, collateral_id FROM collateral_link WHERE credit_request_id = ? ORDER BY id", (request_id,)
+                "SELECT id, collateral_id FROM collateral_link WHERE credit_request_id = ? ORDER BY rowid",
+                (request_id,),
             )
         ]
         terms = rt.conn.execute("SELECT id FROM pricing_terms WHERE credit_request_id = ?", (request_id,)).fetchone()
@@ -780,7 +783,7 @@ def search_parties(call: Call) -> dict:
     Query: `q`, a part of the legal name, with no case. An empty `q` gives every party."""
     needle = call.query.get("q", "").strip().casefold()
     items = []
-    for row in call.rt.conn.execute("SELECT id FROM party ORDER BY id").fetchall():  # read model
+    for row in call.rt.conn.execute("SELECT id FROM party ORDER BY rowid").fetchall():  # read model
         facts = current_values(call, "party", row[0])
         name = facts.get("legal_name")
         if name is not None and needle in str(name).casefold():

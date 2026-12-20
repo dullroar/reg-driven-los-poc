@@ -12,8 +12,9 @@ import pytest
 
 from los.cli import main
 from los.demo import run_portfolio
-from los.demo.runner import DEFAULT_PORTFOLIO
+from los.demo.runner import DEFAULT_PORTFOLIO, ID_SEED
 from los.operations import call_operation, open_session
+from los.types import fixed_ids, new_id
 
 NUMBER = "A-2026-0002"
 FILE = "20-sample-loan"
@@ -161,3 +162,15 @@ def test_no_deadline_of_the_sample_loan_is_late(loan):
         and row["deadline_rule_id"] not in WAITING_PERIODS
     ]
     assert late == []
+
+
+def test_the_ids_of_the_portfolio_are_the_same_in_each_build(loan):
+    # The Loan Estimate shows the ID of the credit request as "Loan ID #".
+    # A random ID changes that notice in each build.
+    _db, app, overview = loan
+    with fixed_ids(ID_SEED):
+        sequence = {new_id() for _ in range(200_000)}
+    requests = [item["credit_request_id"] for item in overview["credit_requests"]]
+    assert requests
+    for value in (app, *requests):
+        assert value in sequence, value

@@ -6,7 +6,7 @@ from decimal import Decimal
 import pytest
 
 from los.errors import FactError
-from los.types import NO, TYPE_NAMES, UNKNOWN, YES, decode, encode, money, new_id, rate, ratio
+from los.types import NO, TYPE_NAMES, UNKNOWN, YES, decode, encode, fixed_ids, money, new_id, rate, ratio
 
 CENTRAL = timezone(timedelta(hours=-6))
 
@@ -129,3 +129,34 @@ def test_new_id_is_32_hex_characters_and_unique():
     assert len(first) == 32
     int(first, 16)
     assert first != second
+
+
+def test_fixed_ids_gives_the_same_ids_for_the_same_seed():
+    with fixed_ids("a seed"):
+        first = [new_id() for _ in range(5)]
+    with fixed_ids("a seed"):
+        second = [new_id() for _ in range(5)]
+    with fixed_ids("another seed"):
+        other = [new_id() for _ in range(5)]
+    assert first == second
+    assert len(set(first)) == 5 and not set(first) & set(other)
+    for value in first:
+        assert len(value) == 32
+        int(value, 16)
+
+
+def test_the_ids_are_random_again_after_a_fixed_sequence():
+    with fixed_ids("a seed"):
+        fixed = new_id()
+    with pytest.raises(ZeroDivisionError), fixed_ids("a seed"):
+        raise ZeroDivisionError
+    assert new_id() not in (fixed, new_id())
+
+
+def test_a_second_fixed_sequence_in_the_first_is_refused():
+    with fixed_ids("a seed"):
+        with pytest.raises(RuntimeError), fixed_ids("another seed"):
+            pass
+        inside = new_id()
+    with fixed_ids("a seed"):
+        assert new_id() == inside

@@ -355,7 +355,7 @@ def _snapshot(rt: Runtime, valuation_id: str) -> tuple[str, str]:
 def _requests(rt: Runtime, collateral_id: str, application_id: str) -> str:
     rows = rt.conn.execute(
         "SELECT DISTINCT r.id FROM credit_request r JOIN collateral_link l ON l.credit_request_id = r.id "
-        "WHERE r.application_id = ? AND l.collateral_id = ? ORDER BY r.id",
+        "WHERE r.application_id = ? AND l.collateral_id = ? ORDER BY r.rowid",
         (application_id, collateral_id),
     )
     return json.dumps([row[0] for row in rows])
@@ -692,7 +692,7 @@ def mark_relied_on(rt: Runtime, valuation_id: str, *, by: str) -> None:
     others = [
         row[0]
         for row in rt.conn.execute(
-            "SELECT id FROM valuation WHERE collateral_id = ? AND id <> ? ORDER BY id", (collateral_id, valuation_id)
+            "SELECT id FROM valuation WHERE collateral_id = ? AND id <> ? ORDER BY rowid", (collateral_id, valuation_id)
         )
     ]
     with transaction(rt.conn):

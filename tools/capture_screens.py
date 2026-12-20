@@ -427,6 +427,7 @@ def _los(*args: str) -> list[str]:
 def _environment() -> dict[str, str]:
     env = dict(os.environ)
     env.pop("LOS_DB", None)
+    env.pop("LOS_ID_SEED", None)
     env["LOS_DOCS_DIR"] = str(ROOT / "docs" / "job-aids")
     return env
 
@@ -467,7 +468,8 @@ def run_with_new_server(walk: Walk, work: Path) -> bool:
         server = subprocess.Popen(
             _los("demo", "--db", database, "--host", "127.0.0.1", "--port", str(port)),
             cwd=ROOT,
-            env=env,
+            # A fixed sequence of IDs for the records of the walk. Thus a second run gives the same images.
+            env={**env, "LOS_ID_SEED": f"walk-{walk.name}"},
             stdout=output,
             stderr=subprocess.STDOUT,
         )
