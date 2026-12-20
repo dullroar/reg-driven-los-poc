@@ -151,23 +151,27 @@ Do this task when a rule asks the lender to collect the monitoring information.
 3. Click **Record** in that row.
 4. Read "Must the lender ask?" and its basis. It must show "Yes".
 5. Select **Dominic A. Ferreira-Lund** in **Party**. Examine this field each time.
-6. Select the answers of the applicant, here **Female**, **Married**, **Not Hispanic or Latino** and **White**.
+6. Select how the lender asked in **Inquiry channel**, here **In person**.
+7. Select **Yes** in **Applicant present** when the applicant was there. If not, select **No**.
+8. Select the answers of the applicant, here **Female**, **Married**, **Not Hispanic or Latino** and **White**.
 
 ![The form of the monitoring information](images/compliance-specialist/11-monitoring-record.png)
 
-7. Click **Record**.
+9. Click **Record**.
 
 Result: the screen shows "The monitoring information was recorded."
 
-8. Click **Compliance**.
-9. Click **Parties** in the row of **A-2027-0015**.
-10. Click **Dominic A. Ferreira-Lund**.
+If you do not select the channel and the presence, the product stops and shows "Record the inquiry channel and presence for this applicant."
+
+10. Click **Compliance**.
+11. Click **Parties** in the row of **A-2027-0015**.
+12. Click **Dominic A. Ferreira-Lund**.
 
 Result: the page shows the values of the party. The product records this view.
 
 ![The monitoring information of one party](images/compliance-specialist/12-monitoring-values.png)
 
-11. Click **Access log**.
+13. Click **Access log**.
 
 Result: the log shows each record and each view, with the time, the user and the party.
 
