@@ -40,6 +40,8 @@ Set `status: done`. Fill `evidence` with the gate command, the result and the da
 - After that run, two commits changed only the line endings of `plans/AGENTS.md` and `memory/AGENTS.md`, a plan note and this record. `secret_guard.py --tracked`, `plan_preflight.py --all`, `check_context.py` and `capture_screens.py --check` ran again on Linux on the last commit.
 - `memory/sample-loan.md` is the memory of the sample loan.
 - Open for the owner:
+  - The gate ran again on Linux after the repairs: see `records/repairs.md` (6257 tests passed, the eight walks passed).
   - Closed: the walks `examiner` and `compliance-specialist` pass again (see `records/repairs.md`).
   - Closed: the main function of `data/demo/generate_loan_estimate_schedules.py` runs for the five files (see `records/repairs.md`).
+  - Some lists change the sequence of rows that have the same time, so a new run of a walk can change an image (see `records/repairs.md`).
   - The plan is not in `plans/archive/`. The owner moves it after the merge.

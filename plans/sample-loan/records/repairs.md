@@ -28,3 +28,19 @@ Date: 2026-12-19. The owner asked for these three repairs after the six steps we
 
 - The two walks ran on Linux and passed. Their images are in the repository again: 14 changed images of `compliance-specialist` and 15 of `examiner`.
 - `capture_screens.py --all` passes for the eight walks.
+
+## The gate after the repairs
+
+Commit: 6358cd4. Each command ran on Linux, in a clone of the branch.
+
+- Exit 0: `secret_guard.py --tracked`, `plan_preflight.py --all`, `check_context.py`, `check_catalog.py`, `check_parameters.py`, `check_docs.py reader` (0 problems), `dev.py lint`, `generate_loan_estimate_schedules.py --check`.
+- `dev.py check`: 6257 passed, 20 skipped, 23 subtests passed.
+- `test-cases/run.py`: 70 of 70 cases passed.
+- `capture_screens.py --all`: each of the eight walks passed, and the walk `sample` passed. `capture_screens.py --check`: 0 problems.
+- `check_ste.py docs/job-aids` gives the 8 problems that `main` has. `check_terms.py src/los/web/templates` gives the 6 problems that `main` has. The repairs added none.
+
+## An open item: the sequence of rows with the same time
+
+- Each run of a walk makes a new demonstration database. Some lists put rows that have the same time in a sequence that can change from run to run. The appraiser desk is an example: two valuations of the sample loan have the same order time.
+- Thus a second run of `--all` can change some images, although no text changed. After this run, 27 images were different in the clone. They are not in the repository: the images in the repository are from the runs before, and they are correct.
+- This is so for the older applications also. The repairs did not change it.
