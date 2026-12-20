@@ -104,6 +104,18 @@ def test_the_property_is_a_home_site_and_farm_land_of_240_acres(loan):
     assert sum(relied.values()) == Decimal("590000.00")
 
 
+def test_the_flood_determination_gives_zone_ae_in_the_hazard_area(loan):
+    steps = json.loads((DEFAULT_PORTFOLIO / f"{FILE}.json").read_text(encoding="utf-8"))
+    (form,) = (step for step in steps if step.get("path", {}).get("child_entity") == "flood_determination")
+    assert form["body"]["values"]["flood_zone"] == "ae"
+    assert form["body"]["values"]["in_sfha"] == "Y"
+    events = of_application(loan, "events.list")["items"]
+    (completed,) = (event for event in events if event["event_type"] == "flood_determination_completed")
+    duties = of_application(loan, "deadlines.list")["legal"]
+    (duty,) = (row for row in duties if row["deadline_id"] == completed["payload"]["deadline_id"])
+    assert duty["status"] == "met"
+
+
 def test_the_rules_give_the_results_that_the_page_names(loan):
     found = outcomes(loan)
     assert found["AR-01"] == {"consumer"}

@@ -59,3 +59,5 @@ Narrative link for documents: <https://github.com/dullroar/compliance_poc/blob/m
 | Examiner | The events of the application and the lineage of one determination |
 | Approver | The recorded decision |
 | Closer | The closing check with the open condition |
+- **D-8 Two collateral records.** The property has two collateral records: the home site (`dwelling_1_4`, 5 acres, one unit) and the farm land (`farm_real_estate`, 235 acres, no structure). The rules for ability to repay, settlement procedures and military lending know a home only as `dwelling_1_4`. The appraisals are 325000.00 and 265000.00, and their sum is 590000.00. The proceeds are 325000.00 for the home and 100000.00 for the land.
+- **D-9 Open question on purpose.** The rule AR-08 stays `indeterminate`, because the primary agricultural use of the home site is not on file. This is the open HMDA question of the narrative. It is one of the blockers of the closing check.

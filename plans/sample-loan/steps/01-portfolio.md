@@ -1,6 +1,6 @@
 ---
 id: 01-portfolio
-status: in_progress
+status: done
 depends_on: []
 touches:
   - data/demo/portfolio/20-sample-loan.json
@@ -15,7 +15,7 @@ gate: python3 scripts/dev.py test tests/demo tests/controls/test_ic_1_seed_demo.
 test_level: full
 claimed_by: ""
 claimed_at: ""
-evidence: ""
+evidence: "2026-12-19: the gate command on Windows: all tests of tests/demo and tests/controls/test_ic_1_seed_demo.py pass, lint passes. Three tests of tests/test_demo_command.py fail on Windows only (file mode bits, path separator); see the Record."
 ---
 
 # Add the sample loan to the demonstration portfolio
@@ -70,10 +70,11 @@ An answer that a step does not expect stops the run and names the step. Read the
 
 Set `status: done`. Fill `evidence` with the gate command, the result and the date. Write below this line the state that the file reaches, each difference from `reference/design.md`, and the saved names that the walk needs (the application number, the names of the open conditions).
 
-## Resume notes
+## Result
 
-- 2026-12-19: `data/demo/portfolio/20-sample-loan.json` runs alone on a loaded database with no error. The application is `A-2026-0002` (the seed `s08-hvcre-facility` has `A-2026-0002`). It ends in `closing_prep`.
-- The property is two collaterals: the home site (`dwelling_1_4`, 5 acres) and the farm land (`farm_real_estate`, 235 acres). The ability-to-repay rule and the RESPA rule know a home only as `dwelling_1_4`.
-- AR-08 (HMDA) stays `indeterminate` on purpose: the primary agricultural use of the home site is not recorded. This is the open question of the narrative.
-- The main function of `data/demo/generate_loan_estimate_schedules.py` fails on `main` before this plan: files 07 and 08 have two pricing steps. Call its function `refresh` for one file to make the schedule of file 20.
-- Next: run the whole portfolio, write `tests/demo/test_sample_loan.py`, update `data/demo/README.md`, run the gate.
+- State: the application `A-2026-0002` is in `closing_prep` on the demonstration date. The decision is `approve` by `u-appr1`. The commitment is accepted. The closing check does not pass. The flood insurance duty (DL-28) is open.
+- Differences from the first design, now in `reference/design.md` as D-1, D-8 and D-9: the number is `A-2026-0002`, the property has two collateral records, and AR-08 stays `indeterminate`.
+- The test proves the sum of the two relied-on appraisals (590000.00), not one valuation of 590000.00.
+- Names for the walk: application `A-2026-0002`, applicants `John Smith` and `Mary Smith`, loan officer `u-officer`, customer service representative `u-csr`, appraiser `u-appraiser`, underwriter `u-uw1`, approver `u-appr1`. Saved names in the file: `app`, `john`, `mary`, `request`, `collateral` (home site), `land`, `structure`.
+- Windows: the tests `test_only_the_owner_reads_the_key`, `test_an_empty_key_file_gets_a_new_key` and `test_the_default_database_is_in_var` of `tests/test_demo_command.py` fail on Windows with and without this plan. They compare file mode bits and a path with `/`. Run the gate on Linux for a full pass.
+- The main function of `data/demo/generate_loan_estimate_schedules.py` fails on `main` before this plan: files 07 and 08 have two pricing steps. Its function `refresh` for one file made the schedule of file 20.
