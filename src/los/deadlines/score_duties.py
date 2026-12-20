@@ -101,7 +101,8 @@ def _fingerprint(rt: Runtime, request_id: str) -> str:
     )
     pricing = {name: _value(rt, "pricing_terms", terms["id"], name) for name in _PRICING} if terms else {}
     links = rt.conn.execute(
-        "SELECT collateral_id FROM collateral_link WHERE credit_request_id = ? GROUP BY collateral_id ORDER BY MIN(rowid)",
+        "SELECT collateral_id FROM collateral_link WHERE credit_request_id = ? GROUP BY collateral_id"
+        " ORDER BY MIN(rowid)",
         (request_id,),
     ).fetchall()
     collateral = [

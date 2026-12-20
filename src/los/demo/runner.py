@@ -11,12 +11,15 @@ from pathlib import Path
 from typing import Any
 
 from los.operations import call_operation, open_session
+from los.types import fixed_ids
 
 DEFAULT_PORTFOLIO = Path(__file__).resolve().parents[3] / "data" / "demo" / "portfolio"
 # The demonstration date of decision D-6 of plan role-pilot.
 DEMO_NOW = "2027-03-03T09:00:00-06:00"
 CLOCK_USER = "u-admin"
 STEP_KEYS = {"at", "user", "op", "path", "query", "body", "save", "expect"}
+# The seed of the IDs of the portfolio. Each build gives the same IDs, so the screens and the notices are the same.
+ID_SEED = "demonstration-portfolio"
 # A name in braces. A JSON text inside a value starts with `{"`, so it does not match.
 NAME = re.compile(r"\{([a-z][a-z0-9_]*)\}")
 
@@ -83,13 +86,14 @@ def run_portfolio(db_path: str | Path, folder: str | Path = DEFAULT_PORTFOLIO) -
     steps = load_portfolio(folder)
     _refuse_a_second_portfolio(db_path, steps)
     saved: dict[str, dict[str, Any]] = {step.file: {} for step in steps}
-    for moment, group in _by_time(steps):
-        _set_clock(db_path, moment)
-        # A new session reads the new time of the clock.
-        with open_session(db_path) as session:
-            for step in group:
-                _run_step(session, step, saved[step.file])
-    _set_clock(db_path, DEMO_NOW)
+    with fixed_ids(ID_SEED):
+        for moment, group in _by_time(steps):
+            _set_clock(db_path, moment)
+            # A new session reads the new time of the clock.
+            with open_session(db_path) as session:
+                for step in group:
+                    _run_step(session, step, saved[step.file])
+        _set_clock(db_path, DEMO_NOW)
     return saved
 
 

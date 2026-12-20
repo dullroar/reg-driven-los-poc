@@ -4,8 +4,12 @@ The fact table and the CSV files hold the text form. `encode` and `decode` conve
 Python value and that text. For each type, `decode(encode(x, t), t) == x`.
 """
 
+import contextlib
+import hashlib
+import itertools
 import json
 import uuid
+from collections.abc import Callable, Iterator
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any
@@ -80,9 +84,31 @@ def ratio(value: Any) -> Decimal:
     return _pad(_to_decimal(value, "Ratio"), 4)
 
 
+# The source of the IDs of a fixed sequence. None: each ID is random.
+_fixed_source: Callable[[], str] | None = None
+
+
 def new_id() -> str:
     """Make a new Id (Part II section 0.3): 32 hexadecimal characters with no meaning."""
-    return uuid.uuid4().hex
+    return _fixed_source() if _fixed_source else uuid.uuid4().hex
+
+
+@contextlib.contextmanager
+def fixed_ids(seed: str) -> Iterator[None]:
+    """In this block, `new_id` gives the IDs of a fixed sequence: the same seed gives the same IDs.
+
+    Use it only to make data that must be the same in each build, such as the demonstration portfolio.
+    An ID of the sequence has no meaning: it is a part of a hash of the seed and of a count.
+    """
+    global _fixed_source
+    if _fixed_source is not None:
+        raise RuntimeError("fixed_ids: a fixed sequence of IDs is in use")
+    count = itertools.count(1)
+    _fixed_source = lambda: hashlib.sha256(f"{seed}:{next(count)}".encode()).hexdigest()[:32]  # noqa: E731
+    try:
+        yield
+    finally:
+        _fixed_source = None
 
 
 def _timestamp(value: datetime) -> datetime:
