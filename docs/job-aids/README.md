@@ -97,6 +97,7 @@ It runs the tasks in order in a browser with no window. The window is 1280 pixel
 When the walk passes, the tool replaces the images in the folder of the walk.
 
 A second run of a walk gives the same images, byte for byte, when no screen changed.
+The records of the demonstration have fixed IDs. The tool also sets `LOS_ID_SEED` for its server, so the records that the walk makes have fixed IDs.
 Thus a changed image shows a changed screen.
 If an image changes and you changed no screen, find the cause before you keep the image.
 The usual cause is a list that sorts its rows by an ID. An ID is random, so use the sequence of the inserts (`ORDER BY rowid`).

@@ -178,3 +178,37 @@ def test_each_walk_of_the_repository_is_valid(tool):
 def test_a_walk_that_does_not_exist_gives_exit_code_1(tool, capsys):
     assert tool.main(["--walk", "no-such-walk"]) == 1
     assert "there is no walk" in capsys.readouterr().out
+
+
+def test_only_the_server_of_a_walk_gets_a_seed_for_its_ids(tool, tmp_path, monkeypatch):
+    # The seed gives the same IDs to the records of each run of the walk. The portfolio has its own fixed IDs.
+    seen = {}
+
+    class Prepared:
+        returncode = 0
+        stdout = stderr = ""
+
+    class Server:
+        def terminate(self):
+            pass
+
+        def wait(self, timeout=None):
+            return 0
+
+    def prepare(command, **options):
+        seen["prepare"] = options["env"]
+        return Prepared()
+
+    def serve(command, **options):
+        seen["serve"] = options["env"]
+        return Server()
+
+    monkeypatch.setenv("LOS_ID_SEED", "a seed from before")
+    monkeypatch.setattr(tool.subprocess, "run", prepare)
+    monkeypatch.setattr(tool.subprocess, "Popen", serve)
+    monkeypatch.setattr(tool, "_wait_for", lambda server, address: True)
+    monkeypatch.setattr(tool, "run_walk", lambda walk, base, work, root: True)
+    walk = tool.read_walk(_write_walk(tmp_path, "a-walk", _walk(_shot("page"))))
+    assert tool.run_with_new_server(walk, tmp_path)
+    assert seen["serve"]["LOS_ID_SEED"] == "walk-a-walk"
+    assert "LOS_ID_SEED" not in seen["prepare"]

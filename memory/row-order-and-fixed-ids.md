@@ -18,6 +18,8 @@ An `Id` is random (specification Part II section 0.3). Two rules keep the screen
 - `los.demo.runner.run_portfolio` runs in `fixed_ids(ID_SEED)` (`src/los/types.py`). Each build gives the same IDs to the records of the portfolio.
 - The cause: the Loan Estimate shows the ID of the credit request as "Loan ID #". A random ID changes the notice, its hash and the images in each build.
 - A record that a user makes after the build has a random ID.
+- The exception is the server of a walk. `tools/capture_screens.py` sets `LOS_ID_SEED` to `walk-<name>` for that server, and `los serve` then gives the IDs of a fixed sequence. The cause: the rule engine sorts by ID, so a rule can name one of two new parties first.
+- Do not set `LOS_ID_SEED` for other work. Use it only with a new database: a second server with the same seed gives the same IDs again.
 - If you add, remove or move a step of a portfolio file, the IDs of the later records change. Run the walks again.
 
 ## How to prove that the images are stable
