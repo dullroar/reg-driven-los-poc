@@ -44,4 +44,4 @@ Set `status: done`. Fill `evidence` with the gate command, the result and the da
   - Closed: the walks `examiner` and `compliance-specialist` pass again (see `records/repairs.md`).
   - Closed: the main function of `data/demo/generate_loan_estimate_schedules.py` runs for the five files (see `records/repairs.md`).
   - Some lists change the sequence of rows that have the same time, so a new run of a walk can change an image (see `records/repairs.md`).
-  - The plan is not in `plans/archive/`. The owner moves it after the merge.
+  - Closed: the plan is in `plans/archive/sample-loan/`. The archive is a part of the pull request.

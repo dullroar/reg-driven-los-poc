@@ -37,7 +37,7 @@ The steps run one at a time (`jobs: 1`). Each walk starts its own server and bro
 
 - Each step gate proves the change of that step with focused tests.
 - Step 01 changes the data that many tests read. Its gate runs the tests of `tests/demo`, `tests/controls` and `tests/test_demo_command.py`. It owes the full level (`test_level: full`), because the portfolio is a shared fixture.
-- Step 06 runs the full level of [the repository declaration](../../test-levels.toml) on the frozen plan head.
+- Step 06 runs the full level of [the repository declaration](../../../test-levels.toml) on the frozen plan head.
 - Hosted CI on the pull request stays the release gate.
 
 ## Risks
