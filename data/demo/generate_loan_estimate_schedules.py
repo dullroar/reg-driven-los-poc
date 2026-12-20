@@ -1,4 +1,4 @@
-"""Refresh the four fictional fixed-purchase disclosure schedules, not the executed terms."""
+"""Refresh the five fictional fixed-purchase disclosure schedules, not the executed terms."""
 
 import argparse
 import json
@@ -11,6 +11,7 @@ CASES = (
     "08-booked-home.json",
     "13-flood-no-insurance.json",
     "16-hpml.json",
+    "20-sample-loan.json",
 )
 PORTFOLIO = Path(__file__).resolve().parent / "portfolio"
 CENT = Decimal("0.01")

@@ -1,6 +1,6 @@
 ---
 id: 01-portfolio
-status: pending
+status: in_progress
 depends_on: []
 touches:
   - data/demo/portfolio/20-sample-loan.json
@@ -72,4 +72,8 @@ Set `status: done`. Fill `evidence` with the gate command, the result and the da
 
 ## Resume notes
 
-(none)
+- 2026-12-19: `data/demo/portfolio/20-sample-loan.json` runs alone on a loaded database with no error. The application is `A-2026-0002` (the seed `s08-hvcre-facility` has `A-2026-0001`). It ends in `closing_prep`.
+- The property is two collaterals: the home site (`dwelling_1_4`, 5 acres) and the farm land (`farm_real_estate`, 235 acres). The ability-to-repay rule and the RESPA rule know a home only as `dwelling_1_4`.
+- AR-08 (HMDA) stays `indeterminate` on purpose: the primary agricultural use of the home site is not recorded. This is the open question of the narrative.
+- The main function of `data/demo/generate_loan_estimate_schedules.py` fails on `main` before this plan: files 07 and 08 have two pricing steps. Call its function `refresh` for one file to make the schedule of file 20.
+- Next: run the whole portfolio, write `tests/demo/test_sample_loan.py`, update `data/demo/README.md`, run the gate.
