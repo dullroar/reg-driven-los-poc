@@ -15,6 +15,7 @@ from los.operations.registry import (
     parse_body,
     to_json,
 )
+from los.types import fixed_ids
 
 __all__ = [
     "BadRequest",
@@ -26,6 +27,7 @@ __all__ = [
     "all_operations",
     "call_operation",
     "error_outcome",
+    "fixed_ids",
     "open_session",
     "operation",
     "parse_body",

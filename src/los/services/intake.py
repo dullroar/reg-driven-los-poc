@@ -43,7 +43,7 @@ SYSTEM_USER = "system"
 # The applications with no number, in the order of their IDs.
 _UNNUMBERED = (
     "SELECT id, created_at FROM application WHERE id NOT IN"
-    " (SELECT entity_id FROM fact WHERE entity = 'application' AND attribute = 'application_number') ORDER BY rowid"
+    " (SELECT entity_id FROM fact WHERE entity = 'application' AND attribute = 'application_number') ORDER BY id"
 )
 
 

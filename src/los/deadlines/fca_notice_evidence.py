@@ -17,7 +17,7 @@ ADVERSE = {"deny", "approve_reduced", "counteroffer"}
 def required_notice_recipients(rt: Runtime, application_id: str) -> list[str]:
     """Return each primary applicant; use the designated recipient if none is marked primary."""
     rows = rt.conn.execute(
-        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY rowid", (application_id,)
+        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
     ).fetchall()
     recipients = []
     for row in rows:

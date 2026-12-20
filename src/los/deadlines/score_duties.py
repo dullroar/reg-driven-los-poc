@@ -91,7 +91,7 @@ def _digest(value: object) -> str:
 
 def _fingerprint(rt: Runtime, request_id: str) -> str:
     rows = rt.conn.execute(
-        "SELECT id FROM pricing_terms WHERE credit_request_id = ? ORDER BY rowid", (request_id,)
+        "SELECT id FROM pricing_terms WHERE credit_request_id = ? ORDER BY id", (request_id,)
     ).fetchall()
     # Match AR-18's latest-date selection and stable tie break.
     terms = (
@@ -101,8 +101,7 @@ def _fingerprint(rt: Runtime, request_id: str) -> str:
     )
     pricing = {name: _value(rt, "pricing_terms", terms["id"], name) for name in _PRICING} if terms else {}
     links = rt.conn.execute(
-        "SELECT collateral_id FROM collateral_link WHERE credit_request_id = ? GROUP BY collateral_id"
-        " ORDER BY MIN(rowid)",
+        "SELECT DISTINCT collateral_id FROM collateral_link WHERE credit_request_id = ? ORDER BY collateral_id",
         (request_id,),
     ).fetchall()
     collateral = [
@@ -126,7 +125,7 @@ def consumers_of(rt: Runtime, application_id: str) -> tuple[set[str], bool]:
     parties: set[str] = set()
     unknown_party = False
     links = rt.conn.execute(
-        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY rowid", (application_id,)
+        "SELECT id, party_id FROM application_party WHERE application_id = ? ORDER BY id", (application_id,)
     ).fetchall()
     for link in links:
         role = _value(rt, "application_party", link["id"], "role")
@@ -147,7 +146,7 @@ def _assessment(rt: Runtime, application_id: str) -> tuple[list[dict[str, object
 
     parties, unknown_party = consumers_of(rt, application_id)
     requests = rt.conn.execute(
-        "SELECT id FROM credit_request WHERE application_id = ? ORDER BY rowid", (application_id,)
+        "SELECT id FROM credit_request WHERE application_id = ? ORDER BY id", (application_id,)
     ).fetchall()
     unresolved = not requests
     duties: list[dict[str, object]] = []

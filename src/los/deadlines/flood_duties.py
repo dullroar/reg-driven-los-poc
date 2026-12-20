@@ -40,7 +40,7 @@ def building_scopes(rt: Runtime, application_id: str) -> dict[tuple[str, str], d
         "SELECT l.id AS link_id, l.credit_request_id, l.collateral_id, s.id AS structure_id "
         "FROM collateral_link l JOIN credit_request r ON r.id = l.credit_request_id "
         "JOIN structure s ON s.collateral_id = l.collateral_id WHERE r.application_id = ? "
-        "ORDER BY r.rowid, l.rowid, s.rowid",
+        "ORDER BY l.credit_request_id, l.id, s.id",
         (application_id,),
     ).fetchall()
     for row in rows:

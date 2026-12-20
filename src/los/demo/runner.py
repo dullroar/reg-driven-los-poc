@@ -10,8 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from los.operations import call_operation, open_session
-from los.types import fixed_ids
+from los.operations import call_operation, fixed_ids, open_session
 
 DEFAULT_PORTFOLIO = Path(__file__).resolve().parents[3] / "data" / "demo" / "portfolio"
 # The demonstration date of decision D-6 of plan role-pilot.
