@@ -29,7 +29,7 @@
 
 - **Key takeaway:** Starting from a 225-item inventory derived directly from federal rules, we built a working 11-role LOS before holding a single requirements interview.
 - **240 structured requirements** (213 built, 27 explicitly deferred with documented reasons) driving **22 applicability rules, 45 computable clocks, and 21 notice templates**.
-- **11 operational roles**, **29 realistic applications**, **7 browser-verified job aids**, **70 end-to-end lifecycle test cases**, and **5,200+ automated checks**.
+- **11 operational roles**, **30 fictional applications**, **7 browser-verified job aids**, **70 end-to-end lifecycle test cases**, and **5,200+ automated checks**.
 - Explicit deferrals give leadership a real denominator—no hidden "80% done" blind spots.
 
 ## Demo moment 1: hard-stop controls prevent exam findings
